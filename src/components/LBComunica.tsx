@@ -1569,9 +1569,13 @@ export const LBComunica: React.FC = () => {
             if (consent.accepted) localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
             const pushStatus = await api('push_status');
             setPushEnabled(!!pushStatus.enabled);
-            if (pushStatus.enabled) { localStorage.setItem(pushPreferenceKey(), '1'); setPushMessage('Avisos activos para esta sala en este dispositivo.'); }
-            else setPushMessage('Avisos desactivados para esta sala.');
-            else localStorage.removeItem(pushPreferenceKey());
+            if (pushStatus.enabled) {
+              localStorage.setItem(pushPreferenceKey(), '1');
+              setPushMessage('Avisos activos para esta sala en este dispositivo.');
+            } else {
+              localStorage.removeItem(pushPreferenceKey());
+              setPushMessage('Avisos desactivados para esta sala.');
+            }
             if (mounted) setConnection('connected');
             void loadArchive();
           } catch (error) {
