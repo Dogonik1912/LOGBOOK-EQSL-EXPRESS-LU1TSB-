@@ -1376,7 +1376,10 @@ export const LBComunica: React.FC = () => {
       try { await assertTransmitGrant(); }
       catch (grantError) { stream.getTracks().forEach(track=>track.stop()); throw grantError; }
       let transmitStream=stream;
+      const diagnosticDirectMic=true; // Prueba temporal A/B: micrófono original, sin procesamiento Web Audio.
       try{
+        lbAudioDiag('audio-tx-diagnostic-mode',{mode:'direct-microphone',processingBypassed:diagnosticDirectMic,room,callsign:activeCallsign});
+        if(!diagnosticDirectMic){
         const Ctor=window.AudioContext||(window as any).webkitAudioContext;
         if(Ctor){
           const ctx:AudioContext=new Ctor();
@@ -1405,6 +1408,7 @@ export const LBComunica: React.FC = () => {
             transmitStream=dest.stream;
             meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);
           }
+        }
         }
       }catch{
         transmitStream=stream;
