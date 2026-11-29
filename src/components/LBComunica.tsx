@@ -1421,7 +1421,37 @@ export const LBComunica: React.FC = () => {
       const diagnosticDirectMic=true; // Prueba temporal A/B: micrófono original, sin procesamiento Web Audio.
       try{
         lbAudioDiag('audio-tx-diagnostic-mode',{mode:'direct-microphone',processingBypassed:diagnosticDirectMic,room,callsign:activeCallsign});
-        if(!diagnosticDirectMic){
+        if(diagnosticDirectMic){
+          // Medición pasiva de la señal original: no se conecta al track WebRTC ni altera el audio.
+          const Ctor=window.AudioContext||(window as any).webkitAudioContext;
+          if(Ctor){
+            const ctx:AudioContext=new Ctor();
+            const source=ctx.createMediaStreamSource(stream);
+            const analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
+            const silent=ctx.createGain();silent.gain.value=0;analyser.connect(silent);silent.connect(ctx.destination);
+            await ctx.resume().catch(()=>{});
+            if(ctx.state==='running'){
+              const samples=new Uint8Array(analyser.fftSize);let lastDiag=0;let envelope=0;let lastMeter=0;
+              micContextRef.current=ctx;
+              const measureOriginalMic=()=>{
+                if(micContextRef.current!==ctx)return;
+                const rms=audioRms(analyser,samples);const now=performance.now();
+                envelope+=(Math.min(1,rms*14)-envelope)*(rms>envelope?0.48:0.16);
+                if(now-lastMeter>45){setMeterLevel(envelope);lastMeter=now;}
+                if(now-lastDiag>=500){
+                  const track=stream.getAudioTracks()[0];
+                  lbAudioDiag('audio-rms-mic-source',{room,callsign:activeCallsign,context:ctx.state,rms,track:{enabled:track?.enabled,muted:track?.muted,readyState:track?.readyState,settings:track?.getSettings?.()||{},constraints:track?.getConstraints?.()||{}}});
+                  lastDiag=now;
+                }
+                meterFrameRef.current=requestAnimationFrame(measureOriginalMic);
+              };
+              meterFrameRef.current=requestAnimationFrame(measureOriginalMic);
+            }else{
+              lbAudioDiag('audio-mic-analyser-unavailable',{room,callsign:activeCallsign,context:ctx.state});
+              await ctx.close().catch(()=>{});
+            }
+          }else lbAudioDiag('audio-mic-analyser-unavailable',{room,callsign:activeCallsign,reason:'AudioContext unavailable'});
+        }else{
         const Ctor=window.AudioContext||(window as any).webkitAudioContext;
         if(Ctor){
           const ctx:AudioContext=new Ctor();
