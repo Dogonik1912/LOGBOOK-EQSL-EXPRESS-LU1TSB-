@@ -1202,7 +1202,7 @@ export const LBComunica: React.FC = () => {
       void pc.getStats().then(report => {
         for (const stat of report.values()) {
           if (stat.type === 'outbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
-            lbAudioDiag('rtp-outbound-audio', { room, callsign, bytes:(stat as any).bytesSent??0, packets:(stat as any).packetsSent??0, audioLevel:(stat as any).audioLevel??null });
+            lbAudioDiag('rtp-outbound-audio', { room, callsign, bytes:(stat as any).bytesSent??0, packets:(stat as any).packetsSent??0, audioLevel:(stat as any).audioLevel??null, totalAudioEnergy:(stat as any).totalAudioEnergy??null, totalSamplesDuration:(stat as any).totalSamplesDuration??null, voiceActivityFlag:(stat as any).voiceActivityFlag??null, trackIdentifier:(stat as any).trackIdentifier??null, codecId:(stat as any).codecId??null });
           }
           if (stat.type === 'candidate-pair' && (stat as any).state === 'succeeded' && ((stat as any).selected || (stat as any).nominated)) {
             const local = report.get((stat as any).localCandidateId);
@@ -1210,7 +1210,7 @@ export const LBComunica: React.FC = () => {
             lbAudioDiag('ice-selected-pair', { room, callsign, localType:(local as any)?.candidateType || null, remoteType:(remote as any)?.candidateType || null, protocol:(local as any)?.protocol || null, rtt:(stat as any).currentRoundTripTime ?? null });
           }
           if (stat.type === 'inbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
-            lbAudioDiag('rtp-inbound-audio', { room, callsign, bytes:(stat as any).bytesReceived??0, packets:(stat as any).packetsReceived??0, audioLevel:(stat as any).audioLevel??null, lost:(stat as any).packetsLost??0 });
+            lbAudioDiag('rtp-inbound-audio', { room, callsign, bytes:(stat as any).bytesReceived??0, packets:(stat as any).packetsReceived??0, audioLevel:(stat as any).audioLevel??null, totalAudioEnergy:(stat as any).totalAudioEnergy??null, totalSamplesDuration:(stat as any).totalSamplesDuration??null, voiceActivityFlag:(stat as any).voiceActivityFlag??null, trackIdentifier:(stat as any).trackIdentifier??null, codecId:(stat as any).codecId??null, lost:(stat as any).packetsLost??0 });
             console.debug('LB COMUNICACION WebRTC RX', callsign, {
               bytesReceived: (stat as any).bytesReceived ?? 0,
               packetsReceived: (stat as any).packetsReceived ?? 0,
@@ -1242,7 +1242,7 @@ export const LBComunica: React.FC = () => {
         const outgoingKey = payload.from + ':' + sessionRef.current;
         if (peerMapRef.current.has(outgoingKey)) return;
         const outgoing = await createPeer(payload.from,sessionRef.current, String(payload.callsign||''));
-        transmitStream.getAudioTracks().forEach(track=>outgoing.addTrack(track,transmitStream));
+        transmitStream.getAudioTracks().forEach(track=>{const sender=outgoing.addTrack(track,transmitStream);lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:payload.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});});
         const offer = await outgoing.createOffer();
         await outgoing.setLocalDescription(offer);
         await sendSignal({from:deviceToken,to:payload.from,callsign:activeCallsign,sessionId:sessionRef.current,kind:'offer',description:outgoing.localDescription?.toJSON()});
@@ -1434,7 +1434,7 @@ export const LBComunica: React.FC = () => {
         if (!participant?.callsign) continue;
         const pc = await createPeer(peerId,sessionId,participant.callsign);
         if (!pttIntentRef.current) { endLocalAudio(false); return; }
-        transmitStream.getAudioTracks().forEach((track)=>pc.addTrack(track,transmitStream));
+        transmitStream.getAudioTracks().forEach(track=>{const sender=pc.addTrack(track,transmitStream);lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:participant.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});});
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await sendSignal({
