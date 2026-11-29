@@ -463,7 +463,7 @@ export const LBComunica: React.FC = () => {
   const [queuePosition, setQueuePosition] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
-  const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>localStorage.getItem('lb_comunica_ptt_mode')==='toggle'?'toggle':'hold');
+  const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>localStorage.getItem('lb_comunica_ptt_mode')==='hold'?'hold':'toggle');
   const pttTouchGestureRef = useRef<{x:number;y:number;timer:ReturnType<typeof setTimeout>|null;cancelled:boolean}|null>(null);
   const [showConsent, setShowConsent] = useState(false);
   const [pttError, setPttError] = useState('');
@@ -2146,6 +2146,7 @@ export const LBComunica: React.FC = () => {
                     </div>
                   <div className="mb-2 flex w-full flex-col items-center gap-2 rounded-lg md:col-start-2 md:row-start-3 border border-white/15 bg-black/35 px-3 py-2">
                     <span className="text-[10px] font-black tracking-wider text-slate-300">MODO PTT</span>
+                    <div className="w-full rounded-md border border-amber-200 bg-amber-400 px-2 py-1.5 text-center text-[10px] font-semibold leading-snug text-black">ALTERNADO: pulsa una vez para empezar a hablar y otra vez para dejar de transmitir. MANTENER PULSADO: mantén el botón pulsado mientras hablas.</div>
                     <div className="grid w-full grid-cols-2 gap-2">
                       <button type="button" aria-pressed={pttMode==='hold'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('hold');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='hold'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>MANTENER PULSADO</button>
                       <button type="button" aria-pressed={pttMode==='toggle'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('toggle');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='toggle'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>ALTERNADO</button>
