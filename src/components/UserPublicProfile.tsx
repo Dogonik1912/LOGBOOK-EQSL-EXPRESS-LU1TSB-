@@ -341,8 +341,12 @@ export const UserPublicProfile: React.FC = () => {
     void load();
     return () => { active = false; };
   }, [profile?.callsign]);
+  const isDogonOwner = profile?.callsign === 'DOGON1K' && [
+    localStorage.getItem('community_chat_active_callsign'),
+    localStorage.getItem('community_chat_sd'),
+  ].some((value) => String(value || '').trim().toUpperCase() === 'DOGON1K');
   const selectDogonRoom = (next: 'ham'|'11m') => {
-    if (profile?.callsign !== 'DOGON1K' || (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase() !== 'DOGON1K') return;
+    if (!isDogonOwner) return;
     setDogonSelectedRoom(next);
     localStorage.setItem('community_chat_active_room',next);
     window.dispatchEvent(new CustomEvent('community-room-changed',{detail:{room:next}}));
@@ -371,7 +375,7 @@ export const UserPublicProfile: React.FC = () => {
       <div className='flex items-center justify-between gap-3'><h3 id='public-profile-title' className='text-lg font-black'>Perfil del usuario</h3><button type='button' onClick={() => setProfile(null)} className='rounded-lg p-2 text-slate-300 hover:bg-slate-800' aria-label='Cerrar perfil'><X className='h-5 w-5' /></button></div>
       <div className='mt-4 flex flex-col items-center gap-2'><div className='h-24 w-24 overflow-hidden rounded-full border-2 border-sky-300 bg-slate-800'>{profile.photo ? <img src={profile.photo} alt={'Foto de '+profile.callsign} className='h-full w-full object-cover' /> : <div className='flex h-full items-center justify-center font-mono text-xl font-black'>{profile.callsign.slice(0,3)}</div>}</div>
         <h4 className='font-mono text-xl font-black tracking-wider'>{displayCallsign}</h4><p className='text-sm text-slate-300'>{flag} {country} · {is11m ? '11 metros' : 'Radioaficionado'}</p>
-        {profile.callsign === 'DOGON1K' && (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase() === 'DOGON1K' && <div className='mt-2 w-full max-w-xs rounded-xl border border-amber-400/50 bg-slate-950 p-2 text-center'>
+        {isDogonOwner && <div className='mt-2 w-full max-w-xs rounded-xl border border-amber-400/50 bg-slate-950 p-2 text-center'>
           <p className='mb-2 text-[11px] font-bold uppercase tracking-wide text-amber-200'>Seleccionar sala y chat</p>
           <div className='grid grid-cols-2 gap-2'>
             <button type='button' onClick={() => selectDogonRoom('ham')} aria-pressed={dogonSelectedRoom==='ham'} className={`rounded-lg border px-3 py-2 text-xs font-black ${dogonSelectedRoom==='ham'?'border-emerald-300 bg-emerald-700 text-white':'border-slate-600 bg-slate-800 text-slate-300'}`}>R · RADIOAFICIÓN</button>
