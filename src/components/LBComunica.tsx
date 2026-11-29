@@ -1770,7 +1770,34 @@ export const LBComunica: React.FC = () => {
   const queueAction = async (queue_action:'state'|'request'|'cancel'|'release', leaseId?:string|null) => {
     const queueStartedAt = performance.now();
     if(queue_action==='request') lbAudioDiag('queue-request-start',{room,callsign:activeCallsign});
-    const data = await api('queue',{queue_action,lease_id:leaseId || null,lease_legacy:false});
+    const requestPromise = api('queue',{queue_action,lease_id:leaseId || null,lease_legacy:false});
+    let data: QueueState;
+    if(queue_action==='request') {
+      let timedOut = false;
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      // Evita que una petición de red colgada deje el PTT bloqueado indefinidamente.
+      // Si el servidor concede el turno después del timeout, liberamos únicamente ese lease tardío.
+      requestPromise.then((lateData: QueueState) => {
+        if(timedOut && lateData?.lease_id) {
+          void api('queue',{queue_action:'release',lease_id:lateData.lease_id,lease_legacy:false}).catch(()=>{});
+        }
+      }).catch(()=>{});
+      try {
+        data = await Promise.race([
+          requestPromise,
+          new Promise<never>((_,reject) => {
+            timeoutId = setTimeout(() => {
+              timedOut = true;
+              reject(new Error('La solicitud de transmisión tardó demasiado. El PTT se ha restablecido; vuelve a pulsar.'));
+            },12000);
+          })
+        ]);
+      } finally {
+        if(timeoutId) clearTimeout(timeoutId);
+      }
+    } else {
+      data = await requestPromise;
+    }
     if(queue_action==='request') lbAudioDiag('queue-request-end',{room,callsign:activeCallsign,status:data.status,elapsedMs:Math.round(performance.now()-queueStartedAt)});
     setIsQueued(false);
     setQueuePosition(0);
