@@ -27,6 +27,7 @@ type ChatMessage = {
   callsign: string;
   body: string;
   reply_to_callsign: string | null;
+  room_key?: 'ham'|'11m'|null;
   created_at: string;
 };
 
@@ -55,6 +56,7 @@ export const CommunityChat: React.FC = () => {
   const [callsign, setCallsign] = useState(() => localStorage.getItem('community_chat_sd')?.trim().toUpperCase() || '');
   const [accountIdentities, setAccountIdentities] = useState<AccountIdentity[]>([]);
   const [activeCallsign, setActiveCallsign] = useState(() => (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase());
+  const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const [sdLocked, setSdLocked] = useState(() => Boolean(localStorage.getItem('community_chat_sd')));
   const [identityToken, setIdentityToken] = useState(() => {
     const existing = localStorage.getItem('community_chat_identity_token');
@@ -198,8 +200,27 @@ export const CommunityChat: React.FC = () => {
 
   const activeIdentityType = accountIdentities.find((item) => item.callsign === activeCallsign)?.identity_type
     || (is11MeterStationIdentifier(activeCallsign || callsign) ? '11m' : 'ham');
-  const visibleMessages = messages.filter((message) => message.callsign.trim().toUpperCase() !== 'LU1TSB/4RC978' && is11MeterStationIdentifier(message.callsign) === (activeIdentityType === '11m'));
-  const visibleOnlineUsers = onlineUsers.filter((user) => is11MeterStationIdentifier(user.callsign) === (activeIdentityType === '11m'));
+  const isDogonDualAccount = (callsign || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase() === 'DOGON1K';
+  const activeRoom: 'ham'|'11m' = isDogonDualAccount ? dogonSelectedRoom : activeIdentityType;
+  const visibleMessages = messages.filter((message) => {
+    if (message.callsign.trim().toUpperCase() === 'LU1TSB/4RC978') return false;
+    const messageRoom = message.room_key || (is11MeterStationIdentifier(message.callsign) ? '11m' : 'ham');
+    return messageRoom === activeRoom;
+  });
+  const visibleOnlineUsers = onlineUsers;
+
+  useEffect(() => {
+    const onRoomChanged = (event: Event) => {
+      if ((callsign || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase() !== 'DOGON1K') return;
+      const next = (event as CustomEvent<{room?:string}>).detail?.room;
+      if (next === 'ham' || next === '11m') {
+        localStorage.setItem('community_chat_active_room',next);
+        setDogonSelectedRoom(next);
+      }
+    };
+    window.addEventListener('community-room-changed',onRoomChanged);
+    return () => window.removeEventListener('community-room-changed',onRoomChanged);
+  },[callsign]);
 
   // Public chat identities use a device token, not Supabase Auth. Resolve moderation
   // privileges against the server-side role table so public users cannot impersonate staff.
@@ -273,7 +294,7 @@ export const CommunityChat: React.FC = () => {
       setError('');
       const { data, error: loadError } = await client
         .from('community_messages')
-        .select('id,user_id,callsign,body,reply_to_callsign,created_at')
+        .select('id,user_id,callsign,body,reply_to_callsign,room_key,created_at')
         .order('created_at', { ascending: true })
         .limit(100);
       if (!active) return;
@@ -332,14 +353,14 @@ export const CommunityChat: React.FC = () => {
       // channel registered. Remove it before creating/reusing this topic, otherwise
       // Realtime may return an already-subscribed channel that rejects new callbacks.
       const previousChannels = client.getChannels().filter(
-        (channel) => channel.topic === 'realtime:logbook-community-presence'
+        (channel) => channel.topic.startsWith('realtime:logbook-community-presence:')
       );
       if (previousChannels.length) {
         await Promise.all(previousChannels.map((channel) => client.removeChannel(channel)));
       }
       if (!active) return;
 
-      const channel = client.channel('logbook-community-presence', {
+      const channel = client.channel('logbook-community-presence:' + activeRoom, {
         config: { presence: { key: identityToken } },
       });
       presenceChannel = channel;
@@ -381,7 +402,7 @@ export const CommunityChat: React.FC = () => {
         })();
       }
     };
-  }, [activeCallsign, callsign, identityToken]);
+  }, [activeCallsign, callsign, identityToken, activeRoom]);
 
   // Load shared profile photos for the callsigns visible in the community chat.
   const profileCallsignKey = Array.from(new Set(messages.map((message) => message.callsign.trim().toUpperCase()).filter(Boolean))).join('|');
@@ -528,7 +549,7 @@ export const CommunityChat: React.FC = () => {
         setCallsign(cleanCallsign);
         setSdLocked(true);
       }
-      const { data, error: sendError } = await supabase.rpc('post_community_message', { p_callsign: cleanCallsign, p_token: identityToken, p_body: body, p_reply_to_callsign: replyTo?.callsign || null });
+      const { data, error: sendError } = await supabase.rpc('post_community_message', { p_callsign: cleanCallsign, p_token: identityToken, p_body: body, p_reply_to_callsign: replyTo?.callsign || null, p_room: activeRoom });
       if (sendError || !data?.ok) {
         console.error('[LogBook chat] public message insert error:', sendError || data);
         if (data?.reason === 'sanctioned' || data?.reason === 'blocked' || data?.reason === 'silenced') {
@@ -702,7 +723,7 @@ export const CommunityChat: React.FC = () => {
         <div className="flex min-w-0 items-center gap-3">
           <div className="rounded-xl bg-sky-500/15 p-2 text-sky-300"><MessageCircle className="h-5 w-5" /></div>
           <div className="min-w-0">
-            <h2 className="font-bold leading-tight">CHAT eQSL EXPRESS</h2>
+            <h2 className="font-bold leading-tight">CHAT eQSL EXPRESS · {activeRoom === 'ham' ? 'RADIOAFICIÓN' : '11 METROS'}</h2>
             <p className="mt-1 text-xs font-semibold leading-snug text-sky-200">ESCRIBE EN TU IDIOMA · TRADUCCIÓN AUTOMÁTICA</p>
             <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300" aria-live="polite"><span className="h-2 w-2 rounded-full bg-emerald-400" />{visibleOnlineUsers.length} {visibleOnlineUsers.length === 1 ? 'usuario en línea' : 'usuarios en línea'}</span>
           </div>

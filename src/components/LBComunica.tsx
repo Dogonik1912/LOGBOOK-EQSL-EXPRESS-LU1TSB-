@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Headphones, Mic, Users, Wifi, X, Volume2, Play, ListMusic, Clock3, Share2, Copy, MessageCircle, Send, Mail } from 'lucide-react';
 import { resolveShareLanguage, getInitialAppLanguage, type AppLanguage } from '../services/appLanguage';
 
@@ -225,6 +225,11 @@ export const LBComunica: React.FC = () => {
   const sessionActive = isOpen || backgroundEnabled;
 
   const [activeCallsign, setActiveCallsign] = useState(readCallsign);
+  const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
+  const isDogonDualAccount = activeCallsign.trim().toUpperCase()==='DOGON1K' || (localStorage.getItem('community_chat_sd')||'').trim().toUpperCase()==='DOGON1K';
+  const room = isDogonDualAccount ? dogonSelectedRoom : ((room === '11m') ? '11m' : 'ham');
+  const isElevenMeters = room === '11m';
+  const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
   const [deviceToken, setDeviceToken] = useState('');
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [connection, setConnection] = useState<'idle'|'connecting'|'connected'|'error'>('idle');
@@ -347,17 +352,17 @@ export const LBComunica: React.FC = () => {
     n.compressor.knee.setTargetAtTime(audioProfile==='radio'?24:0,now,.08);
     n.compressor.ratio.setTargetAtTime(audioProfile==='radio'?1.6:1,now,.08);
     n.rf.gain.setTargetAtTime(radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32,now,.04);
-    n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(is11MeterStationIdentifier(activeCallsign)?0.070:0.054)-(squelch/100)*(is11MeterStationIdentifier(activeCallsign)?0.00034:0.00030):0,now,.18);
-    n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(is11MeterStationIdentifier(activeCallsign)?0.135:0.12):0,now,.2);
+    n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?((room === '11m')?0.070:0.054)-(squelch/100)*((room === '11m')?0.00034:0.00030):0,now,.18);
+    n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?((room === '11m')?0.135:0.12):0,now,.2);
     if(n.gateFrame!==null)cancelAnimationFrame(n.gateFrame);
     const samples=new Uint8Array(n.analyser.fftSize);
     let voiceOpen=false;
     const updateGate=()=>{if(playbackContextRef.current!==ctx)return;n.analyser.getByteTimeDomainData(samples);let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v;}const rms=Math.sqrt(sum/samples.length);const threshold=0.0015+(squelch/100)*.018;if(squelch<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;n.gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
-      n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(voiceOpen?(is11MeterStationIdentifier(activeCallsign)?0.028:0.022):Math.max(is11MeterStationIdentifier(activeCallsign)?0.034:0.027,(is11MeterStationIdentifier(activeCallsign)?0.080:0.066)-squelch*(is11MeterStationIdentifier(activeCallsign)?0.00034:0.00030))):0,ctx.currentTime,voiceOpen?0.08:0.35);
-      n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(voiceOpen?(is11MeterStationIdentifier(activeCallsign)?0.052:0.045):(is11MeterStationIdentifier(activeCallsign)?0.135:0.12)):0,ctx.currentTime,voiceOpen?0.12:0.3);
+      n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(voiceOpen?((room === '11m')?0.028:0.022):Math.max((room === '11m')?0.034:0.027,((room === '11m')?0.080:0.066)-squelch*((room === '11m')?0.00034:0.00030))):0,ctx.currentTime,voiceOpen?0.08:0.35);
+      n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(voiceOpen?((room === '11m')?0.052:0.045):((room === '11m')?0.135:0.12)):0,ctx.currentTime,voiceOpen?0.12:0.3);
       n.gateFrame=requestAnimationFrame(updateGate);};
     n.gateFrame=requestAnimationFrame(updateGate);
-  },[audioProfile,rfGain,squelch,clarifier,radioVolume,radioReceive,isOpen,activeCallsign]);
+  },[audioProfile,rfGain,squelch,clarifier,radioVolume,radioReceive,isOpen,activeCallsign,room]);
   useEffect(()=>{squelchRef.current=squelch;},[squelch]);
   useEffect(()=>{audioProfileRef.current=audioProfile;},[audioProfile]);
   // Local-only simulated HF background stations. They are never connected to the mic,
@@ -458,7 +463,7 @@ export const LBComunica: React.FC = () => {
       if(cancelled || document.hidden || isTalking || activeSpeaker || remoteTalkers.length || roomTransmitting) { schedule(5000+Math.random()*7000); return; }
       if(leaderToken!==deviceToken) { schedule(1200+Math.random()*600); return; }
       const voices=synth.getVoices();
-      const isElevenMeters=is11MeterStationIdentifier(activeCallsign);
+      const isElevenMeters=(room === '11m');
       let phrase:string;
       let language='en-US';
       let available=voices.filter(v=>/^en([-_]|$)/i.test(v.lang));
@@ -569,7 +574,7 @@ export const LBComunica: React.FC = () => {
       const characterLevel=oscarItalia?0.82:comandante?0.78:primoItalia?0.72:1;
       const sharedSignalLevel=Math.max(0.08,Math.min(1,distanceLevel*characterLevel));
       utterance.volume=Math.max(0.04,Math.min(1,sharedSignalLevel*receiverLevel));
-      void channelRef.current?.send({type:'broadcast',event:'ambient-call',payload:{room:is11MeterStationIdentifier(activeCallsign)?'11m':'ham',origin:deviceToken,eventId:crypto.randomUUID(),phrase,language,callsign:ambientStation?.call||'',signalLevel:sharedSignalLevel,style:oscarItalia?'oscar':comandante?'commander':primoItalia?'primo':maleStation?'station-male':'station',voiceGender:gender,startedAt:Date.now()+220}});
+      void channelRef.current?.send({type:'broadcast',event:'ambient-call',payload:{room:(room === '11m')?'11m':'ham',origin:deviceToken,eventId:crypto.randomUUID(),phrase,language,callsign:ambientStation?.call||'',signalLevel:sharedSignalLevel,style:oscarItalia?'oscar':comandante?'commander':primoItalia?'primo':maleStation?'station-male':'station',voiceGender:gender,startedAt:Date.now()+220}});
       const next=()=>{setMeterLevel(0.04);schedule(650+Math.random()*1400);};
       utterance.onstart=()=>{setMeterLevel(primoItalia?0.82+Math.random()*0.16:comandante?0.82:oscarItalia?0.62+Math.random()*0.38:0.72);};
       utterance.onboundary=(event)=>{const syllableStrength=Math.min(1,0.72+Math.min(20,event.charLength||8)*0.014);setMeterLevel(syllableStrength);};
@@ -579,12 +584,12 @@ export const LBComunica: React.FC = () => {
     };
     schedule(700+Math.random()*1100);
     return ()=>{cancelled=true;if(timer)clearTimeout(timer);synth.cancel();};
-  },[sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants.some(p=>p.status==='Transmitiendo'),radioVolume,rfGain,radioReceive,activeCallsign,deviceToken]);
+  },[sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants.some(p=>p.status==='Transmitiendo'),radioVolume,rfGain,radioReceive,activeCallsign,deviceToken,room]);
 
   // Play the same room-wide call on every device. Spoken text and timing are shared;
   // each receiver uses its own installed voice and local RF/volume controls.
   useEffect(()=>{
-    if(!ambientCall || ambientCall.room!==(is11MeterStationIdentifier(activeCallsign)?'11m':'ham') || !sessionActive || connection!=='connected' || audioProfile!=='radio') return;
+    if(!ambientCall || ambientCall.room!==((room === '11m')?'11m':'ham') || !sessionActive || connection!=='connected' || audioProfile!=='radio') return;
     const eventId=String(ambientCall.eventId||'');
     if(eventId && ambientPlayedRef.current.has(eventId)) return;
     if(isTalking || activeSpeaker || remoteTalkers.length || participants.some(p=>p.status==='Transmitiendo')) {
@@ -619,7 +624,7 @@ export const LBComunica: React.FC = () => {
       synth.speak(utterance);
     },delay);
     return ()=>{cancelled=true;window.clearTimeout(timer);};
-  },[ambientCall,activeCallsign,sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants,radioVolume,rfGain,radioReceive]);
+  },[ambientCall,activeCallsign,sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants,radioVolume,rfGain,radioReceive,room]);
 
   // Continuous static, QRM and QRN in both rooms; it ducks while an operator transmits.
   useEffect(()=>{
@@ -637,13 +642,13 @@ export const LBComunica: React.FC = () => {
       const transmitting=isTalking||!!activeSpeaker||remoteTalkers.length>0||peers.some(p=>p.status==='Transmitiendo');
       const localLevel=Math.max(0.05,Math.min(1,(radioVolume/100)*(rfGain/100)))*(radioReceive?1:0.35);
       const duck=transmitting?0.22:1;
-      const eleven=is11MeterStationIdentifier(activeCallsign);
+      const eleven=(room === '11m');
       noise.gain.gain.setTargetAtTime((eleven?0.052:0.046)*localLevel*duck,ctx.currentTime,0.18);
       qrm.gain.gain.setTargetAtTime((eleven?0.092:0.078)*localLevel*duck,ctx.currentTime,0.22);
     };
     void ctx.resume();update();timer=window.setInterval(update,300);
     return ()=>{if(timer)clearInterval(timer);try{noise.source.stop();qrm.source.stop();noise.source.disconnect();qrm.source.disconnect();noise.gain.disconnect();qrm.gain.disconnect();}catch{}void ctx.close().catch(()=>{});};
-  },[sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants,activeCallsign,radioVolume,rfGain,radioReceive]);
+  },[sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants,activeCallsign,radioVolume,rfGain,radioReceive,room]);
 
   // Distant environmental dog barks: local ambience only, never sent or recorded.
   useEffect(()=>{
@@ -704,9 +709,6 @@ export const LBComunica: React.FC = () => {
   useEffect(()=>{localStorage.setItem('lb_comunica_ptt_mode',pttMode);},[pttMode]);
   useEffect(()=>{if(micGainRef.current)micGainRef.current.gain.setTargetAtTime(micGain/70,micGainRef.current.context.currentTime,.04);for(const entry of peerMapRef.current.values()){if(entry.rf)entry.rf.gain.setTargetAtTime(radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32,entry.context?.currentTime||0,.04);if(entry.noiseGain)entry.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(isElevenMeters?0.070:0.054)-(squelch/100)*(isElevenMeters?0.00034:0.00030):0,entry.context?.currentTime||0,.18);if(entry.qrmGain)entry.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(isElevenMeters?0.135:0.12):0,entry.context?.currentTime||0,.2);if(entry.tone){entry.tone.frequency.setTargetAtTime(1450+(clarifier-50)*12,entry.context?.currentTime||0,.08);entry.tone.gain.setTargetAtTime(audioProfile==='radio'?1.2+((clarifier-50)/50)*1.2:0,entry.context?.currentTime||0,.08);}if(entry.high)entry.high.frequency.setTargetAtTime(audioProfile==='radio'?220:10,entry.context?.currentTime||0,.08);if(entry.low)entry.low.frequency.setTargetAtTime(audioProfile==='radio'?3400:20000,entry.context?.currentTime||0,.08);}},[rfGain,micGain,squelch,clarifier,radioVolume,radioReceive,audioProfile,activeCallsign]);
 
-  const isElevenMeters = useMemo(() => is11MeterStationIdentifier(activeCallsign), [activeCallsign]);
-  const room = isElevenMeters ? '11m' : 'ham';
-  const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
 
 
   const api = async (action: string, extra: Record<string,unknown> = {}) => {
@@ -1485,7 +1487,11 @@ export const LBComunica: React.FC = () => {
         window.dispatchEvent(new CustomEvent('logbook-open-identity-registration'));
         return;
       }
-      if ((is11MeterStationIdentifier(identity) ? '11m' : 'ham') === targetRoom) openRoom(identity);
+      if (identity.trim().toUpperCase()==='DOGON1K' && targetRoom) {
+        localStorage.setItem('community_chat_active_room',targetRoom);
+        setDogonSelectedRoom(targetRoom as 'ham'|'11m');
+        openRoom(identity);
+      } else if ((is11MeterStationIdentifier(identity) ? '11m' : 'ham') === targetRoom) openRoom(identity);
       else openRoom();
     };
     window.addEventListener('message', handlePushOpen);
@@ -1501,7 +1507,11 @@ export const LBComunica: React.FC = () => {
           window.dispatchEvent(new CustomEvent('logbook-open-identity-registration'));
           return;
         }
-        if ((is11MeterStationIdentifier(identity) ? '11m' : 'ham') === targetRoom) openRoom(identity);
+        if (identity.trim().toUpperCase()==='DOGON1K') {
+          localStorage.setItem('community_chat_active_room',targetRoom);
+          setDogonSelectedRoom(targetRoom as 'ham'|'11m');
+          openRoom(identity);
+        } else if ((is11MeterStationIdentifier(identity) ? '11m' : 'ham') === targetRoom) openRoom(identity);
         else openRoom();
         const query = params.toString();
         window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
@@ -1528,17 +1538,29 @@ export const LBComunica: React.FC = () => {
         openRoom(next);
       }
     };
+    const onRoomChanged = (roomEvent: Event) => {
+      if (activeCallsign.trim().toUpperCase() !== 'DOGON1K') return;
+      const nextRoom = (roomEvent as CustomEvent<{room?:string}>).detail?.room;
+      if (nextRoom !== 'ham' && nextRoom !== '11m') return;
+      if (nextRoom !== room) {
+        if (talkingRef.current || isQueued || pttPending || pttActionRef.current) void releaseTurn();
+        localStorage.setItem('community_chat_active_room',nextRoom);
+        setDogonSelectedRoom(nextRoom);
+      }
+    };
+    window.addEventListener('community-room-changed',onRoomChanged);
     window.addEventListener('community-active-identity-changed',update);
     window.addEventListener('community-account-identities-loaded',update);
     window.addEventListener('user-profile-updated',update);
     window.addEventListener('storage',update);
     return () => {
+      window.removeEventListener('community-room-changed',onRoomChanged);
       window.removeEventListener('community-active-identity-changed',update);
       window.removeEventListener('community-account-identities-loaded',update);
       window.removeEventListener('user-profile-updated',update);
       window.removeEventListener('storage',update);
     };
-  },[activeCallsign]);
+  },[activeCallsign,room,isQueued,pttPending]);
 
   useEffect(() => {
     if (!sessionActive || !activeCallsign || !deviceToken || !supabase) {
@@ -1587,7 +1609,7 @@ export const LBComunica: React.FC = () => {
           void loadArchive();
         }
       })
-      .on('broadcast',{event:'ambient-call'},({payload}:{payload:any})=>{if(mounted && payload?.room===(is11MeterStationIdentifier(activeCallsign)?'11m':'ham') && payload?.origin!==deviceToken && Date.now()-Number(payload?.startedAt||0)<6000)setAmbientCall(payload);})
+      .on('broadcast',{event:'ambient-call'},({payload}:{payload:any})=>{if(mounted && payload?.room===((room === '11m')?'11m':'ham') && payload?.origin!==deviceToken && Date.now()-Number(payload?.startedAt||0)<6000)setAmbientCall(payload);})
       .subscribe(async(status)=>{
         if (!mounted) return;
         if (status==='SUBSCRIBED') {
