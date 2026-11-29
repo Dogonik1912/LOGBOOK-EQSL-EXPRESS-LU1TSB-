@@ -296,6 +296,7 @@ export const LBComunica: React.FC = () => {
   const playbackContextRef = useRef<AudioContext|null>(null);
   const playbackNodesRef = useRef<{tone:BiquadFilterNode;high:BiquadFilterNode;low:BiquadFilterNode;compressor:DynamicsCompressorNode;gate:GainNode;rf:GainNode;analyser:AnalyserNode;noiseGain:GainNode;noiseSource:AudioBufferSourceNode;qrmGain:GainNode;qrmSource:AudioBufferSourceNode;gateFrame:number|null}>({} as any);
   const iceServersRef = useRef<RTCIceServer[]>([{ urls: 'stun:stun.l.google.com:19302' }]);
+  const iceServersExpiresAtRef = useRef<number|null>(null);
   const echoRecorderRef = useRef<MediaRecorder|null>(null);
   const echoStreamRef = useRef<MediaStream|null>(null);
   const echoContextRef = useRef<AudioContext|null>(null);
@@ -1005,9 +1006,10 @@ export const LBComunica: React.FC = () => {
     const old = peerMapRef.current.get(key);
     if (old) return old.pc;
     const connectionIceServers = iceServersRef.current;
-    let iceExpiresAt: number | null = null;
-    // Every peer starts with STUN only; TURN is requested only for this peer after ICE recovery is needed.
-    const pc = new RTCPeerConnection({ iceServers: connectionIceServers });
+    let iceExpiresAt: number | null = iceServersExpiresAtRef.current;
+    const relayOnly = new URLSearchParams(window.location.search).get('lb_ice_relay') === '1';
+    // Add ?lb_ice_relay=1 to force TURN for an isolated connectivity test.
+    const pc = new RTCPeerConnection({ iceServers: connectionIceServers, iceTransportPolicy: relayOnly ? 'relay' : 'all' });
     const audio = new Audio();
     audio.autoplay = true;
     audio.setAttribute('autoplay', '');
@@ -1091,13 +1093,25 @@ export const LBComunica: React.FC = () => {
         if (expiresSoon) {
           const freshIce = await api('ice');
           const refreshedServers = Array.isArray(freshIce.iceServers)
-            ? freshIce.iceServers.filter((server: RTCIceServer) => !!server?.urls)
+            ? freshIce.iceServers.filter((server: RTCIceServer) => {
+                const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+                return !!server?.username && !!server?.credential
+                  && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
+              })
             : [];
-          if (refreshedServers.length) {
-            iceServersRef.current = refreshedServers;
-            pc.setConfiguration({ ...pc.getConfiguration(), iceServers: refreshedServers });
-            entry.iceExpiresAt = freshIce.expiresAt ? Date.parse(freshIce.expiresAt) : null;
-          }
+          if (!refreshedServers.length) throw new Error('Turnix no devolvió servidores TURN con credenciales válidas.');
+          const stunServers = Array.isArray(freshIce.iceServers)
+            ? freshIce.iceServers.filter((server: RTCIceServer) => {
+                const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+                return urls.some((value: unknown) => typeof value === 'string' && /^stuns?:/i.test(value));
+              })
+            : [];
+          const usableServers = [...stunServers, ...refreshedServers];
+          iceServersRef.current = usableServers;
+          pc.setConfiguration({ ...pc.getConfiguration(), iceServers: usableServers });
+          const expiry = freshIce.expiresAt ? Date.parse(freshIce.expiresAt) : NaN;
+          entry.iceExpiresAt = Number.isFinite(expiry) ? expiry : null;
+          iceServersExpiresAtRef.current = entry.iceExpiresAt;
         }
         // Espera a que termine cualquier negociación de oferta/respuesta antes del ICE restart.
         if (pc.signalingState !== 'stable') {
@@ -1328,14 +1342,22 @@ export const LBComunica: React.FC = () => {
           source.connect(gain);
           gain.connect(meterAnalyser);
           meterAnalyser.connect(dest);
-          const meterSamples=new Uint8Array(meterAnalyser.fftSize);let meterEnvelope=0;let lastMeterUpdate=0;
-          const updateTransmitMeter=()=>{if(micContextRef.current!==ctx)return;meterAnalyser.getByteTimeDomainData(meterSamples);let sum=0;for(let i=0;i<meterSamples.length;i++){const v=(meterSamples[i]-128)/128;sum+=v*v;}const rms=Math.sqrt(sum/meterSamples.length);const target=Math.min(1,Math.max(0,rms*14));meterEnvelope+=(target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);const now=performance.now();if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);};
-          meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);
-          micContextRef.current=ctx;
-          micGainRef.current=gain;
-          processedMicRef.current=dest.stream;
-          transmitStream=dest.stream;
-          await ctx.resume();
+          await ctx.resume().catch(()=>{});
+          // Never publish a MediaStreamDestination from a suspended AudioContext:
+          // browsers may transport digital silence without raising a WebRTC error.
+          if(ctx.state!=='running'){
+            await ctx.close().catch(()=>{});
+            transmitStream=stream;
+            console.warn('LB COMUNICACION TX: AudioContext no quedó running; se usa el micrófono original.');
+          }else{
+            const meterSamples=new Uint8Array(meterAnalyser.fftSize);let meterEnvelope=0;let lastMeterUpdate=0;
+            const updateTransmitMeter=()=>{if(micContextRef.current!==ctx)return;meterAnalyser.getByteTimeDomainData(meterSamples);let sum=0;for(let i=0;i<meterSamples.length;i++){const v=(meterSamples[i]-128)/128;sum+=v*v;}const rms=Math.sqrt(sum/meterSamples.length);const target=Math.min(1,Math.max(0,rms*14));meterEnvelope+=(target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);const now=performance.now();if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);};
+            micContextRef.current=ctx;
+            micGainRef.current=gain;
+            processedMicRef.current=dest.stream;
+            transmitStream=dest.stream;
+            meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);
+          }
         }
       }catch{
         transmitStream=stream;
@@ -1419,6 +1441,15 @@ export const LBComunica: React.FC = () => {
 
   const requestTurn = async () => {
     if (connection!=='connected' || talkingRef.current || beginningRef.current || pttActionRef.current) return;
+    const hasAuthenticatedTurn = iceServersRef.current.some((server: RTCIceServer) => {
+      const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+      return !!server?.username && !!server?.credential
+        && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
+    });
+    if (!hasAuthenticatedTurn) {
+      setPttError('No se pudo preparar TURN para esta sala. Cierra y vuelve a abrir la comunicación para reintentar.');
+      return;
+    }
     pttActionRef.current = true;
     pttIntentRef.current = true;
     turnCancelledRef.current = false;
@@ -1619,12 +1650,24 @@ export const LBComunica: React.FC = () => {
             iceServersRef.current = [{ urls: 'stun:stun.l.google.com:19302' }];
             try {
               const iceConfig = await api('ice');
-              const initialServers = Array.isArray(iceConfig.iceServers)
-                ? iceConfig.iceServers.filter((server: RTCIceServer) => !!server?.urls)
-                : [];
-              if (initialServers.length) iceServersRef.current = initialServers;
+              const suppliedServers = Array.isArray(iceConfig.iceServers) ? iceConfig.iceServers : [];
+              const turnServers = suppliedServers.filter((server: RTCIceServer) => {
+                const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+                return !!server?.username && !!server?.credential
+                  && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
+              });
+              if (!turnServers.length) throw new Error('Turnix no devolvió servidores TURN con URL y credenciales.');
+              const stunServers = suppliedServers.filter((server: RTCIceServer) => {
+                const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+                return urls.some((value: unknown) => typeof value === 'string' && /^stuns?:/i.test(value));
+              });
+              iceServersRef.current = [...stunServers, ...turnServers];
+              const expiry = iceConfig.expiresAt ? Date.parse(iceConfig.expiresAt) : NaN;
+              iceServersExpiresAtRef.current = Number.isFinite(expiry) ? expiry : null;
             } catch (iceError) {
-              console.warn('LB COMUNICACION ICE inicial; se mantiene STUN:', iceError);
+              iceServersRef.current = [{ urls: 'stun:stun.l.google.com:19302' }];
+              iceServersExpiresAtRef.current = null;
+              console.error('LB COMUNICACION ICE inicial: TURN no está disponible o no es válido.', iceError);
             }
             await channel.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()});
             const consent = await api('consent_status');
