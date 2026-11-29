@@ -265,32 +265,78 @@ const logWebRtcNegotiation = (pc: RTCPeerConnection, phase: string, peerId: stri
     lbAudioDiag('webrtc-sdp-diagnostics-error', { room, callsign, peer: peerId.slice(0, 8), session: sessionId.slice(0, 8), phase, error: String(error) });
   }
 };
-// Capture the diagnostic flag as soon as this module loads. Some installed-PWA
-// routers normalize the URL before the first peer is created, so reading location
-// only inside createPeer can be too late.
+// Capture the diagnostic flag at module evaluation, before the installed-PWA
+// router or service-worker navigation can normalize the URL. Keep a short-lived
+// localStorage copy as well as sessionStorage so same-origin app navigation does
+// not silently drop the test mode. The flag expires automatically after 2 hours.
+const DIAGNOSTIC_CODEC_MODE_KEY = 'lb_codec_test';
+const DIAGNOSTIC_CODEC_EXPIRY_KEY = 'lb_codec_test_expires';
+const readDiagnosticCodecRequest = (): string => {
+  try {
+    const searchMode = new URLSearchParams(window.location.search).get(DIAGNOSTIC_CODEC_MODE_KEY);
+    const hash = window.location.hash || '';
+    const hashQuery = hash.includes('?') ? new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get(DIAGNOSTIC_CODEC_MODE_KEY) : null;
+    return String(searchMode || hashQuery || '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
+};
 const INITIAL_DIAGNOSTIC_CODEC_MODE = (() => {
   try {
     if (typeof window === 'undefined') return '';
-    const searchMode = new URLSearchParams(window.location.search).get('lb_codec_test');
-    const hash = window.location.hash || '';
-    const hashQuery = hash.includes('?') ? new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('lb_codec_test') : null;
-    const requested = searchMode || hashQuery;
-    if (requested) window.sessionStorage.setItem('lb_codec_test', requested);
-    return requested || window.sessionStorage.getItem('lb_codec_test') || '';
+    const requested = readDiagnosticCodecRequest();
+    if (requested === 'off' || requested === '0' || requested === 'false') {
+      window.sessionStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_EXPIRY_KEY);
+      return '';
+    }
+    if (requested) {
+      window.sessionStorage.setItem(DIAGNOSTIC_CODEC_MODE_KEY, requested);
+      window.localStorage.setItem(DIAGNOSTIC_CODEC_MODE_KEY, requested);
+      window.localStorage.setItem(DIAGNOSTIC_CODEC_EXPIRY_KEY, String(Date.now() + 2 * 60 * 60 * 1000));
+      return requested;
+    }
+    const expiresAt = Number(window.localStorage.getItem(DIAGNOSTIC_CODEC_EXPIRY_KEY) || 0);
+    if (expiresAt && Date.now() > expiresAt) {
+      window.sessionStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_EXPIRY_KEY);
+      return '';
+    }
+    return window.sessionStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY)
+      || window.localStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY)
+      || '';
   } catch {
     return '';
   }
 })();
-// The flag remains scoped to this tab/session and affects only new LB COMUNICACION peers.
 const getDiagnosticCodecMode = (): string => {
   if (INITIAL_DIAGNOSTIC_CODEC_MODE) return INITIAL_DIAGNOSTIC_CODEC_MODE;
   try {
-    const searchMode = new URLSearchParams(window.location.search).get('lb_codec_test');
-    const hash = window.location.hash || '';
-    const hashQuery = hash.includes('?') ? new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('lb_codec_test') : null;
-    const requested = searchMode || hashQuery;
-    if (requested) window.sessionStorage.setItem('lb_codec_test', requested);
-    return requested || window.sessionStorage.getItem('lb_codec_test') || '';
+    const requested = readDiagnosticCodecRequest();
+    if (requested === 'off' || requested === '0' || requested === 'false') {
+      window.sessionStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_EXPIRY_KEY);
+      return '';
+    }
+    if (requested) {
+      window.sessionStorage.setItem(DIAGNOSTIC_CODEC_MODE_KEY, requested);
+      window.localStorage.setItem(DIAGNOSTIC_CODEC_MODE_KEY, requested);
+      window.localStorage.setItem(DIAGNOSTIC_CODEC_EXPIRY_KEY, String(Date.now() + 2 * 60 * 60 * 1000));
+      return requested;
+    }
+    const expiresAt = Number(window.localStorage.getItem(DIAGNOSTIC_CODEC_EXPIRY_KEY) || 0);
+    if (expiresAt && Date.now() > expiresAt) {
+      window.sessionStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_MODE_KEY);
+      window.localStorage.removeItem(DIAGNOSTIC_CODEC_EXPIRY_KEY);
+      return '';
+    }
+    return window.sessionStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY)
+      || window.localStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY)
+      || '';
   } catch {
     return '';
   }
@@ -1197,7 +1243,16 @@ export const LBComunica: React.FC = () => {
     // Add ?lb_ice_relay=1 to force TURN for an isolated connectivity test.
     const pc = new RTCPeerConnection({ iceServers: connectionIceServers, iceTransportPolicy: relayOnly ? 'relay' : 'all' });
     const codecTestMode = getDiagnosticCodecMode();
-    if (codecTestMode === 'pcmu') lbAudioDiag('codec-test-mode-detected', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode: codecTestMode, urlHasQuery: window.location.search.includes('lb_codec_test'), urlHasHash: window.location.hash.includes('lb_codec_test') });
+    lbAudioDiag('codec-test-mode-state', {
+      room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8),
+      mode: codecTestMode || 'off',
+      urlHasQuery: window.location.search.includes('lb_codec_test'),
+      urlHasHash: window.location.hash.includes('lb_codec_test'),
+      sessionStored: window.sessionStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY) || '',
+      localStored: window.localStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY) || '',
+      expiresAt: Number(window.localStorage.getItem(DIAGNOSTIC_CODEC_EXPIRY_KEY) || 0) || null,
+    });
+    if (codecTestMode === 'pcmu') lbAudioDiag('codec-test-mode-detected', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode: codecTestMode });
     const audio = new Audio();
     audio.autoplay = true;
     audio.setAttribute('autoplay', '');
