@@ -150,6 +150,14 @@ const createRadioInterference = (ctx: AudioContext, destination: AudioNode) => {
   return { source, gain };
 };
 
+const LB_AUDIO_DIAG_KEY = 'lb_comunica_audio_diag_v1';
+const lbAudioDiag = (event: string, details: Record<string, unknown> = {}) => {
+  try {
+    const rows = JSON.parse(localStorage.getItem(LB_AUDIO_DIAG_KEY) || '[]') as Array<Record<string, unknown>>;
+    rows.push({ at: new Date().toISOString(), event, ...details });
+    localStorage.setItem(LB_AUDIO_DIAG_KEY, JSON.stringify(rows.slice(-300)));
+  } catch { /* El diagnóstico nunca debe interrumpir el audio. */ }
+};
 const readCallsign = () => (
   localStorage.getItem('community_chat_active_callsign')
   || localStorage.getItem('community_chat_sd')
@@ -245,6 +253,13 @@ export const LBComunica: React.FC = () => {
   const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>localStorage.getItem('lb_comunica_ptt_mode')==='toggle'?'toggle':'hold');
   const [showConsent, setShowConsent] = useState(false);
   const [pttError, setPttError] = useState('');
+  const copyAudioDiagnostics = async () => {
+    try {
+      const rows = JSON.parse(localStorage.getItem(LB_AUDIO_DIAG_KEY) || '[]');
+      await navigator.clipboard.writeText(JSON.stringify({ exportedAt:new Date().toISOString(), room, callsign:activeCallsign, device:navigator.userAgent, relayOnly:new URLSearchParams(window.location.search).get('lb_ice_relay')==='1', events:rows }, null, 2));
+      setPttError('Diagnóstico copiado. Envíalo para revisar ambos dispositivos.');
+    } catch { setPttError('No se pudo copiar el diagnóstico.'); }
+  };
   const [echoStatus, setEchoStatus] = useState<'idle'|'recording'|'sending'|'playing'|'success'|'error'>('idle');
   const [echoMessage, setEchoMessage] = useState('');
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -962,14 +977,16 @@ export const LBComunica: React.FC = () => {
   };
 
   const sendSignal = async (payload: Signal) => {
+    lbAudioDiag('signal-send', { kind:payload.kind, room, to:payload.to.slice(0,8), session:payload.sessionId.slice(0,8) });
     const channel = channelRef.current;
     if (!channel) throw new Error('Canal de señalización no disponible.');
     let lastStatus = 'error';
     for (let attempt = 0; attempt < 3; attempt++) {
       lastStatus = await channel.send({ type: 'broadcast', event: 'signal', payload });
-      if (lastStatus === 'ok') return;
+      if (lastStatus === 'ok') { lbAudioDiag('signal-send-ok', { kind:payload.kind, room, attempt:attempt+1 }); return; }
       if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
     }
+    lbAudioDiag('signal-send-failed', { kind:payload.kind, room, status:lastStatus });
     throw new Error('No se pudo entregar la señal WebRTC (' + lastStatus + ').');
   };
 
@@ -1026,6 +1043,9 @@ export const LBComunica: React.FC = () => {
     document.body.appendChild(audio);
     pc.ontrack = (event) => {
       const remote=event.streams[0]||new MediaStream([event.track]);
+      lbAudioDiag('remote-track', { room, callsign, kind:event.track.kind, readyState:event.track.readyState, muted:event.track.muted, streams:event.streams.length, peer:peerId.slice(0,8), session:sessionId.slice(0,8) });
+      event.track.onmute = () => lbAudioDiag('remote-track-muted', { room, callsign });
+      event.track.onunmute = () => lbAudioDiag('remote-track-unmuted', { room, callsign });
       try {
         const Ctor=window.AudioContext||(window as any).webkitAudioContext;
         if(!Ctor)throw new Error('Web Audio no disponible');
@@ -1154,8 +1174,10 @@ export const LBComunica: React.FC = () => {
         setRemoteTalkers(current => current.filter(call => call !== callsign));
       }
     };
-    pc.oniceconnectionstatechange = () => handlePeerState(pc.iceConnectionState);
-    pc.onconnectionstatechange = () => handlePeerState(pc.connectionState);
+    pc.oniceconnectionstatechange = () => { lbAudioDiag('ice-state', { room, callsign, state:pc.iceConnectionState }); handlePeerState(pc.iceConnectionState); };
+    pc.onconnectionstatechange = () => { lbAudioDiag('peer-state', { room, callsign, state:pc.connectionState, signaling:pc.signalingState }); handlePeerState(pc.connectionState); };
+    pc.onsignalingstatechange = () => lbAudioDiag('signaling-state', { room, callsign, state:pc.signalingState });
+    pc.onicegatheringstatechange = () => lbAudioDiag('ice-gathering-state', { room, callsign, state:pc.iceGatheringState });
     pc.onsignalingstatechange = () => {
       const current = peerMapRef.current.get(key);
       if (current && pc.signalingState === 'stable' && !current.iceRestartAttempted
@@ -1163,11 +1185,13 @@ export const LBComunica: React.FC = () => {
         void restartIceConnection();
       }
     };
+    lbAudioDiag('peer-created', { room, callsign, peer:peerId.slice(0,8), session:sessionId.slice(0,8), iceServers:connectionIceServers.length, relayOnly });
     const statsTimer = window.setInterval(() => {
       if (pc.connectionState !== 'connected') return;
       void pc.getStats().then(report => {
         for (const stat of report.values()) {
           if (stat.type === 'inbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
+            lbAudioDiag('rtp-inbound-audio', { room, callsign, bytes:(stat as any).bytesReceived??0, packets:(stat as any).packetsReceived??0, audioLevel:(stat as any).audioLevel??null, lost:(stat as any).packetsLost??0 });
             console.debug('LB COMUNICACION WebRTC RX', callsign, {
               bytesReceived: (stat as any).bytesReceived ?? 0,
               packetsReceived: (stat as any).packetsReceived ?? 0,
@@ -1184,6 +1208,7 @@ export const LBComunica: React.FC = () => {
 
   const acceptSignal = async (payload: Signal) => {
     if (payload.to !== deviceToken || payload.from === deviceToken) return;
+    lbAudioDiag('signal-received', { kind:payload.kind, room, callsign:payload.callsign, from:payload.from.slice(0,8), session:payload.sessionId.slice(0,8) });
     const key = payload.from + ':' + payload.sessionId;
     try {
       if (payload.kind === 'stop') {
@@ -1324,9 +1349,11 @@ export const LBComunica: React.FC = () => {
     turnCancelledRef.current = false;
     setPttError('');
     try {
+      lbAudioDiag('mic-request', { room, callsign:activeCallsign });
       const stream = await navigator.mediaDevices.getUserMedia({
         audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
       });
+      lbAudioDiag('mic-acquired', { room, callsign:activeCallsign, tracks:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState})) });
       try { await assertTransmitGrant(); }
       catch (grantError) { stream.getTracks().forEach(track=>track.stop()); throw grantError; }
       let transmitStream=stream;
@@ -1842,7 +1869,7 @@ export const LBComunica: React.FC = () => {
           <section className={'flex h-[100dvh] max-h-[100dvh] min-h-0 w-full max-w-7xl sm:h-[94dvh] sm:max-h-[94dvh] flex-col overflow-hidden rounded-none border border-emerald-400/40 shadow-2xl sm:rounded-2xl '+(panelLight?'bg-slate-100 text-slate-900':'bg-slate-950 text-white')}>
             <header className={'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4 sm:py-3 '+(panelLight?'border-slate-300':'border-white/10')}>
               <div className="min-w-0 flex-1"><h2 id="lb-comunica-title" className="truncate text-base font-bold tracking-wide">LB COMUNICACION</h2><p className={'text-xs font-semibold '+(isElevenMeters&&panelLight?'text-emerald-700':'text-emerald-300')}>Sala {roomTitle}</p></div>
-              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button><button type="button" aria-pressed={backgroundEnabled} onClick={()=>setBackgroundEnabled(v=>!v)} className={'rounded-lg border px-2 py-2 text-[10px] font-bold '+(backgroundEnabled?'border-emerald-300 bg-emerald-800 text-white':'border-sky-300/40 bg-sky-950/60 text-sky-100')}>{backgroundEnabled?'RX segundo plano ✓':'RX segundo plano'}</button><button type="button" onClick={closeRoom} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Salir de la sala"><X className="h-5 w-5"/></button></div>
+              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>void copyAudioDiagnostics()} className="rounded-lg border border-amber-300/40 bg-amber-950/60 px-2 py-2 text-[10px] font-bold text-amber-100">Copiar diagnóstico</button><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button><button type="button" aria-pressed={backgroundEnabled} onClick={()=>setBackgroundEnabled(v=>!v)} className={'rounded-lg border px-2 py-2 text-[10px] font-bold '+(backgroundEnabled?'border-emerald-300 bg-emerald-800 text-white':'border-sky-300/40 bg-sky-950/60 text-sky-100')}>{backgroundEnabled?'RX segundo plano ✓':'RX segundo plano'}</button><button type="button" onClick={closeRoom} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Salir de la sala"><X className="h-5 w-5"/></button></div>
               {backgroundEnabled && <p className="border-b border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-center text-[10px] text-emerald-100">La recepción seguirá activa mientras navegas dentro de LogBook. No activa el micrófono ni garantiza audio con la aplicación cerrada o bloqueada.</p>}
             </header>
             {!activeCallsign ? <div className="p-6 text-center font-semibold">Primero debes validar tu SD o indicativo en el chat general.</div> : (
