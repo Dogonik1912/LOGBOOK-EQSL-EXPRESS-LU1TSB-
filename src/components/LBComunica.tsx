@@ -1684,12 +1684,15 @@ export const LBComunica: React.FC = () => {
       const sessionId = crypto.randomUUID();
       sessionRef.current = sessionId;
       const presence = channelRef.current.presenceState?.() || {};
-      for (const [peerId,values] of Object.entries(presence) as Array<[string,Participant[]]>) {
-        if (peerId===deviceToken) continue;
+      // Negociar con todos los oyentes en paralelo: hacerlo en serie añadía
+      // la latencia de cada estación a la espera total del PTT.
+      const peerOffers = Object.entries(presence) as Array<[string,Participant[]]>;
+      await Promise.all(peerOffers.map(async ([peerId,values]) => {
+        if (peerId===deviceToken) return;
         const participant = values?.[0];
-        if (!participant?.callsign) continue;
+        if (!participant?.callsign) return;
         const pc = await createPeer(peerId,sessionId,participant.callsign);
-        if (!pttIntentRef.current) { endLocalAudio(false); return; }
+        if (!pttIntentRef.current) return;
         transmitStream.getAudioTracks().forEach(track=>{
           const sender=pc.addTrack(track,transmitStream);
           lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:participant.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});
@@ -1730,8 +1733,7 @@ export const LBComunica: React.FC = () => {
           from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,
           kind:'offer',description:pc.localDescription?.toJSON(),
         });
-        if (!pttIntentRef.current) { endLocalAudio(false); return; }
-      }
+      }));
       if (!pttIntentRef.current) { endLocalAudio(false); return; }
       if (!pttIntentRef.current) { endLocalAudio(false); return; }
       talkingRef.current = true;
