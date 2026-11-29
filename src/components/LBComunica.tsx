@@ -452,6 +452,8 @@ export const LBComunica: React.FC = () => {
   const [deviceToken, setDeviceToken] = useState('');
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [connection, setConnection] = useState<'idle'|'connecting'|'connected'|'error'>('idle');
+  const [channelGeneration,setChannelGeneration] = useState(0);
+  const channelReconnectAttemptRef = useRef(0);
   const [mobileListOpen, setMobileListOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [isTalking, setIsTalking] = useState(false);
@@ -1966,6 +1968,7 @@ export const LBComunica: React.FC = () => {
     }
     const client = supabase;
     let mounted = true;
+    let reconnectTimer: number | null = null;
     setConnection('connecting');
     setParticipants([]);
     const channel = client.channel('lb-comunica:'+room,{
@@ -2022,6 +2025,7 @@ export const LBComunica: React.FC = () => {
         if (!mounted) return;
         lbAudioDiag('realtime-channel-status',{room,callsign:activeCallsign,status});
         if (status==='SUBSCRIBED') {
+          channelReconnectAttemptRef.current=0;
           // SUBSCRIBED confirma que Presence está conectado. No esperar TURN ni
           // tareas auxiliares para habilitar la interfaz de la sala.
           setConnection('connected');
@@ -2091,7 +2095,18 @@ export const LBComunica: React.FC = () => {
           }
         } else if (status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED') {
           lbAudioDiag('realtime-channel-disconnected',{room,callsign:activeCallsign,status});
-          setConnection('error');
+          // CLOSED/CHANNEL_ERROR/TIMED_OUT no deben dejar el PTT bloqueado:
+          // reconstruir el canal completo con backoff, sin tocar la sesión de audio.
+          setConnection('connecting');
+          if(reconnectTimer===null){
+            const attempt=channelReconnectAttemptRef.current++;
+            const delay=Math.min(15000,1000*Math.pow(2,Math.min(attempt,4)));
+            lbAudioDiag('realtime-reconnect-scheduled',{room,callsign:activeCallsign,status,attempt:attempt+1,delayMs:delay});
+            reconnectTimer=window.setTimeout(()=>{
+              reconnectTimer=null;
+              if(mounted) setChannelGeneration(value=>value+1);
+            },delay);
+          }
         }
       });
     const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:talkingRef.current?'Transmitiendo':'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
@@ -2101,6 +2116,7 @@ export const LBComunica: React.FC = () => {
     return () => {
       document.removeEventListener('visibilitychange',syncVisibility);
       window.removeEventListener('pagehide',releaseOnExit);
+      if(reconnectTimer!==null) window.clearTimeout(reconnectTimer);
       void api('queue',{queue_action:'release'}).catch(()=>{});
       mounted=false;
       channelRef.current=null;
@@ -2111,7 +2127,7 @@ export const LBComunica: React.FC = () => {
       prewarmedMicRef.current?.getTracks().forEach(track=>track.stop());
       prewarmedMicRef.current=null;
     };
-  },[sessionActive,activeCallsign,deviceToken,room]);
+  },[sessionActive,activeCallsign,deviceToken,room,channelGeneration]);
 
   // El límite de 30 segundos se controla localmente sin consultar al servidor cada 1,5 s.
   useEffect(() => {
