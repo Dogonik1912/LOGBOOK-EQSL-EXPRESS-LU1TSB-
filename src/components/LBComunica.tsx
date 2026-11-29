@@ -1669,8 +1669,10 @@ export const LBComunica: React.FC = () => {
     for (const entry of peerMapRef.current.values()) {
       for (const sender of entry.pc.getSenders()) {
         if (sender.track?.kind==='audio') {
+          // Mantener la pista negociada adjunta y silenciada.
+          // replaceTrack(null) aquí compite con el siguiente PTT y puede
+          // dejar el emisor sin pista si su promesa termina tarde.
           sender.track.enabled=false;
-          void sender.replaceTrack(null).catch(()=>{});
         }
       }
     }
