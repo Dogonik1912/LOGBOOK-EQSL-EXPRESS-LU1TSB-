@@ -1312,34 +1312,41 @@ export const LBComunica: React.FC = () => {
         const rf=ctx.createGain();rf.gain.value=radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32;
         const dest=ctx.createMediaStreamDestination();
         const outputAnalyser=ctx.createAnalyser();outputAnalyser.fftSize=512;
+        // En la prueba PCMU se evita toda la cadena Web Audio de salida: el elemento reproduce la pista remota original.
+        const directRxPlaybackTest=codecTestMode==='pcmu';
         source.connect(high);high.connect(low);low.connect(tone);tone.connect(compressor);compressor.connect(analyser);analyser.connect(gate);gate.connect(rf);
         const noise=createRadioNoise(ctx,rf);const qrm=createRadioInterference(ctx,rf);noise.gain.gain.value=isElevenMeters?0.070:0.054;qrm.gain.gain.value=isElevenMeters?0.135:0.12;rf.connect(outputAnalyser);outputAnalyser.connect(dest);
-        audio.srcObject=dest.stream;
+        audio.srcObject=directRxPlaybackTest?remote:dest.stream;
+        if(directRxPlaybackTest)lbAudioDiag('rx-direct-playback-test-enabled',{room,callsign,peer:peerId.slice(0,8),session:sessionId.slice(0,8),codecTestMode,streamId:remote.id,trackId:event.track.id,trackEnabled:event.track.enabled,trackMuted:event.track.muted,trackReadyState:event.track.readyState,contextState:ctx.state,sampleRate:ctx.sampleRate});
         const entry=peerMapRef.current.get(key);
         if(entry){entry.context=ctx;entry.rf=rf;entry.tone=tone;entry.high=high;entry.low=low;entry.gate=gate;entry.analyser=analyser;entry.noiseGain=noise.gain;entry.noiseSource=noise.source;entry.qrmGain=qrm.gain;entry.qrmSource=qrm.source;}
         const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);const rawRemoteTrackSamples=new Uint8Array(rawRemoteTrackAnalyser.fftSize);
         let voiceOpen=false;let lastMeterUpdate=0;let lastAnalysisUpdate=0;let lastRmsDiag=0;let meterEnvelope=0;
-        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);if(now-lastRmsDiag>=1000){const rawRemoteTrackRms=audioRms(rawRemoteTrackAnalyser,rawRemoteTrackSamples);lbAudioDiag('audio-rms-rx-remote-track',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackId:event.track.id,receiverTrackId:event.receiver.track?.id||null,trackMuted:event.track.muted,trackReadyState:event.track.readyState,streamId:remote.id,streamTrackIds:remoteStreamTrackIds,streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id),rawTrackRms:rawRemoteTrackRms});lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(meterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
+        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);if(now-lastRmsDiag>=1000){const rawRemoteTrackRms=audioRms(rawRemoteTrackAnalyser,rawRemoteTrackSamples);lbAudioDiag('audio-rms-rx-remote-track',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackId:event.track.id,receiverTrackId:event.receiver.track?.id||null,trackMuted:event.track.muted,trackReadyState:event.track.readyState,streamId:remote.id,streamTrackIds:remoteStreamTrackIds,streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id),rawTrackRms:rawRemoteTrackRms});lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,playbackRoute:directRxPlaybackTest?'direct-remote-track':'processed-web-audio',trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(meterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
           noise.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.007:0.005):Math.max(isElevenMeters?0.035:0.025,(isElevenMeters?0.060:0.048)-level*(isElevenMeters?0.00030:0.00023))):0,ctx.currentTime,voiceOpen?0.06:0.35);
           qrm.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.012:0.008):(isElevenMeters?0.095:0.072)):0,ctx.currentTime,voiceOpen?0.08:0.3);
           current.gateFrame=requestAnimationFrame(loop);};
         const current=peerMapRef.current.get(key);if(current)current.gateFrame=requestAnimationFrame(loop);
         const processedStream=dest.stream;
         if(ctx.state!=='running') {
-          audio.srcObject=remote;
-          void ctx.resume().then(()=>{
-            if(ctx.state==='running' && audio.srcObject===remote) {
-              audio.srcObject=processedStream;
-              void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
-            }
-          }).catch(()=>{ audio.srcObject=remote; void audio.play().catch(()=>{}); });
+          if(directRxPlaybackTest) {
+            void ctx.resume().then(()=>lbAudioDiag('rx-direct-playback-context-resumed',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,currentTime:ctx.currentTime,playbackRoute:'direct-remote-track'})).catch(error=>lbAudioDiag('rx-direct-playback-context-resume-failed',{room,callsign,error:String(error).slice(0,160)}));
+          } else {
+            audio.srcObject=remote;
+            void ctx.resume().then(()=>{
+              if(ctx.state==='running' && audio.srcObject===remote) {
+                audio.srcObject=processedStream;
+                void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
+              }
+            }).catch(()=>{ audio.srcObject=remote; void audio.play().catch(()=>{}); });
+          }
         }
       } catch { audio.srcObject=remote;audio.volume=radioReceive?Math.max(0.32,radioVolume/100):0.32; }
       event.track.onunmute = () => {
         audio.muted = false;
         void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
       };
-      lbAudioDiag('audio-play-requested',{room,callsign,paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct' })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
+      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio',paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio' })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio', name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
       setRemoteTalkers(current=>current.includes(callsign)?current:[...current,callsign]);
     };
     pc.onicecandidate = (event) => {
