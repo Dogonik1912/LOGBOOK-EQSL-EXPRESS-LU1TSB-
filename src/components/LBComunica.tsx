@@ -458,6 +458,7 @@ export const LBComunica: React.FC = () => {
   const [isQueued, setIsQueued] = useState(false);
   const [pttPending, setPttPending] = useState(false);
   const pttActionRef = useRef(false);
+  const releaseInFlightRef = useRef(false);
   const [queuePosition, setQueuePosition] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
@@ -1672,7 +1673,6 @@ export const LBComunica: React.FC = () => {
       }
     }
     talkingRef.current = false;
-    beginningRef.current = false;
     setIsTalking(false);
     if(meterFrameRef.current!==null){cancelAnimationFrame(meterFrameRef.current);meterFrameRef.current=null;}
     setMeterLevel(0.04);
@@ -1788,7 +1788,7 @@ export const LBComunica: React.FC = () => {
   };
 
   const requestTurn = async () => {
-    if (connection!=='connected' || talkingRef.current || beginningRef.current || pttActionRef.current) return;
+    if (connection!=='connected' || talkingRef.current || beginningRef.current || pttActionRef.current || releaseInFlightRef.current) return;
     const hasAuthenticatedTurn = iceServersRef.current.some((server: RTCIceServer) => {
       const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
       return !!server?.username && !!server?.credential
@@ -1840,9 +1840,11 @@ export const LBComunica: React.FC = () => {
     setPttPending(false);
     setActiveSpeaker('');
     setPttError('');
-    pttActionRef.current = false;
+    if (releaseInFlightRef.current) return;
+    releaseInFlightRef.current = true;
     try { await queueAction('release'); }
     catch { try { await queueAction('cancel'); } catch { /* La desconexión elimina la solicitud por caducidad. */ } }
+    finally { releaseInFlightRef.current = false; }
   };
 
   const togglePtt = () => {
@@ -2045,35 +2047,41 @@ export const LBComunica: React.FC = () => {
               console.error('LB COMUNICACION ICE inicial: TURN no está disponible o no es válido.', iceError);
             }
             await channel.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()});
-            // Si el navegador ya concedió el micrófono, abrir la captura en reposo.
-            // No se solicita permiso nuevo al entrar: el primer PTT lo pedirá si hace falta.
-            try {
-              const permission = await (navigator as any).permissions?.query?.({name:'microphone'});
-              if (mounted && permission?.state==='granted' && !prewarmedMicRef.current) {
-                const warmStream=await navigator.mediaDevices.getUserMedia({
-                  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
-                });
-                if (mounted) {
-                  warmStream.getAudioTracks().forEach(track=>{track.enabled=false;});
-                  prewarmedMicRef.current=warmStream;
-                  lbAudioDiag('mic-prewarmed',{room,callsign:activeCallsign,tracks:warmStream.getAudioTracks().length});
-                } else warmStream.getTracks().forEach(track=>track.stop());
-              }
-            } catch(error) { lbAudioDiag('mic-prewarm-skipped',{room,callsign:activeCallsign,error:String(error).slice(0,120)}); }
-            const consent = await api('consent_status');
-            if (consent.accepted) localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
-            const pushStatus = await api('push_status');
-            setPushEnabled(!!pushStatus.enabled);
-            if (pushStatus.enabled) {
-              localStorage.setItem(pushPreferenceKey(), '1');
-              setPushMessage('Avisos activos para esta sala en este dispositivo.');
-            } else {
-              localStorage.removeItem(pushPreferenceKey());
-              setPushMessage('Avisos desactivados para esta sala.');
-            }
+            // La sala queda operativa en cuanto Presence y TURN están listos.
+            // El botón PTT no espera permisos de micrófono ni consultas auxiliares.
             if (mounted) setConnection('connected');
             void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo consultar el estado de la sala.'));
             void loadArchive();
+            // Tareas auxiliares en segundo plano: nunca retrasan la aparición del PTT.
+            void (async()=>{
+              try {
+                const permission = await (navigator as any).permissions?.query?.({name:'microphone'});
+                if (mounted && permission?.state==='granted' && !prewarmedMicRef.current) {
+                  const warmStream=await navigator.mediaDevices.getUserMedia({
+                    audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
+                  });
+                  if (mounted) {
+                    warmStream.getAudioTracks().forEach(track=>{track.enabled=false;});
+                    prewarmedMicRef.current=warmStream;
+                    lbAudioDiag('mic-prewarmed',{room,callsign:activeCallsign,tracks:warmStream.getAudioTracks().length});
+                  } else warmStream.getTracks().forEach(track=>track.stop());
+                }
+              } catch(error) { lbAudioDiag('mic-prewarm-skipped',{room,callsign:activeCallsign,error:String(error).slice(0,120)}); }
+            })();
+            void api('consent_status').then((consent)=>{
+              if (mounted && consent.accepted) localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
+            }).catch(error=>console.warn('LB COMUNICACION consentimiento:',error));
+            void api('push_status').then((pushStatus)=>{
+              if (!mounted) return;
+              setPushEnabled(!!pushStatus.enabled);
+              if (pushStatus.enabled) {
+                localStorage.setItem(pushPreferenceKey(), '1');
+                setPushMessage('Avisos activos para esta sala en este dispositivo.');
+              } else {
+                localStorage.removeItem(pushPreferenceKey());
+                setPushMessage('Avisos desactivados para esta sala.');
+              }
+            }).catch(error=>console.warn('LB COMUNICACION avisos:',error));
           } catch (error) {
             if (mounted) {setConnection('error');setPttError(error instanceof Error?error.message:'No se pudo validar la identidad en la sala.');}
           }
