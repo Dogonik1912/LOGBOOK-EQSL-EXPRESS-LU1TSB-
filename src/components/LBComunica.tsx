@@ -1692,6 +1692,7 @@ export const LBComunica: React.FC = () => {
       };
       recorder.stop();
     }
+    talkerStatesRef.current.delete(activeCallsign);
     try { void channelRef.current?.send({type:'broadcast',event:'talker-state',payload:{callsign:activeCallsign,status:'Escuchando',room}}); } catch {}
     // Mantener abiertos los enlaces negociados; al soltar PTT solo se desacopla el audio.
     // Mantener la captura caliente, pero silenciada durante toda la escucha.
