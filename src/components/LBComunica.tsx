@@ -1095,6 +1095,8 @@ export const LBComunica: React.FC = () => {
     document.body.appendChild(audio);
     pc.ontrack = (event) => {
       const remote=event.streams[0]||new MediaStream([event.track]);
+      const remoteStreamTrackIds=remote.getAudioTracks().map(track=>track.id);
+      lbAudioDiag('remote-track-stream-map', { room, callsign, kind:event.track.kind, trackId:event.track.id, receiverTrackId:event.receiver.track?.id||null, readyState:event.track.readyState, muted:event.track.muted, streamCount:event.streams.length, streamId:remote.id, streamTrackIds:remoteStreamTrackIds, streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id), peer:peerId.slice(0,8), session:sessionId.slice(0,8) });
       lbAudioDiag('remote-track', { room, callsign, kind:event.track.kind, readyState:event.track.readyState, muted:event.track.muted, streams:event.streams.length, peer:peerId.slice(0,8), session:sessionId.slice(0,8) });
       event.track.onmute = () => lbAudioDiag('remote-track-muted', { room, callsign });
       event.track.onunmute = () => lbAudioDiag('remote-track-unmuted', { room, callsign });
@@ -1103,6 +1105,13 @@ export const LBComunica: React.FC = () => {
         if(!Ctor)throw new Error('Web Audio no disponible');
         const ctx:AudioContext=new Ctor();
         const source=ctx.createMediaStreamSource(remote);
+        // Medición pasiva de la pista exacta del receiver, separada del stream que alimenta RX.
+        const rawRemoteTrackStream=new MediaStream([event.track]);
+        const rawRemoteTrackSource=ctx.createMediaStreamSource(rawRemoteTrackStream);
+        const rawRemoteTrackAnalyser=ctx.createAnalyser();rawRemoteTrackAnalyser.fftSize=1024;
+        rawRemoteTrackSource.connect(rawRemoteTrackAnalyser);
+        const rawRemoteProbeMute=ctx.createGain();rawRemoteProbeMute.gain.value=0;
+        rawRemoteTrackAnalyser.connect(rawRemoteProbeMute);rawRemoteProbeMute.connect(ctx.destination);
         const inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=512;source.connect(inputAnalyser);
         // Rama de medición silenciosa: mantiene activo el analizador de entrada sin alterar el audio RX.
         const inputProbeMute=ctx.createGain();inputProbeMute.gain.value=0;inputAnalyser.connect(inputProbeMute);inputProbeMute.connect(ctx.destination);
@@ -1132,9 +1141,9 @@ export const LBComunica: React.FC = () => {
         audio.srcObject=dest.stream;
         const entry=peerMapRef.current.get(key);
         if(entry){entry.context=ctx;entry.rf=rf;entry.tone=tone;entry.high=high;entry.low=low;entry.gate=gate;entry.analyser=analyser;entry.noiseGain=noise.gain;entry.noiseSource=noise.source;entry.qrmGain=qrm.gain;entry.qrmSource=qrm.source;}
-        const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);
+        const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);const rawRemoteTrackSamples=new Uint8Array(rawRemoteTrackAnalyser.fftSize);
         let voiceOpen=false;let lastMeterUpdate=0;let lastAnalysisUpdate=0;let lastRmsDiag=0;let meterEnvelope=0;
-        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);if(now-lastRmsDiag>=1000){lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(meterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
+        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);if(now-lastRmsDiag>=1000){const rawRemoteTrackRms=audioRms(rawRemoteTrackAnalyser,rawRemoteTrackSamples);lbAudioDiag('audio-rms-rx-remote-track',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackId:event.track.id,receiverTrackId:event.receiver.track?.id||null,trackMuted:event.track.muted,trackReadyState:event.track.readyState,streamId:remote.id,streamTrackIds:remoteStreamTrackIds,streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id),rawTrackRms:rawRemoteTrackRms});lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(meterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
           noise.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.007:0.005):Math.max(isElevenMeters?0.035:0.025,(isElevenMeters?0.060:0.048)-level*(isElevenMeters?0.00030:0.00023))):0,ctx.currentTime,voiceOpen?0.06:0.35);
           qrm.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.012:0.008):(isElevenMeters?0.095:0.072)):0,ctx.currentTime,voiceOpen?0.08:0.3);
           current.gateFrame=requestAnimationFrame(loop);};
