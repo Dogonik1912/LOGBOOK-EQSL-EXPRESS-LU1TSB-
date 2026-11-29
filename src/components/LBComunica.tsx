@@ -1483,6 +1483,7 @@ export const LBComunica: React.FC = () => {
       recorder.stop();
     }
     talkerStatesRef.current.delete(activeCallsign);
+    try { void channelRef.current?.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}); } catch {}
     try { void channelRef.current?.send({type:'broadcast',event:'talker-state',payload:{callsign:activeCallsign,status:'Escuchando',room}}); } catch {}
     // Volver al ciclo probado: un peer por transmisión y cierre al soltar PTT.
     const sessionId = sessionRef.current;
@@ -1570,6 +1571,7 @@ export const LBComunica: React.FC = () => {
       setRemainingSeconds(current=>current>0?current:30);
       setIsTalking(true);
       talkerStatesRef.current.set(activeCallsign,'Transmitiendo');
+      await channelRef.current.track({callsign:activeCallsign,status:'Transmitiendo',visible:!document.hidden,joinedAt:new Date().toISOString()});
       await channelRef.current.send({type:'broadcast',event:'talker-state',payload:{callsign:activeCallsign,status:'Transmitiendo',room}});
       lbAudioDiag('ptt-begin-audio-complete',{room,callsign:activeCallsign,peerCount:peers.filter(([id,values])=>id!==deviceToken&&values?.some(value=>!!value?.callsign)).length,elapsedMs:Math.round(performance.now()-beginStartedAt)});
     } catch(error) {
