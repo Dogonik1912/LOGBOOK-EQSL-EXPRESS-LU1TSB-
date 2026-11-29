@@ -221,7 +221,6 @@ export const PrivateMessages: React.FC = () => {
     const refreshAfterResume = () => {
       if (document.hidden) return;
       void refreshConversations();
-      void loadDeviceSyncInbox();
       if (activeRecipient) void refreshMessages(activeRecipient);
     };
     window.addEventListener('logbook-app-resumed', refreshAfterResume);
