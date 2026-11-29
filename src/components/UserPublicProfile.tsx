@@ -273,6 +273,7 @@ export const UserPublicProfile: React.FC = () => {
   const [overview, setOverview] = useState<PublicProfileOverview | null>(null);
   const [activeType, setActiveType] = useState<'ham' | '11m'>('ham');
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
+  const [isDogonOwner, setIsDogonOwner] = useState(false);
   useEffect(() => {
     const onOpen = (event: Event) => {
       const callsign = String((event as CustomEvent<{callsign?: string}>).detail?.callsign || '').trim().toUpperCase();
@@ -341,10 +342,24 @@ export const UserPublicProfile: React.FC = () => {
     void load();
     return () => { active = false; };
   }, [profile?.callsign]);
-  const isDogonOwner = profile?.callsign === 'DOGON1K' && [
-    localStorage.getItem('community_chat_active_callsign'),
-    localStorage.getItem('community_chat_sd'),
-  ].some((value) => String(value || '').trim().toUpperCase() === 'DOGON1K');
+  useEffect(() => {
+    let active = true;
+    setIsDogonOwner(false);
+    if (profile?.callsign !== 'DOGON1K') return () => { active = false; };
+    const identityToken = String(localStorage.getItem('community_chat_identity_token') || '').trim();
+    if (!supabase || !identityToken) return () => { active = false; };
+    // Autoriza el selector con la identidad verificada del dispositivo,
+    // no con el indicativo que esté seleccionado visualmente en ese momento.
+    void supabase.rpc('community_identity_authorized', {
+      p_callsign: 'DOGON1K',
+      p_token: identityToken,
+    }).then(({ data, error }) => {
+      if (active) setIsDogonOwner(!error && data === true);
+    }).catch(() => {
+      if (active) setIsDogonOwner(false);
+    });
+    return () => { active = false; };
+  }, [profile?.callsign]);
   const selectDogonRoom = (next: 'ham'|'11m') => {
     if (!isDogonOwner) return;
     setDogonSelectedRoom(next);
