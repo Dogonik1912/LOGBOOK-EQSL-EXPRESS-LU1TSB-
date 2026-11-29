@@ -2095,8 +2095,14 @@ export const LBComunica: React.FC = () => {
           }
         } else if (status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED') {
           lbAudioDiag('realtime-channel-disconnected',{room,callsign:activeCallsign,status});
-          // CLOSED/CHANNEL_ERROR/TIMED_OUT no deben dejar el PTT bloqueado:
-          // reconstruir el canal completo con backoff, sin tocar la sesión de audio.
+          // Si se cae el canal durante una pulsación, limpiar el estado local
+          // y liberar exclusivamente el lease de esa transmisión. La respuesta
+          // tardía de una solicitud pendiente liberará su propio lease.
+          if (talkingRef.current || beginningRef.current || pttIntentRef.current || pttActionRef.current) {
+            lbAudioDiag('ptt-reset-on-realtime-disconnect',{room,callsign:activeCallsign,status,hasLease:!!activeLeaseRef.current});
+            void releaseTurn();
+          }
+          // Reconstruir el canal completo con backoff y no dejar el PTT visualmente atrapado.
           setConnection('connecting');
           if(reconnectTimer===null){
             const attempt=channelReconnectAttemptRef.current++;
