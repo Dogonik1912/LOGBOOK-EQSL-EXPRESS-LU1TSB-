@@ -1757,7 +1757,10 @@ export const LBComunica: React.FC = () => {
     const data = await api('queue',{queue_action});
     setIsQueued(false);
     setQueuePosition(0);
-    setActiveSpeaker(String(data.active_callsign || ''));
+    const reportedSpeaker = String(data.active_callsign || '');
+    // La respuesta de release puede traer el estado anterior del lock; no mantener
+    // al propio operador como OCUPADO después de cortar localmente.
+    setActiveSpeaker(queue_action === 'release' && reportedSpeaker === activeCallsign ? '' : reportedSpeaker);
     if (data.active_until) {
       const seconds = Math.min(30,Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000)));
       setRemainingSeconds(seconds);
@@ -1820,6 +1823,8 @@ export const LBComunica: React.FC = () => {
     setIsTalking(false);
     setIsQueued(false);
     setPttPending(false);
+    setActiveSpeaker('');
+    setPttError('');
     pttActionRef.current = false;
     try { await queueAction('release'); }
     catch { try { await queueAction('cancel'); } catch { /* La desconexión elimina la solicitud por caducidad. */ } }
