@@ -350,10 +350,10 @@ export const UserPublicProfile: React.FC = () => {
     if (!supabase || !identityToken) return () => { active = false; };
     // Autoriza el selector con la identidad verificada del dispositivo,
     // no con el indicativo que esté seleccionado visualmente en ese momento.
-    void supabase.rpc('community_identity_authorized', {
+    void Promise.resolve(supabase.rpc('community_identity_authorized', {
       p_callsign: 'DOGON1K',
       p_token: identityToken,
-    }).then(({ data, error }) => {
+    })).then(({ data, error }) => {
       if (active) setIsDogonOwner(!error && data === true);
     }).catch(() => {
       if (active) setIsDogonOwner(false);
