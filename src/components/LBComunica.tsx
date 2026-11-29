@@ -1327,7 +1327,7 @@ export const LBComunica: React.FC = () => {
         else if(isolatedRxFilterTest==='lowpass'){source.connect(low);activeRxTestNode=low;}
         else if(isolatedRxFilterTest==='clarifier'){source.connect(tone);activeRxTestNode=tone;}
         else if(isolatedRxFilterTest==='compressor'){source.connect(compressor);activeRxTestNode=compressor;}
-        else if(isolatedRxFilterTest==='squelch'){source.connect(analyser);analyser.connect(gate);activeRxTestNode=analyser;}
+        else if(isolatedRxFilterTest==='squelch'){source.connect(analyser);analyser.connect(gate);activeRxTestNode=gate;}
         else if(isolatedRxFilterTest==='rf-gain'){source.connect(rf);activeRxTestNode=rf;}
         if(activeRxTestNode){activeRxTestNode.connect(dest);activeRxTestNode.connect(outputAnalyser);}
         else if(!isolatedRxFilterTest){
@@ -1350,7 +1350,7 @@ export const LBComunica: React.FC = () => {
         const current=peerMapRef.current.get(key);if(current)current.gateFrame=requestAnimationFrame(loop);
         const processedStream=dest.stream;
         if(ctx.state!=='running') {
-          if(directRxPlaybackTest) {
+          if(directRxPlaybackTest || isolatedRxFilterTest==='noise' || isolatedRxFilterTest==='qrm') {
             void ctx.resume().then(()=>lbAudioDiag('rx-direct-playback-context-resumed',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,currentTime:ctx.currentTime,playbackRoute:'direct-remote-track'})).catch(error=>lbAudioDiag('rx-direct-playback-context-resume-failed',{room,callsign,error:String(error).slice(0,160)}));
           } else {
             audio.srcObject=remote;
