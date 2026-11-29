@@ -608,6 +608,27 @@ function MainApp() {
 }
 
 export default function App() {
+  // Al volver de segundo plano o recuperar Internet, avisar a los módulos
+  // para que consulten de nuevo los datos persistidos en el servidor.
+  useEffect(() => {
+    let wasHidden = document.hidden;
+    const notifyResume = () => {
+      if (document.hidden) { wasHidden = true; return; }
+      if (wasHidden) {
+        wasHidden = false;
+        window.dispatchEvent(new CustomEvent('logbook-app-resumed'));
+      }
+    };
+    const onOnline = () => window.dispatchEvent(new CustomEvent('logbook-app-resumed'));
+    document.addEventListener('visibilitychange', notifyResume);
+    window.addEventListener('pageshow', notifyResume);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', notifyResume);
+      window.removeEventListener('pageshow', notifyResume);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
   useEffect(() => startAutomaticUiTranslation(), []);
   // Las páginas de eQSL compartidas también conservan al usuario dentro de LogBook
   // cuando pulsa Atrás: se vuelve a Inicio en lugar de abandonar el sitio.
