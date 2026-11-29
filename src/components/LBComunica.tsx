@@ -345,6 +345,8 @@ export const LBComunica: React.FC = () => {
   const squelchRef=useRef(squelch);
   const audioProfileRef=useRef(audioProfile);
   const micContextRef=useRef<AudioContext|null>(null);
+  const txTrackDiagContextRef=useRef<AudioContext|null>(null);
+  const txTrackDiagFrameRef=useRef<number|null>(null);
   const micGainRef=useRef<GainNode|null>(null);
   const processedMicRef=useRef<MediaStream|null>(null);
   const pendingIceRef = useRef<Map<string,RTCIceCandidateInit[]>>(new Map());
@@ -1392,7 +1394,7 @@ export const LBComunica: React.FC = () => {
       closePeer(key);
     });
     streamRef.current?.getTracks().forEach((track)=>track.stop());
-    processedMicRef.current?.getTracks().forEach(track=>track.stop());processedMicRef.current=null;micGainRef.current=null;void micContextRef.current?.close().catch(()=>{});micContextRef.current=null;
+    processedMicRef.current?.getTracks().forEach(track=>track.stop());processedMicRef.current=null;micGainRef.current=null;void micContextRef.current?.close().catch(()=>{});micContextRef.current=null;if(txTrackDiagFrameRef.current!==null){cancelAnimationFrame(txTrackDiagFrameRef.current);txTrackDiagFrameRef.current=null;}void txTrackDiagContextRef.current?.close().catch(()=>{});txTrackDiagContextRef.current=null;
     streamRef.current = null;
   };
 
@@ -1510,7 +1512,38 @@ export const LBComunica: React.FC = () => {
         if (!participant?.callsign) continue;
         const pc = await createPeer(peerId,sessionId,participant.callsign);
         if (!pttIntentRef.current) { endLocalAudio(false); return; }
-        transmitStream.getAudioTracks().forEach(track=>{const sender=pc.addTrack(track,transmitStream);lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:participant.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});});
+        transmitStream.getAudioTracks().forEach(track=>{
+          const sender=pc.addTrack(track,transmitStream);
+          lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:participant.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});
+          // Medición pasiva de la pista exacta entregada al RTCRtpSender.
+          if(sender.track && !txTrackDiagContextRef.current){
+            try{
+              const Ctor=window.AudioContext||(window as any).webkitAudioContext;
+              if(Ctor){
+                const ctx:AudioContext=new Ctor();
+                const senderStream=new MediaStream([sender.track]);
+                const source=ctx.createMediaStreamSource(senderStream);
+                const analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
+                const silent=ctx.createGain();silent.gain.value=0;analyser.connect(silent);silent.connect(ctx.destination);
+                void ctx.resume().then(()=>{
+                  if(ctx.state!=='running'){lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,context:ctx.state});void ctx.close();return;}
+                  txTrackDiagContextRef.current=ctx;
+                  const samples=new Uint8Array(analyser.fftSize);let lastDiag=0;
+                  const measureSenderTrack=()=>{
+                    if(txTrackDiagContextRef.current!==ctx)return;
+                    const rms=audioRms(analyser,samples);const now=performance.now();
+                    if(now-lastDiag>=500){
+                      lbAudioDiag('audio-rms-tx-track',{room,callsign:activeCallsign,peer:participant.callsign,rms,context:ctx.state,track:{enabled:sender.track?.enabled,muted:sender.track?.muted,readyState:sender.track?.readyState,id:sender.track?.id}});
+                      lastDiag=now;
+                    }
+                    txTrackDiagFrameRef.current=requestAnimationFrame(measureSenderTrack);
+                  };
+                  txTrackDiagFrameRef.current=requestAnimationFrame(measureSenderTrack);
+                }).catch(error=>lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,error:String(error)}));
+              }
+            }catch(error){lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,error:String(error)});}
+          }
+        });
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await sendSignal({
