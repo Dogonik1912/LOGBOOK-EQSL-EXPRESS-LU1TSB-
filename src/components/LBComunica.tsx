@@ -102,7 +102,7 @@ type Signal = {
 };
 type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
 type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string };
-type QueueState = { ok: boolean; status?: 'transmitting' | 'queued' | 'listening'; active_callsign?: string | null; active_until?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
+type QueueState = { ok: boolean; status?: 'transmitting' | 'occupied' | 'listening'; active_callsign?: string | null; active_until?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
 const createRadioNoise = (ctx: AudioContext, destination: AudioNode) => {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
@@ -1636,14 +1636,6 @@ export const LBComunica: React.FC = () => {
     streamRef.current = null;
   };
 
-  const assertTransmitGrant = async () => {
-    const grant = await api('queue',{queue_action:'state'});
-    const expiresAt = Date.parse(String(grant.active_until || ''));
-    if (grant.status !== 'transmitting' || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-      throw new Error('El turno de transmisión ya no está autorizado. Vuelve a solicitarlo.');
-    }
-  };
-
   const beginAudio = async () => {
     if (!pttIntentRef.current || talkingRef.current || beginningRef.current || !channelRef.current) return;
     beginningRef.current = true;
@@ -1655,8 +1647,6 @@ export const LBComunica: React.FC = () => {
         audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
       });
       lbAudioDiag('mic-acquired', { room, callsign:activeCallsign, tracks:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState})) });
-      try { await assertTransmitGrant(); }
-      catch (grantError) { stream.getTracks().forEach(track=>track.stop()); throw grantError; }
       let transmitStream=stream;
       const diagnosticDirectMic=true; // Prueba temporal A/B: micrófono original, sin procesamiento Web Audio.
       try{
@@ -1742,7 +1732,6 @@ export const LBComunica: React.FC = () => {
       }
       const sessionId = crypto.randomUUID();
       sessionRef.current = sessionId;
-      await assertTransmitGrant();
       const presence = channelRef.current.presenceState?.() || {};
       for (const [peerId,values] of Object.entries(presence) as Array<[string,Participant[]]>) {
         if (peerId===deviceToken) continue;
@@ -1793,7 +1782,6 @@ export const LBComunica: React.FC = () => {
         if (!pttIntentRef.current) { endLocalAudio(false); return; }
       }
       if (!pttIntentRef.current) { endLocalAudio(false); return; }
-      await assertTransmitGrant();
       if (!pttIntentRef.current) { endLocalAudio(false); return; }
       talkingRef.current = true;
       setRemainingSeconds(current=>current>0?current:30);
@@ -1816,21 +1804,16 @@ export const LBComunica: React.FC = () => {
 
   const queueAction = async (queue_action:'state'|'request'|'cancel'|'release') => {
     const data = await api('queue',{queue_action});
-    if (data.status==='queued') {
-      setIsQueued(true);
-      setQueuePosition(Number(data.queue_position)||0);
-    } else {
-      setIsQueued(false);
-      setQueuePosition(0);
-    }
+    setIsQueued(false);
+    setQueuePosition(0);
     setActiveSpeaker(String(data.active_callsign || ''));
     if (data.active_until) {
-      const seconds = Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000));
+      const seconds = Math.min(30,Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000)));
       setRemainingSeconds(seconds);
     } else setRemainingSeconds(0);
     if (data.status==='transmitting' && !talkingRef.current && !beginningRef.current) {
       if (pttIntentRef.current) void beginAudio();
-      else if (queue_action !== 'release' && queue_action !== 'cancel') void api('queue',{queue_action:'release'}).catch(()=>{});
+      else if (queue_action === 'request') void api('queue',{queue_action:'release'}).catch(()=>{});
     }
     if (data.status!=='transmitting' && (talkingRef.current || beginningRef.current)) endLocalAudio(true);
     return data as QueueState;
@@ -1853,8 +1836,15 @@ export const LBComunica: React.FC = () => {
     setPttPending(true);
     setPttError('');
     try {
-      await queueAction('request');
-      // Si el usuario soltó PTT mientras la petición estaba en vuelo, la concesión tardía se libera.
+      const result = await queueAction('request');
+      if (result.status === 'occupied') {
+        pttIntentRef.current = false;
+        turnCancelledRef.current = true;
+        const speaker = String(result.active_callsign || 'otro operador');
+        setActiveSpeaker(speaker);
+        setPttError('OCUPADO · ' + speaker + ' está transmitiendo. Vuelve a pulsar cuando la sala quede libre.');
+      }
+      // Si se soltó PTT mientras la petición estaba en vuelo, liberar una concesión tardía.
       if (!pttIntentRef.current) await api('queue',{queue_action:'release'});
     } catch (error) {
       pttIntentRef.current = false;
@@ -2108,22 +2098,6 @@ export const LBComunica: React.FC = () => {
     };
   },[sessionActive,activeCallsign,deviceToken,room]);
 
-  // Sin consultas periódicas cuando la sala está libre. Los cambios llegan por Broadcast;
-  // solo los operadores que esperan en FIFO mantienen un heartbeat de 15 segundos.
-  useEffect(() => {
-    if (!sessionActive || connection!=='connected' || !isQueued) return;
-    let stopped=false;
-    const heartbeat = async () => {
-      if (stopped) return;
-      try { await queueAction('state'); }
-      catch (error) {
-        if (!stopped) setPttError(error instanceof Error?error.message:'No se pudo mantener la posición en la cola.');
-      }
-    };
-    const timer=window.setInterval(()=>void heartbeat(),15000);
-    return ()=>{stopped=true;window.clearInterval(timer);};
-  },[sessionActive,connection,isQueued,activeCallsign,deviceToken,room]);
-
   // El límite de 30 segundos se controla localmente sin consultar al servidor cada 1,5 s.
   useEffect(() => {
     if (!isTalking) return;
@@ -2304,7 +2278,7 @@ export const LBComunica: React.FC = () => {
                     onPointerCancel={pttMode==='hold'?()=>void releaseTurn():undefined}
                     onLostPointerCapture={pttMode==='hold'?()=>{if(talkingRef.current||beginningRef.current)void releaseTurn();}:undefined}
                     className={'sticky bottom-3 z-30 mt-2 mb-2 flex h-24 min-h-24 w-full max-w-none shrink-0 md:static md:col-start-2 md:row-start-2 select-none flex-row items-center justify-center gap-3 rounded-[1.7rem] border-[3px] border-b-4 shadow-[inset_0_2px_5px_#ffffff22] transition '+(pttMode==='hold'?'touch-none ':'touch-manipulation ')+(isTalking?'border-red-300 bg-red-700 text-white':pttPending||isQueued?'border-amber-300 bg-amber-900 text-white':'border-emerald-400 bg-emerald-950 text-emerald-100')+' disabled:cursor-not-allowed disabled:opacity-40'}>
-                    <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{(isTalking||isQueued||!pttPending)&&<span className="text-base font-extrabold tracking-widest">{isTalking?'EN EL AIRE':isQueued?'EN COLA':'PULSA Y HABLA'}</span>}{isTalking&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}</span>
+                    <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{(isTalking||isQueued||!pttPending)&&<span className="text-base font-extrabold tracking-widest">{isTalking?'EN EL AIRE':activeSpeaker && !pttPending?'OCUPADO':'PULSA Y HABLA'}</span>}{isTalking&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}</span>
                   </button>
 
 
@@ -2321,7 +2295,7 @@ export const LBComunica: React.FC = () => {
                     </div>
                   </div>
                   {pushMessage&&<p role="status" aria-live="polite" className="order-3 md:col-span-2 max-w-md text-[10px] text-sky-200">{pushMessage}</p>}
-                  <p className="order-3 md:col-span-2 max-w-md text-[10px] text-slate-400">Un único transmisor por sala. El servidor ordena la cola y concede un máximo de 30 segundos por turno.</p>
+                  <p className="order-3 md:col-span-2 max-w-md text-[10px] text-slate-400">Un único transmisor por sala. Si está ocupada, PTT avisa «OCUPADO»; vuelve a pulsar cuando quede libre.</p>
                 </div>
                 <details open={historyOpen} onToggle={(e)=>setHistoryOpen(e.currentTarget.open)} className="md:col-start-1 md:row-start-1 md:min-h-0 md:overflow-y-auto rounded-xl border border-white/10 bg-slate-900/70">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-100 hover:bg-white/5">
