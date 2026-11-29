@@ -1274,6 +1274,7 @@ export const LBComunica: React.FC = () => {
       lbAudioDiag('remote-track', { room, callsign, kind:event.track.kind, readyState:event.track.readyState, muted:event.track.muted, streams:event.streams.length, peer:peerId.slice(0,8), session:sessionId.slice(0,8) });
       event.track.onmute = () => lbAudioDiag('remote-track-muted', { room, callsign });
       event.track.onunmute = () => lbAudioDiag('remote-track-unmuted', { room, callsign });
+      let isolatedRxFilterTest='';
       try {
         const Ctor=window.AudioContext||(window as any).webkitAudioContext;
         if(!Ctor)throw new Error('Web Audio no disponible');
@@ -1315,7 +1316,7 @@ export const LBComunica: React.FC = () => {
         // Pruebas RX aisladas: se activa un solo bloque de procesamiento por ?lb_rx_test=<nombre>.
         const requestedRxTest=new URLSearchParams(window.location.search).get('lb_rx_test')||'';
         const allowedRxTests=['highpass','lowpass','clarifier','compressor','squelch','rf-gain','noise','qrm'];
-        const isolatedRxFilterTest=allowedRxTests.includes(requestedRxTest)?requestedRxTest:'';
+        isolatedRxFilterTest=allowedRxTests.includes(requestedRxTest)?requestedRxTest:'';
         // Sin prueba RX, se conserva el audio directo confirmado como funcional.
         const directRxPlaybackTest=codecTestMode==='pcmu'&&!isolatedRxFilterTest;
         const noise=createRadioNoise(ctx,isolatedRxFilterTest==='noise'?ctx.destination:rf);
@@ -1367,7 +1368,7 @@ export const LBComunica: React.FC = () => {
         audio.muted = false;
         void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
       };
-      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio'),paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio') })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio', name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
+      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio'),paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio') })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio'), name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
       setRemoteTalkers(current=>current.includes(callsign)?current:[...current,callsign]);
     };
     pc.onicecandidate = (event) => {
