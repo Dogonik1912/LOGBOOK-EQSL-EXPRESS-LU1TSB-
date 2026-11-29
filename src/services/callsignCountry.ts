@@ -633,6 +633,9 @@ export function countryForCallsign(callsign: string, savedCountry?: string, is11
   const call = String(callsign || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!call) return '';
 
+  // Excepción privada de moderación: DOGON1K muestra Alemania; no altera prefijos ni divisiones de otros usuarios.
+  if (call === 'DOGON1K') return 'Alemania';
+
   // Un prefijo ITU reconocido seguido del número de zona tiene prioridad
   // incluso si el llamador indicó contexto 11m por una clasificación previa.
   const hamPrefix = hamCallsignPrefix(call);

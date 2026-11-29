@@ -100,7 +100,7 @@ type Signal = {
   kind: 'offer' | 'answer' | 'ice' | 'stop' | 'request';
   description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit;
 };
-type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; iceRestartAttempted?: boolean };
+type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: ReturnType<typeof setInterval>; iceRestartAttempted?: boolean };
 type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string };
 type QueueState = { ok: boolean; status?: 'transmitting' | 'queued' | 'listening'; active_callsign?: string | null; active_until?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
@@ -974,7 +974,9 @@ export const LBComunica: React.FC = () => {
     const entry = peerMapRef.current.get(key);
     if (!entry) return;
     if (entry.disconnectTimer) clearTimeout(entry.disconnectTimer);
+    if (entry.statsTimer) clearInterval(entry.statsTimer);
     entry.disconnectTimer = undefined;
+    entry.statsTimer = undefined;
     entry.pc.ontrack = null;
     entry.pc.onicecandidate = null;
     entry.pc.oniceconnectionstatechange = null;
@@ -986,6 +988,7 @@ export const LBComunica: React.FC = () => {
     void entry.context?.close().catch(()=>{});
     entry.audio.pause();
     entry.audio.srcObject = null;
+    entry.audio.remove();
     peerMapRef.current.delete(key);
     pendingIceRef.current.delete(key);
   };
@@ -1005,8 +1008,18 @@ export const LBComunica: React.FC = () => {
     const pc = new RTCPeerConnection({ iceServers: connectionIceServers });
     const audio = new Audio();
     audio.autoplay = true;
+    audio.setAttribute('autoplay', '');
     audio.setAttribute('playsinline', '');
+    audio.muted = false;
+    audio.defaultMuted = false;
     audio.volume = 1;
+    audio.preload = 'auto';
+    audio.style.position = 'fixed';
+    audio.style.width = '1px';
+    audio.style.height = '1px';
+    audio.style.opacity = '0';
+    audio.style.pointerEvents = 'none';
+    document.body.appendChild(audio);
     pc.ontrack = (event) => {
       const remote=event.streams[0]||new MediaStream([event.track]);
       try {
@@ -1039,10 +1052,17 @@ export const LBComunica: React.FC = () => {
         if(ctx.state!=='running') {
           audio.srcObject=remote;
           void ctx.resume().then(()=>{
-            if(ctx.state==='running' && audio.srcObject===remote) audio.srcObject=processedStream;
-          }).catch(()=>{ audio.srcObject=remote; });
+            if(ctx.state==='running' && audio.srcObject===remote) {
+              audio.srcObject=processedStream;
+              void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
+            }
+          }).catch(()=>{ audio.srcObject=remote; void audio.play().catch(()=>{}); });
         }
       } catch { audio.srcObject=remote;audio.volume=radioReceive?Math.max(0.32,radioVolume/100):0.32; }
+      event.track.onunmute = () => {
+        audio.muted = false;
+        void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
+      };
       void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
       setRemoteTalkers(current=>current.includes(callsign)?current:[...current,callsign]);
     };
@@ -1127,7 +1147,22 @@ export const LBComunica: React.FC = () => {
         void restartIceConnection();
       }
     };
-    peerMapRef.current.set(key,{pc,audio,iceExpiresAt});
+    const statsTimer = window.setInterval(() => {
+      if (pc.connectionState !== 'connected') return;
+      void pc.getStats().then(report => {
+        for (const stat of report.values()) {
+          if (stat.type === 'inbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
+            console.debug('LB COMUNICACION WebRTC RX', callsign, {
+              bytesReceived: (stat as any).bytesReceived ?? 0,
+              packetsReceived: (stat as any).packetsReceived ?? 0,
+              audioLevel: (stat as any).audioLevel ?? null,
+              packetsLost: (stat as any).packetsLost ?? 0,
+            });
+          }
+        }
+      }).catch(() => {});
+    }, 3000);
+    peerMapRef.current.set(key,{pc,audio,iceExpiresAt,statsTimer});
     return pc;
   };
 
@@ -1414,7 +1449,7 @@ export const LBComunica: React.FC = () => {
   };
 
   const togglePtt = () => {
-    if (isTalking || isQueued) void releaseTurn();
+    if (isTalking || isQueued || pttPending || pttActionRef.current) void releaseTurn();
     else if (localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted') void requestTurn();
     else setShowConsent(true);
   };
@@ -1542,6 +1577,11 @@ export const LBComunica: React.FC = () => {
         setParticipants(Array.from(unique.values()).sort((a,b)=>a.callsign.localeCompare(b.callsign)));
       })
       .on('broadcast',{event:'signal'},({payload}:{payload:Signal})=>{if(mounted)void acceptSignal(payload);})
+      .on('broadcast',{event:'queue-state'},({payload}:{payload:any})=>{
+        if (mounted && payload?.room === room) {
+          void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo actualizar el estado de la sala.'));
+        }
+      })
       .on('broadcast',{event:'archive-updated'},({payload}:{payload:any})=>{
         if(mounted && payload?.room===room && payload?.origin!==deviceToken) {
           void loadArchive();
@@ -1577,6 +1617,7 @@ export const LBComunica: React.FC = () => {
               setPushMessage('Avisos desactivados para esta sala.');
             }
             if (mounted) setConnection('connected');
+            void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo consultar el estado de la sala.'));
             void loadArchive();
           } catch (error) {
             if (mounted) {setConnection('error');setPttError(error instanceof Error?error.message:'No se pudo validar la identidad en la sala.');}
@@ -1600,29 +1641,32 @@ export const LBComunica: React.FC = () => {
     };
   },[sessionActive,activeCallsign,deviceToken,room]);
 
+  // Sin consultas periódicas cuando la sala está libre. Los cambios llegan por Broadcast;
+  // solo los operadores que esperan en FIFO mantienen un heartbeat de 15 segundos.
   useEffect(() => {
-    if (!sessionActive || connection!=='connected') return;
+    if (!sessionActive || connection!=='connected' || !isQueued) return;
     let stopped=false;
-    let polling=false;
-    const poll = async () => {
-      if (polling) return;
-      polling=true;
-      try {
-        const data = await queueAction('state');
-        if (stopped) return;
-        if (data.active_until) {
-          const seconds=Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000));
-          setRemainingSeconds(seconds);
-          if (seconds===0 && talkingRef.current) endLocalAudio(true);
-        }
-      } catch (error) {
-        if (!stopped) setPttError(error instanceof Error?error.message:'No se pudo actualizar la cola.');
-      } finally { polling=false; }
+    const heartbeat = async () => {
+      if (stopped) return;
+      try { await queueAction('state'); }
+      catch (error) {
+        if (!stopped) setPttError(error instanceof Error?error.message:'No se pudo mantener la posición en la cola.');
+      }
     };
-    void poll();
-    const timer=window.setInterval(()=>void poll(),1500);
+    const timer=window.setInterval(()=>void heartbeat(),15000);
     return ()=>{stopped=true;window.clearInterval(timer);};
-  },[sessionActive,connection,activeCallsign,deviceToken,room]);
+  },[sessionActive,connection,isQueued,activeCallsign,deviceToken,room]);
+
+  // El límite de 30 segundos se controla localmente sin consultar al servidor cada 1,5 s.
+  useEffect(() => {
+    if (!isTalking) return;
+    const timer=window.setInterval(()=>setRemainingSeconds(current=>Math.max(0,current-1)),1000);
+    return ()=>window.clearInterval(timer);
+  },[isTalking]);
+
+  useEffect(() => {
+    if (isTalking && remainingSeconds<=0) void releaseTurn();
+  },[isTalking,remainingSeconds]);
 
   const shareUrl = () => { const url = new URL(window.location.origin + window.location.pathname); url.searchParams.set('open_lb_comunica', room); return url.toString(); };
   const makeShareText = async () => {
