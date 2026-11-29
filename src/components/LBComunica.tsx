@@ -1314,8 +1314,10 @@ export const LBComunica: React.FC = () => {
         const dest=ctx.createMediaStreamDestination();
         const outputAnalyser=ctx.createAnalyser();outputAnalyser.fftSize=512;
         // Pruebas RX aisladas: se activa un solo bloque de procesamiento por ?lb_rx_test=<nombre>.
-        const requestedRxTest=new URLSearchParams(window.location.search).get('lb_rx_test')||(['LU1TSB','DOGON1K'].includes(callsign.toUpperCase())?'combined':'');
-        const allowedRxTests=['highpass','lowpass','clarifier','compressor','squelch','rf-gain','noise','qrm','combined'];
+        const requestedRxTest=new URLSearchParams(window.location.search).get('lb_rx_test')||(['LU1TSB','DOGON1K'].includes(callsign.toUpperCase())?'compressor-highpass':'');
+        // Dos listas de trabajo: primera pareja a validar y filtros que se integrarán después.
+        const rxFilterTestGroups={firstPair:['compressor','highpass'] as const,pending:['clarifier','squelch','rf-gain','noise','qrm','lowpass'] as const};
+        const allowedRxTests=[...rxFilterTestGroups.firstPair,...rxFilterTestGroups.pending,'compressor-highpass','combined'];
         isolatedRxFilterTest=allowedRxTests.includes(requestedRxTest)?requestedRxTest:'';
         // La prueba combinada se limita temporalmente a los dos indicativos de validación.
         const directRxPlaybackTest=codecTestMode==='pcmu'&&!isolatedRxFilterTest;
@@ -1331,6 +1333,7 @@ export const LBComunica: React.FC = () => {
         else if(isolatedRxFilterTest==='compressor'){source.connect(compressor);activeRxTestNode=compressor;}
         else if(isolatedRxFilterTest==='squelch'){source.connect(analyser);analyser.connect(gate);activeRxTestNode=gate;}
         else if(isolatedRxFilterTest==='rf-gain'){source.connect(rf);activeRxTestNode=rf;}
+        else if(isolatedRxFilterTest==='compressor-highpass'){source.connect(high);high.connect(compressor);activeRxTestNode=compressor;}
         else if(isolatedRxFilterTest==='combined'){
           // Cadena de prueba sin compresor: clarifier -> medidor/squelch -> RF gain; ruido y QRM entran en RF.
           source.connect(tone);tone.connect(analyser);analyser.connect(gate);gate.connect(rf);
@@ -1343,8 +1346,8 @@ export const LBComunica: React.FC = () => {
         // En la prueba combinada, ruido y QRM se mezclan en el punto RF; en pruebas individuales quedan aislados.
         audio.srcObject=isolatedRxFilterTest&&!['noise','qrm'].includes(isolatedRxFilterTest)?dest.stream:remote;
         if(directRxPlaybackTest)lbAudioDiag('rx-direct-playback-test-enabled',{room,callsign,peer:peerId.slice(0,8),session:sessionId.slice(0,8),codecTestMode,streamId:remote.id,trackId:event.track.id,trackEnabled:event.track.enabled,trackMuted:event.track.muted,trackReadyState:event.track.readyState,contextState:ctx.state,sampleRate:ctx.sampleRate});
-        lbAudioDiag('rx-isolated-filter-test',{room,callsign,peer:peerId.slice(0,8),test:isolatedRxFilterTest||'baseline-direct',codec:codecTestMode||'default',route:isolatedRxFilterTest==='combined'?'combined-six-filters':activeRxTestNode?'single-processing-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
-        lbAudioDiag('rx-processed-output-route',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,destinationStreamId:dest.stream.id,destinationTracks:dest.stream.getAudioTracks().map(track=>({id:track.id,enabled:track.enabled,muted:track.muted,readyState:track.readyState})),route:isolatedRxFilterTest==='combined'?'combined-six-filters':activeRxTestNode?'isolated-single-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
+        lbAudioDiag('rx-isolated-filter-test',{room,callsign,peer:peerId.slice(0,8),test:isolatedRxFilterTest||'baseline-direct',codec:codecTestMode||'default',route:isolatedRxFilterTest==='combined'?'combined-six-filters':isolatedRxFilterTest==='compressor-highpass'?'compressor-plus-highpass':activeRxTestNode?'single-processing-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
+        lbAudioDiag('rx-processed-output-route',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,destinationStreamId:dest.stream.id,destinationTracks:dest.stream.getAudioTracks().map(track=>({id:track.id,enabled:track.enabled,muted:track.muted,readyState:track.readyState})),route:isolatedRxFilterTest==='combined'?'combined-six-filters':isolatedRxFilterTest==='compressor-highpass'?'compressor-plus-highpass':activeRxTestNode?'isolated-single-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
         const entry=peerMapRef.current.get(key);
         if(entry){entry.context=ctx;entry.rf=rf;entry.tone=tone;entry.high=high;entry.low=low;entry.gate=gate;entry.analyser=analyser;entry.noiseGain=noise.gain;entry.noiseSource=noise.source;entry.qrmGain=qrm.gain;entry.qrmSource=qrm.source;}
         const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);const rawRemoteTrackSamples=new Uint8Array(rawRemoteTrackAnalyser.fftSize);
