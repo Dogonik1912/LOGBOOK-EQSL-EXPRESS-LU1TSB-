@@ -210,7 +210,7 @@ const summarizeNegotiationSdp = (sdp?: string | null) => {
   if (!sdp) return [];
   const sections: Array<{ media: string; mid: string | null; direction: string | null; lines: string[] }> = [];
   let current: { media: string; mid: string | null; direction: string | null; lines: string[] } | null = null;
-  for (const raw of sdp.split(/\\r?\\n/)) {
+  for (const raw of sdp.split(/\r?\n/)) {
     const line = raw.trim();
     if (line.startsWith('m=')) {
       if (current) sections.push(current);
