@@ -336,9 +336,9 @@ const getDiagnosticCodecMode = (): string => {
     }
     return window.sessionStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY)
       || window.localStorage.getItem(DIAGNOSTIC_CODEC_MODE_KEY)
-      || '';
+      || 'pcmu';
   } catch {
-    return '';
+    return 'pcmu';
   }
 };
 // Prueba A/B aislada: añadir ?lb_codec_test=pcmu en ambos dispositivos fuerza
