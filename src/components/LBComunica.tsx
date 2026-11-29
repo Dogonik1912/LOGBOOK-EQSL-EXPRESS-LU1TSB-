@@ -1332,8 +1332,8 @@ export const LBComunica: React.FC = () => {
         else if(isolatedRxFilterTest==='squelch'){source.connect(analyser);analyser.connect(gate);activeRxTestNode=gate;}
         else if(isolatedRxFilterTest==='rf-gain'){source.connect(rf);activeRxTestNode=rf;}
         else if(isolatedRxFilterTest==='combined'){
-          // Cadena de prueba: clarifier -> compresor -> medidor/squelch -> RF gain; ruido y QRM entran en RF.
-          source.connect(tone);tone.connect(compressor);compressor.connect(analyser);analyser.connect(gate);gate.connect(rf);
+          // Cadena de prueba sin compresor: clarifier -> medidor/squelch -> RF gain; ruido y QRM entran en RF.
+          source.connect(tone);tone.connect(analyser);analyser.connect(gate);gate.connect(rf);
           rf.connect(dest);rf.connect(outputAnalyser);activeRxTestNode=rf;
         }
         if(activeRxTestNode && isolatedRxFilterTest!=='combined'){activeRxTestNode.connect(dest);activeRxTestNode.connect(outputAnalyser);}
