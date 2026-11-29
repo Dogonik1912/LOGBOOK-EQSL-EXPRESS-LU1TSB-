@@ -464,7 +464,6 @@ export const LBComunica: React.FC = () => {
   const [activeSpeaker, setActiveSpeaker] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>localStorage.getItem('lb_comunica_ptt_mode_v2')==='hold'?'hold':'toggle');
-  const pttTouchGestureRef = useRef<{x:number;y:number;timer:ReturnType<typeof setTimeout>|null;cancelled:boolean}|null>(null);
   const [showConsent, setShowConsent] = useState(false);
   const [pttError, setPttError] = useState('');
   const copyAudioDiagnostics = async () => {
@@ -2153,12 +2152,11 @@ export const LBComunica: React.FC = () => {
                   </div>
                   <button type="button" disabled={connection!=='connected'}
                     onClick={undefined}
-                    onPointerDown={(e)=>{e.preventDefault();if(e.pointerType==='touch'){const gesture={x:e.clientX,y:e.clientY,timer:null as ReturnType<typeof setTimeout>|null,cancelled:false};pttTouchGestureRef.current=gesture;gesture.timer=setTimeout(()=>{if(pttTouchGestureRef.current!==gesture||gesture.cancelled)return;if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);},75);return;}if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
-                    onPointerMove={(e)=>{const gesture=pttTouchGestureRef.current;if(!gesture||e.pointerType!=='touch')return;if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>10){gesture.cancelled=true;if(gesture.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}}
-                    onPointerUp={(e)=>{if(e.pointerType==='touch'){const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}if(pttMode==='hold')void releaseTurn();}}
-                    onPointerLeave={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current||isQueued||pttPending))void releaseTurn();}}
-                    onPointerCancel={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold')void releaseTurn();}}
-                    onLostPointerCapture={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current))void releaseTurn();}}
+                    onPointerDown={(e)=>{e.preventDefault();if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
+                    onPointerUp={()=>{if(pttMode==='hold')void releaseTurn();}}
+                    onPointerLeave={()=>{if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current||isQueued||pttPending))void releaseTurn();}}
+                    onPointerCancel={()=>{if(pttMode==='hold')void releaseTurn();}}
+                    onLostPointerCapture={()=>{if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current))void releaseTurn();}}
                     className={'sticky bottom-3 z-30 mx-auto mt-2 mb-2 flex h-24 min-h-24 w-[82%] max-w-[420px] shrink-0 md:static md:col-start-2 md:row-start-2 select-none flex-row items-center justify-center gap-3 rounded-[1.7rem] border-[3px] border-b-4 shadow-[inset_0_2px_5px_#ffffff22] transition touch-pan-y '+(isTalking?'border-red-300 bg-red-700 text-white':pttPending||isQueued?'border-amber-300 bg-amber-900 text-white':'border-emerald-400 bg-emerald-950 text-emerald-100')+' disabled:cursor-not-allowed disabled:opacity-40'}>
                     <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{(isTalking||isQueued||!pttPending)&&<span className="text-base font-extrabold tracking-widest">{isTalking?'EN EL AIRE':activeSpeaker && !pttPending?'OCUPADO':'PULSA Y HABLA'}</span>}{isTalking&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}</span>
                   </button>
