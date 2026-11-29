@@ -151,7 +151,7 @@ const createRadioInterference = (ctx: AudioContext, destination: AudioNode) => {
 };
 
 const LB_AUDIO_DIAG_KEY = 'lb_comunica_audio_diag_v1';
-const audioRms = (analyser: AnalyserNode, samples: Uint8Array) => {
+const audioRms = (analyser: AnalyserNode, samples: Uint8Array<ArrayBuffer>) => {
   analyser.getByteTimeDomainData(samples);
   let sum = 0;
   for (let i = 0; i < samples.length; i++) { const value = (samples[i] - 128) / 128; sum += value * value; }
