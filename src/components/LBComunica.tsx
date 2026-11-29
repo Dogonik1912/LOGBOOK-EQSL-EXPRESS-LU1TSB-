@@ -206,6 +206,65 @@ const lbAudioDiag = (event: string, details: Record<string, unknown> = {}) => {
     }
   } catch { /* El diagnóstico nunca debe interrumpir el audio. */ }
 };
+const summarizeNegotiationSdp = (sdp?: string | null) => {
+  if (!sdp) return [];
+  const sections: Array<{ media: string; mid: string | null; direction: string | null; lines: string[] }> = [];
+  let current: { media: string; mid: string | null; direction: string | null; lines: string[] } | null = null;
+  for (const raw of sdp.split(/\\r?\\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('m=')) {
+      if (current) sections.push(current);
+      current = { media: line.slice(2).split(' ')[0] || 'unknown', mid: null, direction: null, lines: [] };
+      if (current.media === 'audio') current.lines.push(line);
+      continue;
+    }
+    if (!current || current.media !== 'audio') continue;
+    if (line.startsWith('a=mid:')) current.mid = line.slice(6);
+    else if (/^a=(sendrecv|sendonly|recvonly|inactive)$/.test(line)) current.direction = line.slice(2);
+    else if (/^a=(rtpmap|fmtp|rtcp-mux|msid|ssrc|setup):?/.test(line)) current.lines.push(line.slice(0, 300));
+  }
+  if (current) sections.push(current);
+  return sections.filter(section => section.media === 'audio');
+};
+const logWebRtcNegotiation = (pc: RTCPeerConnection, phase: string, peerId: string, sessionId: string, callsign: string, room: string) => {
+  try {
+    const summarizeDescription = (description: RTCSessionDescription | null) => ({
+      type: description?.type || null,
+      audio: summarizeNegotiationSdp(description?.sdp),
+    });
+    const transceivers = pc.getTransceivers().map(transceiver => {
+      const sender = transceiver.sender;
+      const receiver = transceiver.receiver;
+      let senderCodecs: unknown[] = [];
+      let receiverCodecs: unknown[] = [];
+      try { senderCodecs = (sender.getParameters().codecs || []).map(codec => ({ mimeType: codec.mimeType, clockRate: codec.clockRate, channels: codec.channels ?? null, payloadType: codec.payloadType, parameters: codec.sdpFmtpLine || '' })); } catch {}
+      try { receiverCodecs = (receiver.getParameters().codecs || []).map(codec => ({ mimeType: codec.mimeType, clockRate: codec.clockRate, channels: codec.channels ?? null, payloadType: codec.payloadType, parameters: codec.sdpFmtpLine || '' })); } catch {}
+      return {
+        mid: transceiver.mid,
+        direction: transceiver.direction,
+        currentDirection: transceiver.currentDirection,
+        senderTrackId: sender.track?.id || null,
+        senderTrackState: sender.track?.readyState || null,
+        receiverTrackId: receiver.track?.id || null,
+        receiverTrackState: receiver.track?.readyState || null,
+        senderCodecs,
+        receiverCodecs,
+      };
+    });
+    lbAudioDiag('webrtc-sdp-diagnostics', {
+      room, callsign, peer: peerId.slice(0, 8), session: sessionId.slice(0, 8), phase,
+      signalingState: pc.signalingState,
+      connectionState: pc.connectionState,
+      iceConnectionState: pc.iceConnectionState,
+      iceGatheringState: pc.iceGatheringState,
+      localDescription: summarizeDescription(pc.localDescription),
+      remoteDescription: summarizeDescription(pc.remoteDescription),
+      transceivers,
+    });
+  } catch (error) {
+    lbAudioDiag('webrtc-sdp-diagnostics-error', { room, callsign, peer: peerId.slice(0, 8), session: sessionId.slice(0, 8), phase, error: String(error) });
+  }
+};
 const readCallsign = () => (
   localStorage.getItem('community_chat_active_callsign')
   || localStorage.getItem('community_chat_sd')
@@ -1223,6 +1282,7 @@ export const LBComunica: React.FC = () => {
         // Renegocia ICE antes de abandonar una sesión que sufrió un corte transitorio.
         const offer = await pc.createOffer({ iceRestart: true });
         await pc.setLocalDescription(offer);
+        logWebRtcNegotiation(pc, 'local-ice-restart-offer', peerId, sessionId, callsign, room);
         await sendSignal({ from: deviceToken, to: peerId, callsign: activeCallsign, sessionId, kind: 'offer', description: pc.localDescription?.toJSON() });
       } catch (error) {
         console.warn('LB COMUNICACION ICE restart:', error);
@@ -1316,6 +1376,7 @@ export const LBComunica: React.FC = () => {
         transmitStream.getAudioTracks().forEach(track=>{const sender=outgoing.addTrack(track,transmitStream);lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:payload.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});});
         const offer = await outgoing.createOffer();
         await outgoing.setLocalDescription(offer);
+        logWebRtcNegotiation(outgoing, 'local-offer-response-to-request', payload.from, sessionRef.current, activeCallsign, room);
         await sendSignal({from:deviceToken,to:payload.from,callsign:activeCallsign,sessionId:sessionRef.current,kind:'offer',description:outgoing.localDescription?.toJSON()});
       } else if (payload.kind === 'offer' && payload.description) {
         const pc = await createPeer(payload.from,payload.sessionId,payload.callsign);
@@ -1330,10 +1391,12 @@ export const LBComunica: React.FC = () => {
           await pc.setLocalDescription({ type: 'rollback' });
         }
         await pc.setRemoteDescription(payload.description);
+        logWebRtcNegotiation(pc, 'remote-offer', payload.from, payload.sessionId, payload.callsign, room);
         for (const candidate of pendingIceRef.current.get(key) || []) await pc.addIceCandidate(candidate);
         pendingIceRef.current.delete(key);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
+        logWebRtcNegotiation(pc, 'local-answer', payload.from, payload.sessionId, payload.callsign, room);
         await sendSignal({
           from: deviceToken,to: payload.from,callsign: activeCallsign,
           sessionId: payload.sessionId,kind: 'answer',description: pc.localDescription?.toJSON(),
@@ -1342,6 +1405,7 @@ export const LBComunica: React.FC = () => {
         const pc = peerMapRef.current.get(key)?.pc;
         if (!pc) return;
         await pc.setRemoteDescription(payload.description);
+        logWebRtcNegotiation(pc, 'remote-answer', payload.from, payload.sessionId, payload.callsign, room);
         for (const candidate of pendingIceRef.current.get(key) || []) await pc.addIceCandidate(candidate);
         pendingIceRef.current.delete(key);
       } else if (payload.kind === 'ice' && payload.candidate) {
@@ -1573,6 +1637,7 @@ export const LBComunica: React.FC = () => {
         });
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
+        logWebRtcNegotiation(pc, 'local-offer', peerId, sessionId, participant.callsign, room);
         await sendSignal({
           from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,
           kind:'offer',description:pc.localDescription?.toJSON(),
