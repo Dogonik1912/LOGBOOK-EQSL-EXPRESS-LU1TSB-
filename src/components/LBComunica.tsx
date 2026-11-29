@@ -64,31 +64,6 @@ function radioCountryName(country:string,language:string):string {
 }
 // Memoria local de voces: evita que distintas estaciones suenen igual en llamadas consecutivas.
 const recentAmbientVoiceUris = new Map<string,string[]>();
-function chooseNaturalRadioVoice(voices:SpeechSynthesisVoice[], preferredGender:'male'|'female', allowGenderFallback=true):SpeechSynthesisVoice|undefined {
-  const malePattern=/\\bmale\\b|david|mark|guy|daniel|james|george|ryan|christopher|brian|thomas|alexander|jorge|diego|pablo|carlos|miguel|luca|paolo|marco|giorgio|massimo|alessandro|federico|roberto|enrico|franco|stefano/i;
-  const femalePattern=/\\bfemale\\b|zira|samantha|victoria|karen|susan|sara|sarah|anna|eva|lucia|monica|paulina|amelie|marie|helena|alice|joana|sofia|sophie|kate|emma|olivia|tessa|moira|fiona|female/i;
-  const naturalPattern=/natural|neural|premium|enhanced|wavenet|studio|online/i;
-  const key=(voices[0]?.lang||'default').toLowerCase().split(/[-_]/)[0]||'default';
-  const recent=recentAmbientVoiceUris.get(key)||[];
-  const gendered=voices.filter(v=>(preferredGender==='male'?malePattern:femalePattern).test(v.name+' '+v.voiceURI));
-  // Para personajes masculinos no caer nunca en una voz identificada como femenina.
-  const nonFemale=voices.filter(v=>!femalePattern.test(v.name+' '+v.voiceURI));
-  const preferredPool=gendered.length?gendered:(preferredGender==='male'?nonFemale:voices);
-  const preferredNatural=preferredPool.filter(v=>naturalPattern.test(v.name+' '+v.voiceURI));
-  const preferredChoices=preferredNatural.length?preferredNatural:preferredPool;
-  let choices=preferredChoices.filter(v=>!recent.includes(v.voiceURI));
-  // Si no hay otra voz de ese género, usa otra voz disponible antes de repetir.
-  if(!choices.length && allowGenderFallback){
-    const alternatives=voices.filter(v=>!recent.includes(v.voiceURI));
-    const naturalAlternatives=alternatives.filter(v=>naturalPattern.test(v.name+' '+v.voiceURI));
-    choices=naturalAlternatives.length?naturalAlternatives:alternatives;
-  }
-  if(!choices.length) choices=preferredChoices;
-  if(!choices.length)return undefined;
-  const selected=choices[Math.floor(Math.random()*choices.length)];
-  recentAmbientVoiceUris.set(key,[selected.voiceURI,...recent.filter(uri=>uri!==selected.voiceURI)].slice(0,6));
-  return selected;
-}
 
 import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { supabase } from '../services/supabaseClient';
@@ -482,8 +457,6 @@ export const LBComunica: React.FC = () => {
   const [shareBusy, setShareBusy] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
   const [remoteTalkers, setRemoteTalkers] = useState<string[]>([]);
-  const [ambientCall, setAmbientCall] = useState<any>(null);
-  const ambientPlayedRef = useRef<Set<string>>(new Set());
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [playingIndex, setPlayingIndex] = useState(-1);
@@ -626,226 +599,7 @@ export const LBComunica: React.FC = () => {
   },[audioProfile,rfGain,squelch,clarifier,radioVolume,radioReceive,isOpen,activeCallsign,room]);
   useEffect(()=>{squelchRef.current=squelch;},[squelch]);
   useEffect(()=>{audioProfileRef.current=audioProfile;},[audioProfile]);
-  // Local-only simulated HF background stations. They are never connected to the mic,
-  // peer streams, recordings, or room history; speech synthesis is intentionally subtle.
-  useEffect(()=>{
-    if(!sessionActive || connection!=='connected' || audioProfile!=='radio' || isTalking || activeSpeaker || remoteTalkers.length || participants.some(p=>p.status==='Transmitiendo')) {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      return;
-    }
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance==='undefined') return;
-    const synth=window.speechSynthesis;
-    let timer: ReturnType<typeof setTimeout> | null=null;
-    let cancelled=false;
-    const hamStations=[
-      {call:'W1ABC',country:'United States'},
-      {call:'VE3KLM',country:'Canada'},
-      {call:'VE2FEM',country:'Canada',female:true},
-      {call:'F5YL',country:'France',female:true},
-      {call:'JA2YLA',country:'Japan',female:true},
-      {call:'PY2FEM',country:'Brazil',female:true},
-      {call:'I4YL',country:'Italy',female:true},
-      {call:'VK2FEM',country:'Australia',female:true},
-      {call:'ZS5YL',country:'South Africa',female:true},
-      {call:'G6YL',country:'United Kingdom',female:true},
-      {call:'G4XYZ',country:'United Kingdom'},
-      {call:'F4ABC',country:'France'},
-      {call:'DL1ABC',country:'Germany'},
-      {call:'I2XYZ',country:'Italy'},
-      {call:'EA8ABC',country:'Canary Islands'},
-      {call:'LU1ABC',country:'Argentina'},
-      {call:'PY2ABC',country:'Brazil'},
-      {call:'JA1ABC',country:'Japan'},
-      {call:'VK3ABC',country:'Australia'},
-      {call:'ZS6ABC',country:'South Africa'},
-      {call:'W1YL',country:'United States',female:true},
-      {call:'9A1ABC',country:'Croatia'},
-      {call:'OH2ABC',country:'Finland'},
-      {call:'CT1ABC',country:'Portugal'},
-      {call:'YO3ABC',country:'Romania'},
-      {call:'PA3ABC',country:'Netherlands'},
-      {call:'SP5ABC',country:'Poland'},
-      {call:'OE1ABC',country:'Austria'},
-      {call:'ON4ABC',country:'Belgium'}
-    ];
-    const hamPhrases=[
-      (call:string,country:string)=>`CQ CQ CQ, this is ${call} from ${country}, calling amateur radio stations worldwide.`,
-      (call:string,country:string)=>`This is ${call}, ${country}, listening for any station. Please call me.`,
-      (call:string,country:string)=>`CQ DX, CQ DX. ${call} from ${country}. Any station, please come back.`,
-      (call:string,country:string)=>`${call} calling QRZ. I am listening on this frequency. Over.`,
-      (call:string,country:string)=>`Good evening from ${country}. This is ${call}, standing by for a contact.`,
-      (call:string,country:string)=>`Calling any amateur radio station. ${call}, ${country}, listening.`,
-      (call:string,country:string)=>`CQ, CQ. This is ${call}. Is the frequency in use?`
-    ];
-    const hamSpanishPhrases=[
-      (call:string,country:string)=>`CQ, CQ, CQ. Aquí ${call} desde ${country}, llamando a estaciones de radioaficionados. ¿Quién me copia?`,
-      (call:string,country:string)=>`${call}, ${country}, llamando. Quedo a la escucha para cualquier estación. Adelante.`,
-      (call:string,country:string)=>`CQ DX, CQ DX. ${call} desde ${country}. ¿Alguna estación por frecuencia? Cambio.`,
-      (call:string,country:string)=>`Atención estaciones. Aquí ${call}, desde ${country}, llamando y a la escucha.`,
-      (call:string,country:string)=>`¿Está ocupada la frecuencia? ${call}, ${country}, esperando indicativo.`
-    ];
-    const elevenMeterStations=[
-      {call:'1AT 001',country:'Italy'},
-      {call:'14RC 022',country:'France'},
-      {call:'13EK 087',country:'Germany'},
-      {call:'26CT 145',country:'United Kingdom'},
-      {call:'30SD 004',country:'Spain'},
-      {call:'19AT 210',country:'Netherlands'},
-      {call:'34 RC 879',country:'Canary Islands',male:true},
-      {call:'31ES 014',country:'Portugal'},
-      {call:'4SD 215',country:'Argentina'},
-      {call:'153AT 067',country:'Thailand'},
-      {call:'35DX 118',country:'Austria'},
-      {call:'16RC 305',country:'Belgium'},
-      {call:'161DX 072',country:'Poland'},
-      {call:'30YL 001',country:'Spain',female:true}
-    ];
-    const elevenMeterLines=[
-      (call:string,country:string)=>`CQ eleven meters, CQ DX. This is ${call} from ${country}, calling worldwide. Any station, come back.`,
-      (call:string,country:string)=>`Breaker, breaker. ${call}, ${country}. Calling stations around the world, standing by.`,
-      (call:string,country:string)=>`CQ DX on twenty-seven five five five. ${call} from ${country}. Is anybody copying?`,
-      (call:string,country:string)=>`This is ${call}, calling Europe and the world. Give me a call, please.`,
-      (call:string,country:string)=>`Station calling DX, ${call} in ${country}. Listening for your signal report.`,
-      (call:string,country:string)=>`Good evening, eleven-meter operators. ${call} from ${country}, mobile station standing by.`
-    ];
-    const elevenMeterSpanishLines=[
-      (call:string,country:string)=>`CQ 11 metros, CQ DX. Aquí ${call} desde ${country}, llamando a estaciones de todo el mundo. ¿Quién me copia?`,
-      (call:string,country:string)=>`Atención, atención. ${call}, ${country}, llamando a estaciones de 11 metros. Quedo a la escucha.`,
-      (call:string,country:string)=>`CQ DX, CQ DX. Aquí ${call} desde ${country}. ¿Alguna estación por frecuencia? Cambio.`,
-      (call:string,country:string)=>`${call}, ${country}, llamando a Europa y al mundo. Espero vuestra llamada.`,
-      (call:string,country:string)=>`Estaciones de 11 metros, aquí ${call} desde ${country}, llamando y a la escucha.`
-    ];
-    const schedule=(delay:number)=>{if(!cancelled)timer=setTimeout(speak,delay);};
-    const speak=()=>{
-      const presenceNow=channelRef.current?.presenceState?.() || {};
-      const roomPeers=Object.values(presenceNow).flat() as Participant[];
-      const leaderToken=Object.keys(presenceNow).filter(key=>(presenceNow[key] as Participant[]).some(peer=>peer.visible!==false)).sort()[0];
-      const roomTransmitting=roomPeers.some(peer=>peer.status==='Transmitiendo');
-      if(cancelled || document.hidden || isTalking || activeSpeaker || remoteTalkers.length || roomTransmitting) { schedule(5000+Math.random()*7000); return; }
-      if(leaderToken!==deviceToken) { schedule(1200+Math.random()*600); return; }
-      const voices=synth.getVoices();
-      const isElevenMeters=(room === '11m');
-      let phrase:string;
-      let language='en-US';
-      let available=voices.filter(v=>/^en([-_]|$)/i.test(v.lang));
-      let ambientStation:{call:string;country:string;female?:boolean;male?:boolean}|null=null;
-      if(isElevenMeters){
-        ambientStation=elevenMeterStations[Math.floor(Math.random()*elevenMeterStations.length)];
-        // 34 RC 879 (Islas Canarias / norte de África) llama siempre en castellano.
-        const isCanaryNorthAfrica=ambientStation.call.replace(/\s+/g,'')==='34RC879';
-        const useSpanish=isCanaryNorthAfrica || Math.random()<0.5;
-        language=useSpanish?'es-ES':'en-US';
-        const spokenCall=speak11mCallsign(ambientStation.call,language);
-        const country=radioCountryName(ambientStation.country,language);
-        const lines=useSpanish?elevenMeterSpanishLines:elevenMeterLines;
-        phrase=isCanaryNorthAfrica
-          ? 'Atenta frecuencia, atenta frecuencia. Treinta y cuatro división Islas Canarias, España, llama. Tres cuatro Romeo Charlie, ocho siete nueve. Islas Canarias, España, llama al noreste de África. Islas Canarias llama.'
-          : lines[Math.floor(Math.random()*lines.length)](spokenCall,country);
-        available=voices.filter(v=>v.lang.toLowerCase().startsWith(language.slice(0,2)));
-      }else{
-        ambientStation=hamStations[Math.floor(Math.random()*hamStations.length)];
-        const useSpanish=isSpanishRadioCountry(ambientStation.country)&&Math.random()<0.5;
-        language=useSpanish?'es-ES':'en-US';
-        const spokenCall=prepareRadioSpeech(ambientStation.call,ambientStation.call,language);
-        const country=radioCountryName(ambientStation.country,language);
-        const lines=useSpanish?hamSpanishPhrases:hamPhrases;
-        phrase=lines[Math.floor(Math.random()*lines.length)](spokenCall,country);
-        available=voices.filter(v=>v.lang.toLowerCase().startsWith(language.slice(0,2)));
-      }
-      // De vez en cuando, una llamada identificativa potente y grave de Oscar Italia,
-      // exclusiva de 11 metros. Es una estación ambiental ficticia, no una transmisión real.
-      const specialRoll=ambientStation?.call.replace(/\s+/g,'')==='34RC879'?1:Math.random();
-      const oscarItalia=isElevenMeters && specialRoll<0.24;
-      const comandante=isElevenMeters && specialRoll>=0.24 && specialRoll<0.42;
-      const primoItalia=isElevenMeters && specialRoll>=0.42 && specialRoll<0.52;
-      if(oscarItalia){
-        // Oscar conserva la frase española, pero usa voz italiana si el dispositivo la ofrece.
-        const italian=voices.filter(v=>/^it([-_]|$)/i.test(v.lang));
-        const spanish=voices.filter(v=>/^es([-_]|$)/i.test(v.lang));
-        const oscarLines=[
-          '¡Oscar Italia!... La estación más fuerte del mundo está llamando.',
-          '¡Cuerrido amigo!... ¡Vamos, vamos!... ¡Oscar te escucha muy bon!'
-        ];
-        phrase=oscarLines[Math.floor(Math.random()*oscarLines.length)];
-        // El personaje habla en castellano con una voz masculina grave; no forzamos
-        // una voz italiana leyendo español porque suele producir una dicción artificial.
-        language='es-ES';
-        available=spanish.length?spanish:voices;
-      } else if(primoItalia){
-        phrase='Primo Italia, Italia due sete, chiama cu erre zeta.';
-        language='it-IT';
-        const italianVoices=voices.filter(v=>/^it([-_]|$)/i.test(v.lang));
-        available=italianVoices.length?italianVoices:voices;
-      } else if(comandante){
-        const appLang=getInitialAppLanguage();
-        const commanderLines:Partial<Record<AppLanguage,string>>={
-          es:'¡Atención, atención!... Aquí el Comandante. / ¡Tonto, que eres tonto!... ¡Te lo digo yo, el Comandante!',
-          en:'Attention, attention! This is the Commander. You fool, are you really that foolish? The Commander told you so!',
-          pt:'Atenção, atenção! Aqui é o Comandante. Tonto, és mesmo tonto. Eu, o Comandante, é que te digo!',
-          'pt-br':'Atenção, atenção! Aqui é o Comandante. Tonto, você é muito tonto. Estou dizendo, eu sou o Comandante!',
-          it:'Attenzione, attenzione! Qui è il Comandante. Sciocco, sei proprio sciocco. Te lo dice il Comandante!',
-          fr:'Attention, attention! Ici le Commandant. Idiot, tu es vraiment idiot. C’est moi, le Commandant, qui te le dis!',
-          de:'Achtung, Achtung! Hier spricht der Kommandant. Du Dummkopf, bist du wirklich so dumm? Das sagt dir der Kommandant!',
-          nl:'Attentie, attentie! Hier spreekt de Commandant. Domoor, ben je echt zo dom? Dat zegt de Commandant!',
-          pl:'Uwaga, uwaga! Tu Komendant. Głupcze, ale z ciebie głupiec. Mówi ci to sam Komendant!',
-          ru:'Внимание, внимание! Говорит Командир. Ну ты и глупец! Это тебе говорит сам Командир!',
-          uk:'Увага, увага! Говорить Командир. Ну й дурню ж ти! Це тобі каже сам Командир!',
-          zh:'注意，注意！这里是指挥官。你这个傻瓜，真是个傻瓜！这是指挥官告诉你的！',
-          ja:'こちら司令官。注意、注意！まったく、君は本当におバカだな。司令官からの忠告だ！',
-          ko:'주목, 주목! 여기는 사령관이다. 이 바보야, 정말 바보구나! 사령관이 하는 말이다!',
-          ar:'انتباه، انتباه! معكم القائد. يا لك من أحمق! أنا القائد وأقول لك ذلك!',
-          hi:'ध्यान दें, ध्यान दें! कमांडर बोल रहा है। अरे मूर्ख, तुम सच में मूर्ख हो! यह कमांडर कह रहा है!',
-          tr:'Dikkat, dikkat! Komutan konuşuyor. Seni aptal, gerçekten aptalsın! Bunu sana Komutan söylüyor!',
-          sv:'Hallå, hallå! Här talar Kommendören. Din tok, är du verkligen så tokig? Det säger Kommendören!',
-          no:'Hallo, hallo! Dette er Kommandanten. Din tosk, er du virkelig så dum? Det sier Kommandanten!',
-          da:'Hallo, hallo! Her taler Kommandanten. Din tåbe, er du virkelig så dum? Det siger Kommandanten!',
-          fi:'Huomio, huomio! Täällä komentaja. Senkin hölmö, oletpa todella hölmö! Näin sanoo komentaja!',
-          cs:'Pozor, pozor! Tady velitel. Ty hlupáku, ty jsi ale hlupák. To ti říká velitel!',
-          el:'Προσοχή, προσοχή! Εδώ ο Διοικητής. Ανόητε, είσαι πραγματικά ανόητος! Στο λέει ο Διοικητής!',
-          ro:'Atenție, atenție! Aici Comandantul. Prostule, chiar ești prost. Ți-o spune Comandantul!',
-          hu:'Figyelem, figyelem! Itt a Parancsnok. Te bolond, tényleg bolond vagy! Ezt a Parancsnok mondja!',
-          id:'Perhatian, perhatian! Ini Komandan. Dasar bodoh, memang bodoh! Ini Komandan yang mengatakannya!',
-          th:'โปรดทราบ โปรดทราบ! นี่คือผู้บัญชาการ เจ้าโง่เอ๊ย โง่จริง ๆ! ผู้บัญชาการบอกเอง!'
-        };
-        const commanderOptions=(commanderLines[appLang]||commanderLines.en!).split(' / ');
-        phrase=commanderOptions[Math.floor(Math.random()*commanderOptions.length)];
-        language=appLang==='pt-br'?'pt-BR':appLang==='zh'?'zh-CN':appLang==='ja'?'ja-JP':appLang==='ko'?'ko-KR':appLang==='ar'?'ar-SA':appLang==='hi'?'hi-IN':appLang==='th'?'th-TH':appLang==='sv'?'sv-SE':appLang==='no'?'nb-NO':appLang==='da'?'da-DK':appLang==='fi'?'fi-FI':appLang==='cs'?'cs-CZ':appLang==='el'?'el-GR':appLang==='ro'?'ro-RO':appLang==='hu'?'hu-HU':appLang==='id'?'id-ID':appLang==='uk'?'uk-UA':appLang==='ru'?'ru-RU':appLang==='pl'?'pl-PL':appLang==='nl'?'nl-NL':appLang==='de'?'de-DE':appLang==='fr'?'fr-FR':appLang==='it'?'it-IT':appLang==='pt'?'pt-PT':appLang==='en'?'en-US':'es-ES';
-        const langPrefix=language.slice(0,2).toLowerCase();
-        const localizedVoices=voices.filter(v=>v.lang.toLowerCase().startsWith(langPrefix));
-        available=localizedVoices.length?localizedVoices:voices;
-      }
-      const femaleStation=!!ambientStation?.female;
-      const spokenPhrase=prepareRadioSpeech(phrase,'',language);
-      const utterance=new SpeechSynthesisUtterance(spokenPhrase);
-      // Preferir voces masculinas cuando el dispositivo las ofrece; los nombres varían por sistema.
-      const maleStation=!!ambientStation?.male;
-       const gender: 'male'|'female' = (comandante||oscarItalia||primoItalia||maleStation) ? 'male' : (femaleStation ? 'female' : (Math.random()<0.5?'male':'female'));
-      const voicePool=comandante||oscarItalia||primoItalia ? (voices.filter(v=>v.lang.toLowerCase().startsWith(language.slice(0,2).toLowerCase())).length?voices.filter(v=>v.lang.toLowerCase().startsWith(language.slice(0,2).toLowerCase())):voices) : available;
-      const selectedVoice=chooseNaturalRadioVoice(voicePool,gender,!(comandante||oscarItalia||primoItalia||maleStation));
-      if(selectedVoice) utterance.voice=selectedVoice;
-      utterance.lang=language;
-      // Prosodia menos de lectura: ritmo conversacional, pequeñas variaciones y pausas.
-      // El tono del Comandante se conserva; Oscar usa una voz más grave sin hundir el pitch.
-      utterance.rate=comandante?0.95+Math.random()*0.04:oscarItalia?0.86+Math.random()*0.08:primoItalia?0.88+Math.random()*0.08:0.90+Math.random()*0.10;
-      utterance.pitch=comandante?0.78:oscarItalia?0.62+Math.random()*0.08:primoItalia?0.58+Math.random()*0.04:maleStation?0.76+Math.random()*0.06:0.88+Math.random()*0.14;
-      // Señal variable pero siempre inteligible: la distancia cambia el nivel, no deforma la voz.
-      // RF GAIN, VOLUME y RX ATENUADA también actúan sobre las llamadas ambientales.
-      const distanceLevel=0.22+Math.random()*0.78;
-      const receiverLevel=Math.max(0.06,Math.min(1,(radioVolume/100)*(rfGain/100)))*(radioReceive?1:0.35);
-      const characterLevel=oscarItalia?0.82:comandante?0.78:primoItalia?0.72:1;
-      const sharedSignalLevel=Math.max(0.08,Math.min(1,distanceLevel*characterLevel));
-      utterance.volume=Math.max(0.04,Math.min(1,sharedSignalLevel*receiverLevel));
-      void channelRef.current?.send({type:'broadcast',event:'ambient-call',payload:{room:(room === '11m')?'11m':'ham',origin:deviceToken,eventId:crypto.randomUUID(),phrase,language,callsign:ambientStation?.call||'',signalLevel:sharedSignalLevel,style:oscarItalia?'oscar':comandante?'commander':primoItalia?'primo':maleStation?'station-male':'station',voiceGender:gender,startedAt:Date.now()+220}});
-      const next=()=>{setMeterLevel(0.04);schedule(650+Math.random()*1400);};
-      utterance.onstart=()=>{setMeterLevel(primoItalia?0.82+Math.random()*0.16:comandante?0.82:oscarItalia?0.62+Math.random()*0.38:0.72);};
-      utterance.onboundary=(event)=>{const syllableStrength=Math.min(1,0.72+Math.min(20,event.charLength||8)*0.014);setMeterLevel(syllableStrength);};
-      utterance.onend=next;
-      utterance.onerror=next;
-      synth.speak(utterance);
-    };
-    schedule(700+Math.random()*1100);
-    return ()=>{cancelled=true;if(timer)clearTimeout(timer);synth.cancel();};
-  },[sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants.some(p=>p.status==='Transmitiendo'),radioVolume,rfGain,radioReceive,activeCallsign,deviceToken,room]);
+  // Llamadas de estaciones ficticias desactivadas: prueba de comunicación real.
 
   // Las llamadas de estaciones ficticias quedan desactivadas para probar la comunicación real.
 
@@ -1827,7 +1581,6 @@ export const LBComunica: React.FC = () => {
           void loadArchive();
         }
       })
-      .on('broadcast',{event:'ambient-call'},({payload}:{payload:any})=>{if(mounted && payload?.room===((room === '11m')?'11m':'ham') && payload?.origin!==deviceToken && Date.now()-Number(payload?.startedAt||0)<6000)setAmbientCall(payload);})
       .subscribe(async(status)=>{
         if (!mounted) return;
         lbAudioDiag('realtime-channel-status',{room,callsign:activeCallsign,status});
