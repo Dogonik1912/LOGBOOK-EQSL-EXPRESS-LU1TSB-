@@ -1179,7 +1179,6 @@ export const LBComunica: React.FC = () => {
           qrm.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.012:0.008):(isElevenMeters?0.095:0.072)):0,ctx.currentTime,voiceOpen?0.08:0.3);
           current.gateFrame=requestAnimationFrame(loop);};
         const current=peerMapRef.current.get(key);if(current)current.gateFrame=requestAnimationFrame(loop);
-        const processedStream=dest.stream;
         if(ctx.state!=='running') {
           void ctx.resume().then(()=>{if(ctx.state==='running'){audio.srcObject=processedStream;void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));}}).catch(error=>{lbAudioDiag('rx-effects-context-resume-failed',{room,callsign,error:String(error).slice(0,160)});audio.srcObject=remote;void audio.play().catch(()=>{});});
         }
