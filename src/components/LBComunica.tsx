@@ -100,7 +100,7 @@ type Signal = {
   kind: 'offer' | 'answer' | 'ice' | 'stop' | 'request';
   description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit;
 };
-type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; iceRestartAttempted?: boolean };
+type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
 type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string };
 type QueueState = { ok: boolean; status?: 'transmitting' | 'queued' | 'listening'; active_callsign?: string | null; active_until?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
@@ -1045,8 +1045,10 @@ export const LBComunica: React.FC = () => {
     if (!entry) return;
     if (entry.disconnectTimer) clearTimeout(entry.disconnectTimer);
     if (entry.statsTimer !== undefined) window.clearInterval(entry.statsTimer);
+    if (entry.receiverStatsTimer !== undefined) window.clearInterval(entry.receiverStatsTimer);
     entry.disconnectTimer = undefined;
     entry.statsTimer = undefined;
+    entry.receiverStatsTimer = undefined;
     entry.pc.ontrack = null;
     entry.pc.onicecandidate = null;
     entry.pc.oniceconnectionstatechange = null;
@@ -1102,6 +1104,20 @@ export const LBComunica: React.FC = () => {
         const ctx:AudioContext=new Ctor();
         const source=ctx.createMediaStreamSource(remote);
         const inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=512;source.connect(inputAnalyser);
+        // Rama de medición silenciosa: mantiene activo el analizador de entrada sin alterar el audio RX.
+        const inputProbeMute=ctx.createGain();inputProbeMute.gain.value=0;inputAnalyser.connect(inputProbeMute);inputProbeMute.connect(ctx.destination);
+        const receiver=event.receiver;
+        const receiverStatsTimer=window.setInterval(()=>{
+          if(pc.connectionState!=='connected')return;
+          void receiver.getStats().then(report=>{
+            for(const stat of report.values()){
+              if(stat.type==='inbound-rtp'&&((stat as any).kind==='audio'||(stat as any).mediaType==='audio')){
+                lbAudioDiag('rtp-receiver-track-stats',{room,callsign,peer:peerId.slice(0,8),trackId:event.track.id,trackMuted:event.track.muted,trackReadyState:event.track.readyState,receiverTrackId:receiver.track?.id||null,bytesReceived:(stat as any).bytesReceived??0,packetsReceived:(stat as any).packetsReceived??0,packetsLost:(stat as any).packetsLost??0,audioLevel:(stat as any).audioLevel??null,totalAudioEnergy:(stat as any).totalAudioEnergy??null,totalSamplesDuration:(stat as any).totalSamplesDuration??null,codecId:(stat as any).codecId??null});
+              }
+            }
+          }).catch(error=>lbAudioDiag('rtp-receiver-stats-error',{room,callsign,peer:peerId.slice(0,8),error:String(error).slice(0,120)}));
+        },2000);
+        const peerEntry=peerMapRef.current.get(key);if(peerEntry)peerEntry.receiverStatsTimer=receiverStatsTimer;
         const high=ctx.createBiquadFilter();high.type='highpass';high.frequency.value=audioProfile==='radio'?220:10;high.Q.value=.707;
         const low=ctx.createBiquadFilter();low.type='lowpass';low.frequency.value=audioProfile==='radio'?3400:20000;low.Q.value=.707;
         const tone=ctx.createBiquadFilter();tone.type='peaking';tone.frequency.value=1450+(clarifier-50)*12;tone.Q.value=.85;tone.gain.value=audioProfile==='radio'?1.2+((clarifier-50)/50)*1.2:0;
