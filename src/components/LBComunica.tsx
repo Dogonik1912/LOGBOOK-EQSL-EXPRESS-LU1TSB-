@@ -265,9 +265,25 @@ const logWebRtcNegotiation = (pc: RTCPeerConnection, phase: string, peerId: stri
     lbAudioDiag('webrtc-sdp-diagnostics-error', { room, callsign, peer: peerId.slice(0, 8), session: sessionId.slice(0, 8), phase, error: String(error) });
   }
 };
-// La prueba puede abrirse como query normal o como query dentro del hash (PWA/router).
-// Se conserva solo durante la sesión de la pestaña para que la navegación interna no la pierda.
+// Capture the diagnostic flag as soon as this module loads. Some installed-PWA
+// routers normalize the URL before the first peer is created, so reading location
+// only inside createPeer can be too late.
+const INITIAL_DIAGNOSTIC_CODEC_MODE = (() => {
+  try {
+    if (typeof window === 'undefined') return '';
+    const searchMode = new URLSearchParams(window.location.search).get('lb_codec_test');
+    const hash = window.location.hash || '';
+    const hashQuery = hash.includes('?') ? new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('lb_codec_test') : null;
+    const requested = searchMode || hashQuery;
+    if (requested) window.sessionStorage.setItem('lb_codec_test', requested);
+    return requested || window.sessionStorage.getItem('lb_codec_test') || '';
+  } catch {
+    return '';
+  }
+})();
+// The flag remains scoped to this tab/session and affects only new LB COMUNICACION peers.
 const getDiagnosticCodecMode = (): string => {
+  if (INITIAL_DIAGNOSTIC_CODEC_MODE) return INITIAL_DIAGNOSTIC_CODEC_MODE;
   try {
     const searchMode = new URLSearchParams(window.location.search).get('lb_codec_test');
     const hash = window.location.hash || '';
