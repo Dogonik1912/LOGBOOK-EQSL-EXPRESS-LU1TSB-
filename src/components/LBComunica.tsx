@@ -227,7 +227,7 @@ export const LBComunica: React.FC = () => {
   const [activeCallsign, setActiveCallsign] = useState(readCallsign);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const isDogonDualAccount = activeCallsign.trim().toUpperCase()==='DOGON1K' || (localStorage.getItem('community_chat_sd')||'').trim().toUpperCase()==='DOGON1K';
-  const room = isDogonDualAccount ? dogonSelectedRoom : ((room === '11m') ? '11m' : 'ham');
+  const room: 'ham'|'11m' = isDogonDualAccount ? dogonSelectedRoom : (is11MeterStationIdentifier(activeCallsign) ? '11m' : 'ham');
   const isElevenMeters = room === '11m';
   const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
   const [deviceToken, setDeviceToken] = useState('');
