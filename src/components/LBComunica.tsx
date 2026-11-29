@@ -151,6 +151,12 @@ const createRadioInterference = (ctx: AudioContext, destination: AudioNode) => {
 };
 
 const LB_AUDIO_DIAG_KEY = 'lb_comunica_audio_diag_v1';
+const audioRms = (analyser: AnalyserNode, samples: Uint8Array) => {
+  analyser.getByteTimeDomainData(samples);
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) { const value = (samples[i] - 128) / 128; sum += value * value; }
+  return Math.sqrt(sum / samples.length);
+};
 const lbAudioDiag = (event: string, details: Record<string, unknown> = {}) => {
   try {
     const rows = JSON.parse(localStorage.getItem(LB_AUDIO_DIAG_KEY) || '[]') as Array<Record<string, unknown>>;
@@ -1051,6 +1057,7 @@ export const LBComunica: React.FC = () => {
         if(!Ctor)throw new Error('Web Audio no disponible');
         const ctx:AudioContext=new Ctor();
         const source=ctx.createMediaStreamSource(remote);
+        const inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=512;source.connect(inputAnalyser);
         const high=ctx.createBiquadFilter();high.type='highpass';high.frequency.value=audioProfile==='radio'?220:10;high.Q.value=.707;
         const low=ctx.createBiquadFilter();low.type='lowpass';low.frequency.value=audioProfile==='radio'?3400:20000;low.Q.value=.707;
         const tone=ctx.createBiquadFilter();tone.type='peaking';tone.frequency.value=1450+(clarifier-50)*12;tone.Q.value=.85;tone.gain.value=audioProfile==='radio'?1.2+((clarifier-50)/50)*1.2:0;
@@ -1065,9 +1072,9 @@ export const LBComunica: React.FC = () => {
         audio.srcObject=dest.stream;
         const entry=peerMapRef.current.get(key);
         if(entry){entry.context=ctx;entry.rf=rf;entry.tone=tone;entry.high=high;entry.low=low;entry.gate=gate;entry.analyser=analyser;entry.noiseGain=noise.gain;entry.noiseSource=noise.source;entry.qrmGain=qrm.gain;entry.qrmSource=qrm.source;}
-        const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);
-        let voiceOpen=false;let lastMeterUpdate=0;let lastAnalysisUpdate=0;let meterEnvelope=0;
-        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;analyser.getByteTimeDomainData(samples);let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v;}const rms=Math.sqrt(sum/samples.length);outputAnalyser.getByteTimeDomainData(meterSamples);let meterSum=0;for(let i=0;i<meterSamples.length;i++){const v=(meterSamples[i]-128)/128;meterSum+=v*v;}const meterRms=Math.sqrt(meterSum/meterSamples.length);const target=Math.min(1,Math.max(0,(meterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
+        const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);
+        let voiceOpen=false;let lastMeterUpdate=0;let lastAnalysisUpdate=0;let lastRmsDiag=0;let meterEnvelope=0;
+        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);if(now-lastRmsDiag>=1000){lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(meterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
           noise.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.007:0.005):Math.max(isElevenMeters?0.035:0.025,(isElevenMeters?0.060:0.048)-level*(isElevenMeters?0.00030:0.00023))):0,ctx.currentTime,voiceOpen?0.06:0.35);
           qrm.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.012:0.008):(isElevenMeters?0.095:0.072)):0,ctx.currentTime,voiceOpen?0.08:0.3);
           current.gateFrame=requestAnimationFrame(loop);};
@@ -1374,6 +1381,7 @@ export const LBComunica: React.FC = () => {
         if(Ctor){
           const ctx:AudioContext=new Ctor();
           const source=ctx.createMediaStreamSource(stream);
+          const inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=512;source.connect(inputAnalyser);
           const gain=ctx.createGain();
           gain.gain.value=Math.max(0.32,Math.min(2,micGain/70));
           const meterAnalyser=ctx.createAnalyser();meterAnalyser.fftSize=512;
@@ -1389,8 +1397,8 @@ export const LBComunica: React.FC = () => {
             transmitStream=stream;
             console.warn('LB COMUNICACION TX: AudioContext no quedó running; se usa el micrófono original.');
           }else{
-            const meterSamples=new Uint8Array(meterAnalyser.fftSize);let meterEnvelope=0;let lastMeterUpdate=0;
-            const updateTransmitMeter=()=>{if(micContextRef.current!==ctx)return;meterAnalyser.getByteTimeDomainData(meterSamples);let sum=0;for(let i=0;i<meterSamples.length;i++){const v=(meterSamples[i]-128)/128;sum+=v*v;}const rms=Math.sqrt(sum/meterSamples.length);const target=Math.min(1,Math.max(0,rms*14));meterEnvelope+=(target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);const now=performance.now();if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);};
+            const meterSamples=new Uint8Array(meterAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);let meterEnvelope=0;let lastMeterUpdate=0;let lastRmsDiag=0;
+            const updateTransmitMeter=()=>{if(micContextRef.current!==ctx)return;const rms=audioRms(meterAnalyser,meterSamples);const target=Math.min(1,Math.max(0,rms*14));meterEnvelope+=(target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);const now=performance.now();if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}if(now-lastRmsDiag>=1000){lbAudioDiag('audio-rms-tx',{room,callsign:activeCallsign,context:ctx.state,input:audioRms(inputAnalyser,inputSamples),afterGain:rms,trackStates:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState}))});lastRmsDiag=now;}meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);};
             micContextRef.current=ctx;
             micGainRef.current=gain;
             processedMicRef.current=dest.stream;
