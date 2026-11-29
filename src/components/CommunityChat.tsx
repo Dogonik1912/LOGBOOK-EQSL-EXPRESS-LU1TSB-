@@ -302,6 +302,8 @@ export const CommunityChat: React.FC = () => {
       else setMessages(((data || []) as ChatMessage[]).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
     };
     void loadMessages();
+    const refreshAfterResume = () => { if (!document.hidden) void loadMessages(); };
+    window.addEventListener('logbook-app-resumed', refreshAfterResume);
     // Poll as a fallback so messages still appear on other devices if Realtime
     // publication/subscription is unavailable in the Supabase project.
     const pollId = window.setInterval(() => { void loadMessages(); }, 5000);
@@ -323,6 +325,7 @@ export const CommunityChat: React.FC = () => {
     return () => {
       active = false;
       window.clearInterval(pollId);
+      window.removeEventListener('logbook-app-resumed', refreshAfterResume);
       void supabase?.removeChannel(channel);
     };
   }, []);
@@ -377,6 +380,12 @@ export const CommunityChat: React.FC = () => {
         window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: unique.size } }));
       };
 
+      const refreshPresenceAfterResume = () => {
+        if (document.hidden || !active) return;
+        void channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken }).then(refreshOnlineUsers).catch(() => {});
+      };
+      window.addEventListener('logbook-app-resumed', refreshPresenceAfterResume);
+
       // All Presence callbacks are registered before subscribe().
       channel
         .on('presence', { event: 'sync' }, refreshOnlineUsers)
@@ -394,6 +403,7 @@ export const CommunityChat: React.FC = () => {
 
     return () => {
       active = false;
+      window.removeEventListener('logbook-app-resumed', refreshPresenceAfterResume);
       const channelToRemove = presenceChannel;
       if (channelToRemove) {
         void (async () => {
