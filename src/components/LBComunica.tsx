@@ -500,6 +500,7 @@ export const LBComunica: React.FC = () => {
   const [panelLight,setPanelLight]=useState(()=>localStorage.getItem('lb_radio_panel_light')!=='0');
   const channelRef = useRef<any>(null);
   const streamRef = useRef<MediaStream|null>(null);
+  const prewarmedMicRef = useRef<MediaStream|null>(null);
   const recorderRef = useRef<MediaRecorder|null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const recordingStartedAtRef = useRef(0);
@@ -1631,9 +1632,13 @@ export const LBComunica: React.FC = () => {
       void sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'stop'}).catch(()=>{});
       closePeer(key);
     });
-    streamRef.current?.getTracks().forEach((track)=>track.stop());
-    processedMicRef.current?.getTracks().forEach(track=>track.stop());processedMicRef.current=null;micGainRef.current=null;void micContextRef.current?.close().catch(()=>{});micContextRef.current=null;if(txTrackDiagFrameRef.current!==null){cancelAnimationFrame(txTrackDiagFrameRef.current);txTrackDiagFrameRef.current=null;}void txTrackDiagContextRef.current?.close().catch(()=>{});txTrackDiagContextRef.current=null;
+    // Mantener el permiso y la captura del micrófono calientes entre pulsaciones.
+    // La pista queda deshabilitada inmediatamente al soltar PTT: nunca transmite en reposo.
+    streamRef.current?.getAudioTracks().forEach(track=>{track.enabled=false;});
     streamRef.current = null;
+    processedMicRef.current?.getTracks().forEach(track=>track.stop());processedMicRef.current=null;micGainRef.current=null;void micContextRef.current?.close().catch(()=>{});micContextRef.current=null;
+    if(txTrackDiagFrameRef.current!==null){cancelAnimationFrame(txTrackDiagFrameRef.current);txTrackDiagFrameRef.current=null;}
+    void txTrackDiagContextRef.current?.close().catch(()=>{});txTrackDiagContextRef.current=null;
   };
 
   const beginAudio = async () => {
@@ -1642,83 +1647,23 @@ export const LBComunica: React.FC = () => {
     turnCancelledRef.current = false;
     setPttError('');
     try {
-      lbAudioDiag('mic-request', { room, callsign:activeCallsign });
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
-      });
-      lbAudioDiag('mic-acquired', { room, callsign:activeCallsign, tracks:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState})) });
-      let transmitStream=stream;
-      const diagnosticDirectMic=true; // Prueba temporal A/B: micrófono original, sin procesamiento Web Audio.
-      try{
-        lbAudioDiag('audio-tx-diagnostic-mode',{mode:'direct-microphone',processingBypassed:diagnosticDirectMic,room,callsign:activeCallsign});
-        if(diagnosticDirectMic){
-          // Medición pasiva de la señal original: no se conecta al track WebRTC ni altera el audio.
-          const Ctor=window.AudioContext||(window as any).webkitAudioContext;
-          if(Ctor){
-            const ctx:AudioContext=new Ctor();
-            const source=ctx.createMediaStreamSource(stream);
-            const analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
-            const silent=ctx.createGain();silent.gain.value=0;analyser.connect(silent);silent.connect(ctx.destination);
-            await ctx.resume().catch(()=>{});
-            if(ctx.state==='running'){
-              const samples=new Uint8Array(analyser.fftSize);let lastDiag=0;let envelope=0;let lastMeter=0;
-              micContextRef.current=ctx;
-              const measureOriginalMic=()=>{
-                if(micContextRef.current!==ctx)return;
-                const rms=audioRms(analyser,samples);const now=performance.now();
-                envelope+=(Math.min(1,rms*14)-envelope)*(rms>envelope?0.48:0.16);
-                if(now-lastMeter>45){setMeterLevel(envelope);lastMeter=now;}
-                if(now-lastDiag>=500){
-                  const track=stream.getAudioTracks()[0];
-                  lbAudioDiag('audio-rms-mic-source',{room,callsign:activeCallsign,context:ctx.state,rms,track:{enabled:track?.enabled,muted:track?.muted,readyState:track?.readyState,settings:track?.getSettings?.()||{},constraints:track?.getConstraints?.()||{}}});
-                  lastDiag=now;
-                }
-                meterFrameRef.current=requestAnimationFrame(measureOriginalMic);
-              };
-              meterFrameRef.current=requestAnimationFrame(measureOriginalMic);
-            }else{
-              lbAudioDiag('audio-mic-analyser-unavailable',{room,callsign:activeCallsign,context:ctx.state});
-              await ctx.close().catch(()=>{});
-            }
-          }else lbAudioDiag('audio-mic-analyser-unavailable',{room,callsign:activeCallsign,reason:'AudioContext unavailable'});
-        }else{
-        const Ctor=window.AudioContext||(window as any).webkitAudioContext;
-        if(Ctor){
-          const ctx:AudioContext=new Ctor();
-          const source=ctx.createMediaStreamSource(stream);
-          const inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=512;source.connect(inputAnalyser);
-          const gain=ctx.createGain();
-          gain.gain.value=Math.max(0.32,Math.min(2,micGain/70));
-          const meterAnalyser=ctx.createAnalyser();meterAnalyser.fftSize=512;
-          const dest=ctx.createMediaStreamDestination();
-          source.connect(gain);
-          gain.connect(meterAnalyser);
-          meterAnalyser.connect(dest);
-          await ctx.resume().catch(()=>{});
-          // Never publish a MediaStreamDestination from a suspended AudioContext:
-          // browsers may transport digital silence without raising a WebRTC error.
-          if(ctx.state!=='running'){
-            await ctx.close().catch(()=>{});
-            transmitStream=stream;
-            console.warn('LB COMUNICACION TX: AudioContext no quedó running; se usa el micrófono original.');
-          }else{
-            const meterSamples=new Uint8Array(meterAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);let meterEnvelope=0;let lastMeterUpdate=0;let lastRmsDiag=0;
-            const updateTransmitMeter=()=>{if(micContextRef.current!==ctx)return;const rms=audioRms(meterAnalyser,meterSamples);const target=Math.min(1,Math.max(0,rms*14));meterEnvelope+=(target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);const now=performance.now();if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}if(now-lastRmsDiag>=1000){lbAudioDiag('audio-rms-tx',{room,callsign:activeCallsign,context:ctx.state,input:audioRms(inputAnalyser,inputSamples),afterGain:rms,trackStates:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState}))});lastRmsDiag=now;}meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);};
-            micContextRef.current=ctx;
-            micGainRef.current=gain;
-            processedMicRef.current=dest.stream;
-            transmitStream=dest.stream;
-            meterFrameRef.current=requestAnimationFrame(updateTransmitMeter);
-          }
-        }
-        }
-      }catch{
-        transmitStream=stream;
-        if(micContextRef.current){void micContextRef.current.close().catch(()=>{});micContextRef.current=null;}
-        micGainRef.current=null;
-        processedMicRef.current=null;
+      let stream=prewarmedMicRef.current;
+      if(!stream || stream.getAudioTracks().every(track=>track.readyState!=='live')){
+        lbAudioDiag('mic-request', { room, callsign:activeCallsign, prewarmed:false });
+        stream=await navigator.mediaDevices.getUserMedia({
+          audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
+        });
+        prewarmedMicRef.current=stream;
+        lbAudioDiag('mic-acquired', { room, callsign:activeCallsign, prewarmed:false, tracks:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState})) });
+      } else {
+        lbAudioDiag('mic-reused', { room, callsign:activeCallsign, prewarmed:true });
       }
-      if (turnCancelledRef.current || !pttIntentRef.current) { stream.getTracks().forEach((track)=>track.stop());transmitStream.getTracks().forEach((track)=>track.stop());beginningRef.current=false;return; }
+      const micTrack=stream.getAudioTracks()[0];
+      if(!micTrack)throw new Error('No hay una pista de micrófono disponible.');
+      micTrack.enabled=true;
+      let transmitStream=stream;
+
+      if (turnCancelledRef.current || !pttIntentRef.current) { stream.getAudioTracks().forEach(track=>{track.enabled=false;});beginningRef.current=false;return; }
       streamRef.current = stream;
       recordedChunksRef.current = [];
       recordingStartedAtRef.current = Date.now();
@@ -2062,6 +2007,21 @@ export const LBComunica: React.FC = () => {
               console.error('LB COMUNICACION ICE inicial: TURN no está disponible o no es válido.', iceError);
             }
             await channel.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()});
+            // Si el navegador ya concedió el micrófono, abrir la captura en reposo.
+            // No se solicita permiso nuevo al entrar: el primer PTT lo pedirá si hace falta.
+            try {
+              const permission = await (navigator as any).permissions?.query?.({name:'microphone'});
+              if (mounted && permission?.state==='granted' && !prewarmedMicRef.current) {
+                const warmStream=await navigator.mediaDevices.getUserMedia({
+                  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
+                });
+                if (mounted) {
+                  warmStream.getAudioTracks().forEach(track=>{track.enabled=false;});
+                  prewarmedMicRef.current=warmStream;
+                  lbAudioDiag('mic-prewarmed',{room,callsign:activeCallsign,tracks:warmStream.getAudioTracks().length});
+                } else warmStream.getTracks().forEach(track=>track.stop());
+              }
+            } catch(error) { lbAudioDiag('mic-prewarm-skipped',{room,callsign:activeCallsign,error:String(error).slice(0,120)}); }
             const consent = await api('consent_status');
             if (consent.accepted) localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
             const pushStatus = await api('push_status');
@@ -2095,6 +2055,8 @@ export const LBComunica: React.FC = () => {
       void client.removeChannel(channel);
       if (talkingRef.current) endLocalAudio(true);
       closeAllPeers();
+      prewarmedMicRef.current?.getTracks().forEach(track=>track.stop());
+      prewarmedMicRef.current=null;
     };
   },[sessionActive,activeCallsign,deviceToken,room]);
 
