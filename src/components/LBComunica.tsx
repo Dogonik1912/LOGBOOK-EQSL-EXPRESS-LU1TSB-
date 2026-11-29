@@ -1318,7 +1318,7 @@ export const LBComunica: React.FC = () => {
         const allowedRxTests=['highpass','lowpass','clarifier','compressor','squelch','rf-gain','noise','qrm'];
         isolatedRxFilterTest=allowedRxTests.includes(requestedRxTest)?requestedRxTest:'';
         // Sin prueba RX, se conserva el audio directo confirmado como funcional.
-        const directRxPlaybackTest=codecTestMode==='pcmu'&&!isolatedRxFilterTest;
+        const directRxPlaybackTest=codecTestMode==='pcmu'&&['noise','qrm'].includes(isolatedRxFilterTest);
         const noise=createRadioNoise(ctx,isolatedRxFilterTest==='noise'?ctx.destination:rf);
         const qrm=createRadioInterference(ctx,isolatedRxFilterTest==='qrm'?ctx.destination:rf);
         noise.gain.gain.value=isElevenMeters?0.070:0.054;
@@ -1337,7 +1337,7 @@ export const LBComunica: React.FC = () => {
           source.connect(high);activeRxTestNode=high;
         }
         // Ruido/QRM se prueban como capas independientes sobre la pista remota intacta.
-        audio.srcObject=isolatedRxFilterTest&&!['noise','qrm'].includes(isolatedRxFilterTest)?dest.stream:remote;
+        audio.srcObject=!['noise','qrm'].includes(isolatedRxFilterTest)?dest.stream:remote;
         if(directRxPlaybackTest)lbAudioDiag('rx-direct-playback-test-enabled',{room,callsign,peer:peerId.slice(0,8),session:sessionId.slice(0,8),codecTestMode,streamId:remote.id,trackId:event.track.id,trackEnabled:event.track.enabled,trackMuted:event.track.muted,trackReadyState:event.track.readyState,contextState:ctx.state,sampleRate:ctx.sampleRate});
         lbAudioDiag('rx-isolated-filter-test',{room,callsign,peer:peerId.slice(0,8),test:isolatedRxFilterTest||'baseline-direct',codec:codecTestMode||'default',route:activeRxTestNode?'single-processing-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
         lbAudioDiag('rx-processed-output-route',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,destinationStreamId:dest.stream.id,destinationTracks:dest.stream.getAudioTracks().map(track=>({id:track.id,enabled:track.enabled,muted:track.muted,readyState:track.readyState})),route:activeRxTestNode?'isolated-single-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
