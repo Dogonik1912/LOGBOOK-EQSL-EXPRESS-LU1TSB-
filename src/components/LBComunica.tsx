@@ -1087,14 +1087,18 @@ export const LBComunica: React.FC = () => {
         audio.muted = false;
         void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
       };
-      void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
+      void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, context:peerMapRef.current.get(key)?.context?.state || 'direct' })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
       setRemoteTalkers(current=>current.includes(callsign)?current:[...current,callsign]);
     };
     pc.onicecandidate = (event) => {
-      if (event.candidate) void sendSignal({
+      if (event.candidate) {
+        const candidateType = / typ (host|srflx|relay|prflx) /.exec(event.candidate.candidate)?.[1] || 'unknown';
+        lbAudioDiag('ice-local-candidate', { room, callsign, candidateType, protocol:event.candidate.protocol || null });
+        void sendSignal({
         from: deviceToken, to: peerId, callsign: activeCallsign, sessionId,
         kind: 'ice', candidate: event.candidate.toJSON(),
-      }).catch(error => console.warn('LB COMUNICACION ICE signal:', error));
+        }).catch(error => { lbAudioDiag('ice-signal-error', { room, callsign, message:String(error).slice(0,160) }); console.warn('LB COMUNICACION ICE signal:', error); });
+      }
     };
     const restartIceConnection = async () => {
       const entry = peerMapRef.current.get(key);
@@ -1190,6 +1194,14 @@ export const LBComunica: React.FC = () => {
       if (pc.connectionState !== 'connected') return;
       void pc.getStats().then(report => {
         for (const stat of report.values()) {
+          if (stat.type === 'outbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
+            lbAudioDiag('rtp-outbound-audio', { room, callsign, bytes:(stat as any).bytesSent??0, packets:(stat as any).packetsSent??0, audioLevel:(stat as any).audioLevel??null });
+          }
+          if (stat.type === 'candidate-pair' && (stat as any).state === 'succeeded' && ((stat as any).selected || (stat as any).nominated)) {
+            const local = report.get((stat as any).localCandidateId);
+            const remote = report.get((stat as any).remoteCandidateId);
+            lbAudioDiag('ice-selected-pair', { room, callsign, localType:(local as any)?.candidateType || null, remoteType:(remote as any)?.candidateType || null, protocol:(local as any)?.protocol || null, rtt:(stat as any).currentRoundTripTime ?? null });
+          }
           if (stat.type === 'inbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
             lbAudioDiag('rtp-inbound-audio', { room, callsign, bytes:(stat as any).bytesReceived??0, packets:(stat as any).packetsReceived??0, audioLevel:(stat as any).audioLevel??null, lost:(stat as any).packetsLost??0 });
             console.debug('LB COMUNICACION WebRTC RX', callsign, {
