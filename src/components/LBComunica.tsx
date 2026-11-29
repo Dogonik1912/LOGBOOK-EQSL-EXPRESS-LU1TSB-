@@ -265,29 +265,45 @@ const logWebRtcNegotiation = (pc: RTCPeerConnection, phase: string, peerId: stri
     lbAudioDiag('webrtc-sdp-diagnostics-error', { room, callsign, peer: peerId.slice(0, 8), session: sessionId.slice(0, 8), phase, error: String(error) });
   }
 };
+// La prueba puede abrirse como query normal o como query dentro del hash (PWA/router).
+// Se conserva solo durante la sesión de la pestaña para que la navegación interna no la pierda.
+const getDiagnosticCodecMode = (): string => {
+  try {
+    const searchMode = new URLSearchParams(window.location.search).get('lb_codec_test');
+    const hash = window.location.hash || '';
+    const hashQuery = hash.includes('?') ? new URLSearchParams(hash.slice(hash.indexOf('?') + 1)).get('lb_codec_test') : null;
+    const requested = searchMode || hashQuery;
+    if (requested) window.sessionStorage.setItem('lb_codec_test', requested);
+    return requested || window.sessionStorage.getItem('lb_codec_test') || '';
+  } catch {
+    return '';
+  }
+};
 // Prueba A/B aislada: añadir ?lb_codec_test=pcmu en ambos dispositivos fuerza
 // PCMU (G.711) solo para las negociaciones nuevas de LB COMUNICACION.
 // Sin el parámetro, la lista de códecs y el comportamiento normal no cambian.
 const applyDiagnosticCodecPreferences = (pc: RTCPeerConnection, callsign: string, room: string, peerId: string, sessionId: string) => {
-  const mode = new URLSearchParams(window.location.search).get('lb_codec_test');
+  const mode = getDiagnosticCodecMode();
   if (mode !== 'pcmu') return;
   try {
     const capabilities = RTCRtpSender.getCapabilities?.('audio')?.codecs || [];
-    const pcmu = capabilities.filter(codec => codec.mimeType.toLowerCase() === 'audio/pcmu');
+    const pcmu = capabilities.filter(codec => String(codec.mimeType || '').toLowerCase() === 'audio/pcmu');
     const audioTransceivers = pc.getTransceivers().filter(transceiver =>
-      transceiver.receiver.track.kind === 'audio' || transceiver.sender.track?.kind === 'audio'
+      transceiver.receiver.track?.kind === 'audio' || transceiver.sender.track?.kind === 'audio'
     );
     if (!pcmu.length || !audioTransceivers.length) {
-      lbAudioDiag('codec-test-unavailable', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, pcmuAvailable: pcmu.length > 0, audioTransceivers: audioTransceivers.length });
+      lbAudioDiag('codec-test-unavailable', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, pcmuAvailable: pcmu.length > 0, audioTransceivers: audioTransceivers.length, signalingState: pc.signalingState });
       return;
     }
+    const applied: Array<{ mid: string | null; direction: RTCRtpTransceiverDirection; senderTrack: string | null }> = [];
     for (const transceiver of audioTransceivers) {
       if (typeof transceiver.setCodecPreferences !== 'function') throw new Error('RTCRtpTransceiver.setCodecPreferences no disponible');
       transceiver.setCodecPreferences(pcmu);
+      applied.push({ mid: transceiver.mid, direction: transceiver.direction, senderTrack: transceiver.sender.track?.kind || null });
     }
-    lbAudioDiag('codec-test-applied', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, selected: pcmu.map(codec => ({ mimeType: codec.mimeType, clockRate: codec.clockRate, channels: codec.channels ?? null })), transceivers: audioTransceivers.length });
+    lbAudioDiag('codec-test-applied', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, selected: pcmu.map(codec => ({ mimeType: codec.mimeType, clockRate: codec.clockRate, channels: codec.channels ?? null })), transceivers: applied, signalingState: pc.signalingState });
   } catch (error) {
-    lbAudioDiag('codec-test-error', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, error: String(error) });
+    lbAudioDiag('codec-test-error', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, signalingState: pc.signalingState, error: String(error) });
   }
 };
 
@@ -1164,6 +1180,8 @@ export const LBComunica: React.FC = () => {
     const relayOnly = new URLSearchParams(window.location.search).get('lb_ice_relay') === '1';
     // Add ?lb_ice_relay=1 to force TURN for an isolated connectivity test.
     const pc = new RTCPeerConnection({ iceServers: connectionIceServers, iceTransportPolicy: relayOnly ? 'relay' : 'all' });
+    const codecTestMode = getDiagnosticCodecMode();
+    if (codecTestMode === 'pcmu') lbAudioDiag('codec-test-mode-detected', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode: codecTestMode, urlHasQuery: window.location.search.includes('lb_codec_test'), urlHasHash: window.location.hash.includes('lb_codec_test') });
     const audio = new Audio();
     audio.autoplay = true;
     audio.setAttribute('autoplay', '');
