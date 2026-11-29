@@ -102,7 +102,7 @@ type Signal = {
 };
 type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
 type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string };
-type QueueState = { ok: boolean; status?: 'transmitting' | 'occupied' | 'listening'; active_callsign?: string | null; active_until?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
+type QueueState = { ok: boolean; status?: 'transmitting' | 'occupied' | 'listening'; active_callsign?: string | null; active_until?: string | null; lease_id?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
 const createRadioNoise = (ctx: AudioContext, destination: AudioNode) => {
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
@@ -460,7 +460,6 @@ export const LBComunica: React.FC = () => {
   const [isQueued, setIsQueued] = useState(false);
   const [pttPending, setPttPending] = useState(false);
   const pttActionRef = useRef(false);
-  const releaseInFlightRef = useRef(false);
   const [queuePosition, setQueuePosition] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
@@ -523,6 +522,7 @@ export const LBComunica: React.FC = () => {
   const beginningRef = useRef(false);
   const turnCancelledRef = useRef(false);
   const pttIntentRef = useRef(false);
+  const activeLeaseRef = useRef<string|null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement|null>(null);
   const playbackObjectUrlRef = useRef<string>('');
   const playbackRequestRef = useRef(0);
@@ -1699,7 +1699,7 @@ export const LBComunica: React.FC = () => {
   };
 
   const beginAudio = async () => {
-    if (!pttIntentRef.current || talkingRef.current || beginningRef.current || !channelRef.current) return;
+    if (!pttIntentRef.current || !activeLeaseRef.current || talkingRef.current || beginningRef.current || !channelRef.current) return;
     const beginStartedAt = performance.now();
     lbAudioDiag('ptt-begin-audio-start',{room,callsign:activeCallsign});
     beginningRef.current = true;
@@ -1723,7 +1723,7 @@ export const LBComunica: React.FC = () => {
       micTrack.enabled=true;
       let transmitStream=stream;
 
-      if (turnCancelledRef.current || !pttIntentRef.current) { stream.getAudioTracks().forEach(track=>{track.enabled=false;});beginningRef.current=false;return; }
+      if (turnCancelledRef.current || !pttIntentRef.current || !activeLeaseRef.current) { stream.getAudioTracks().forEach(track=>{track.enabled=false;});beginningRef.current=false;return; }
       streamRef.current = stream;
       recordedChunksRef.current = [];
       recordingStartedAtRef.current = Date.now();
@@ -1745,8 +1745,7 @@ export const LBComunica: React.FC = () => {
         lbAudioDiag('audio-tx-track-activated',{room,callsign:activeCallsign,peer:entry.audio?.srcObject?'connected':'preparing',trackId:micTrack.id,readyState:micTrack.readyState,enabled:micTrack.enabled,connectionState:entry.pc.connectionState,elapsedMs:Math.round(performance.now()-beginStartedAt)});
       }));
       lbAudioDiag('ptt-track-activation-complete',{room,callsign:activeCallsign,peerCount:audioPeers.length,elapsedMs:Math.round(performance.now()-beginStartedAt)});
-      if (!pttIntentRef.current) { endLocalAudio(false); return; }
-      if (!pttIntentRef.current) { endLocalAudio(false); return; }
+      if (!pttIntentRef.current || !activeLeaseRef.current) { endLocalAudio(false); return; }
       talkingRef.current = true;
       setRemainingSeconds(current=>current>0?current:30);
       setIsTalking(true);
@@ -1759,38 +1758,37 @@ export const LBComunica: React.FC = () => {
         : error instanceof Error && error.message.includes('turno de transmisión')
           ? error.message
           : 'No se pudo iniciar el micrófono. Comprueba los permisos y la conexión.');
-      try { await api('queue',{queue_action:'release'}); } catch { /* El turno caduca en el servidor. */ }
+      const failedLease = activeLeaseRef.current;
+      activeLeaseRef.current = null;
+      if (failedLease) { try { await api('queue',{queue_action:'release',lease_id:failedLease,lease_legacy:false}); } catch { /* El turno caduca en el servidor. */ } }
     } finally {
       beginningRef.current = false;
       setPttPending(false);
     }
   };
 
-  const queueAction = async (queue_action:'state'|'request'|'cancel'|'release') => {
+  const queueAction = async (queue_action:'state'|'request'|'cancel'|'release', leaseId?:string|null) => {
     const queueStartedAt = performance.now();
     if(queue_action==='request') lbAudioDiag('queue-request-start',{room,callsign:activeCallsign});
-    const data = await api('queue',{queue_action});
+    const data = await api('queue',{queue_action,lease_id:leaseId || null,lease_legacy:false});
     if(queue_action==='request') lbAudioDiag('queue-request-end',{room,callsign:activeCallsign,status:data.status,elapsedMs:Math.round(performance.now()-queueStartedAt)});
     setIsQueued(false);
     setQueuePosition(0);
     const reportedSpeaker = String(data.active_callsign || '');
-    // La respuesta de release puede traer el estado anterior del lock; no mantener
-    // al propio operador como OCUPADO después de cortar localmente.
     setActiveSpeaker(queue_action === 'release' && reportedSpeaker === activeCallsign ? '' : reportedSpeaker);
     if (data.active_until) {
       const seconds = Math.min(30,Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000)));
       setRemainingSeconds(seconds);
     } else setRemainingSeconds(0);
-    if (data.status==='transmitting' && !talkingRef.current && !beginningRef.current) {
-      if (pttIntentRef.current) void beginAudio();
-      else if (queue_action === 'request') void api('queue',{queue_action:'release'}).catch(()=>{});
-    }
     if (data.status!=='transmitting' && (talkingRef.current || beginningRef.current)) endLocalAudio(true);
+    if (queue_action==='request' && data.status==='transmitting' && !data.lease_id) {
+      throw new Error('El servidor concedió el turno sin devolver su identificador de seguridad.');
+    }
     return data as QueueState;
   };
 
   const requestTurn = async () => {
-    if (connection!=='connected' || talkingRef.current || beginningRef.current || pttActionRef.current || releaseInFlightRef.current) return;
+    if (connection!=='connected' || talkingRef.current || beginningRef.current || pttActionRef.current) return;
     const hasAuthenticatedTurn = iceServersRef.current.some((server: RTCIceServer) => {
       const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
       return !!server?.username && !!server?.credential
@@ -1814,9 +1812,14 @@ export const LBComunica: React.FC = () => {
         const speaker = String(result.active_callsign || 'otro operador');
         setActiveSpeaker(speaker);
         setPttError('OCUPADO · ' + speaker + ' está transmitiendo. Vuelve a pulsar cuando la sala quede libre.');
+      } else if (result.status === 'transmitting' && result.lease_id) {
+        if (pttIntentRef.current) {
+          activeLeaseRef.current = result.lease_id;
+          void beginAudio();
+        } else {
+          await api('queue',{queue_action:'release',lease_id:result.lease_id,lease_legacy:false});
+        }
       }
-      // Si se soltó PTT mientras la petición estaba en vuelo, liberar una concesión tardía.
-      if (!pttIntentRef.current) await api('queue',{queue_action:'release'});
     } catch (error) {
       pttIntentRef.current = false;
       setPttError(error instanceof Error ? error.message : 'No se pudo solicitar turno.');
@@ -1832,21 +1835,18 @@ export const LBComunica: React.FC = () => {
   const releaseTurn = async () => {
     pttIntentRef.current = false;
     turnCancelledRef.current = true;
-    // Siempre cortar localmente en este mismo gesto, incluso si React aún no ha
-    // actualizado isTalking o el inicio del PTT sigue resolviendo una promesa.
     endLocalAudio(true);
     setIsQueued(false);
     setQueuePosition(0);
     setIsTalking(false);
-    setIsQueued(false);
     setPttPending(false);
     setActiveSpeaker('');
     setPttError('');
-    if (releaseInFlightRef.current) return;
-    releaseInFlightRef.current = true;
-    try { await queueAction('release'); }
-    catch { try { await queueAction('cancel'); } catch { /* La desconexión elimina la solicitud por caducidad. */ } }
-    finally { releaseInFlightRef.current = false; }
+    const leaseId = activeLeaseRef.current;
+    activeLeaseRef.current = null;
+    if (!leaseId) return; // Si la petición inicial sigue en vuelo, su respuesta tardía liberará su propio lease.
+    try { await queueAction('release',leaseId); }
+    catch { /* El servidor conserva el lock hasta su expiración; una liberación vieja nunca toca otro lease. */ }
   };
 
   const togglePtt = () => {
@@ -2111,13 +2111,13 @@ export const LBComunica: React.FC = () => {
       });
     const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:talkingRef.current?'Transmitiendo':'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
     document.addEventListener('visibilitychange',syncVisibility);
-    const releaseOnExit = () => { void api('queue',{queue_action:'release'}).catch(()=>{}); };
+    const releaseOnExit = () => { const leaseId=activeLeaseRef.current; if(leaseId) void api('queue',{queue_action:'release',lease_id:leaseId,lease_legacy:false}).catch(()=>{}); };
     window.addEventListener('pagehide',releaseOnExit);
     return () => {
       document.removeEventListener('visibilitychange',syncVisibility);
       window.removeEventListener('pagehide',releaseOnExit);
       if(reconnectTimer!==null) window.clearTimeout(reconnectTimer);
-      void api('queue',{queue_action:'release'}).catch(()=>{});
+      const leaseId=activeLeaseRef.current; if(leaseId) void api('queue',{queue_action:'release',lease_id:leaseId,lease_legacy:false}).catch(()=>{});
       mounted=false;
       channelRef.current=null;
       void channel.untrack();
