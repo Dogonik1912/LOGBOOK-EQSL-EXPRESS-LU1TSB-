@@ -1515,7 +1515,7 @@ export const LBComunica: React.FC = () => {
       if(!stream || stream.getAudioTracks().every(track=>track.readyState!=='live')){
         lbAudioDiag('mic-request',{room,callsign:activeCallsign,prewarmed:false});
         stream=await navigator.mediaDevices.getUserMedia({
-          audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false,
+          audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
         });
         prewarmedMicRef.current=stream;
         lbAudioDiag('mic-acquired',{room,callsign:activeCallsign,prewarmed:false,tracks:stream.getAudioTracks().map(track=>({enabled:track.enabled,muted:track.muted,readyState:track.readyState}))});
@@ -1922,7 +1922,7 @@ export const LBComunica: React.FC = () => {
                 const permission = await (navigator as any).permissions?.query?.({name:'microphone'});
                 if (mounted && permission?.state==='granted' && !prewarmedMicRef.current) {
                   const warmStream=await navigator.mediaDevices.getUserMedia({
-                    audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false,
+                    audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false,
                   });
                   if (mounted) {
                     warmStream.getAudioTracks().forEach(track=>{track.enabled=false;});
