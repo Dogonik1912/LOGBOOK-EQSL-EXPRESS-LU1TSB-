@@ -2020,7 +2020,11 @@ export const LBComunica: React.FC = () => {
       .on('broadcast',{event:'ambient-call'},({payload}:{payload:any})=>{if(mounted && payload?.room===((room === '11m')?'11m':'ham') && payload?.origin!==deviceToken && Date.now()-Number(payload?.startedAt||0)<6000)setAmbientCall(payload);})
       .subscribe(async(status)=>{
         if (!mounted) return;
+        lbAudioDiag('realtime-channel-status',{room,callsign:activeCallsign,status});
         if (status==='SUBSCRIBED') {
+          // SUBSCRIBED confirma que Presence está conectado. No esperar TURN ni
+          // tareas auxiliares para habilitar la interfaz de la sala.
+          setConnection('connected');
           try {
             // Obtener TURN antes de crear los peers: esperar al fallo ICE deja sin audio
             // a usuarios detrás de NAT restrictivo durante el primer intento.
@@ -2085,7 +2089,10 @@ export const LBComunica: React.FC = () => {
           } catch (error) {
             if (mounted) {setConnection('error');setPttError(error instanceof Error?error.message:'No se pudo validar la identidad en la sala.');}
           }
-        } else if (status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED') setConnection('error');
+        } else if (status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED') {
+          lbAudioDiag('realtime-channel-disconnected',{room,callsign:activeCallsign,status});
+          setConnection('error');
+        }
       });
     const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:talkingRef.current?'Transmitiendo':'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
     document.addEventListener('visibilitychange',syncVisibility);
