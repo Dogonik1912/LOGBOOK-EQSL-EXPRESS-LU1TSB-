@@ -847,45 +847,7 @@ export const LBComunica: React.FC = () => {
     return ()=>{cancelled=true;if(timer)clearTimeout(timer);synth.cancel();};
   },[sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants.some(p=>p.status==='Transmitiendo'),radioVolume,rfGain,radioReceive,activeCallsign,deviceToken,room]);
 
-  // Play the same room-wide call on every device. Spoken text and timing are shared;
-  // each receiver uses its own installed voice and local RF/volume controls.
-  useEffect(()=>{
-    if(!ambientCall || ambientCall.room!==((room === '11m')?'11m':'ham') || !sessionActive || connection!=='connected' || audioProfile!=='radio') return;
-    const eventId=String(ambientCall.eventId||'');
-    if(eventId && ambientPlayedRef.current.has(eventId)) return;
-    if(isTalking || activeSpeaker || remoteTalkers.length || participants.some(p=>p.status==='Transmitiendo')) {
-      if(eventId) ambientPlayedRef.current.add(eventId);
-      if('speechSynthesis' in window) window.speechSynthesis.cancel();
-      return;
-    }
-    if(!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance==='undefined') return;
-    const delay=Math.max(0,Math.min(1200,Number(ambientCall.startedAt||Date.now())-Date.now()));
-    let cancelled=false;
-    const timer=window.setTimeout(()=>{
-      if(cancelled || isTalking || activeSpeaker || remoteTalkers.length || participants.some(p=>p.status==='Transmitiendo')) { if(eventId) ambientPlayedRef.current.add(eventId); return; }
-      if(eventId) ambientPlayedRef.current.add(eventId);
-      const synth=window.speechSynthesis;
-      const spokenPhrase=prepareRadioSpeech(String(ambientCall.phrase||''),String(ambientCall.callsign||''),String(ambientCall.language||'en-US'));
-      const utterance=new SpeechSynthesisUtterance(spokenPhrase);
-      utterance.lang=String(ambientCall.language||'en-US');
-      const voices=synth.getVoices();
-      const prefix=utterance.lang.slice(0,2).toLowerCase();
-      const available=voices.filter(v=>v.lang.toLowerCase().startsWith(prefix));
-      const maleStation=ambientCall.style==='station-male';
-      const gender: 'male'|'female' = (ambientCall.style==='commander'||ambientCall.style==='oscar'||ambientCall.style==='primo'||maleStation)?'male':(ambientCall.voiceGender==='female'?'female':ambientCall.voiceGender==='male'?'male':(Math.random()<0.5?'male':'female'));
-      const selectedVoice=chooseNaturalRadioVoice(available.length?available:voices,gender,!(ambientCall.style==='commander'||ambientCall.style==='oscar'||ambientCall.style==='primo'||maleStation));
-      if(selectedVoice) utterance.voice=selectedVoice;
-      const localLevel=Math.max(0.06,Math.min(1,(radioVolume/100)*(rfGain/100)))*(radioReceive?1:0.35);
-      utterance.volume=Math.max(0.04,Math.min(1,Number(ambientCall.signalLevel||0.5)*localLevel));
-      utterance.rate=ambientCall.style==='commander'?0.96:ambientCall.style==='oscar'?0.91:0.96;
-      utterance.pitch=ambientCall.style==='commander'?0.78:ambientCall.style==='oscar'?0.66:ambientCall.style==='primo'?0.74:maleStation?0.76:0.96;
-      utterance.onstart=()=>setMeterLevel(0.72*Number(ambientCall.signalLevel||0.5));
-      utterance.onend=()=>setMeterLevel(0.04);
-      utterance.onerror=()=>setMeterLevel(0.04);
-      synth.speak(utterance);
-    },delay);
-    return ()=>{cancelled=true;window.clearTimeout(timer);};
-  },[ambientCall,activeCallsign,sessionActive,connection,audioProfile,isTalking,activeSpeaker,remoteTalkers.length,participants,radioVolume,rfGain,radioReceive,room]);
+  // Las llamadas de estaciones ficticias quedan desactivadas para probar la comunicación real.
 
   // Continuous static, QRM and QRN in both rooms; it ducks while an operator transmits.
   useEffect(()=>{
