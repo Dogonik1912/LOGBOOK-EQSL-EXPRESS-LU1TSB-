@@ -1436,6 +1436,15 @@ export const LBComunica: React.FC = () => {
     }
   };
 
+  // Actualizar el archivo de audio al regresar, sin reiniciar ni alterar WebRTC/PTT.
+  useEffect(() => {
+    const refreshArchiveAfterResume = () => {
+      if (!document.hidden && (isOpen || backgroundEnabled)) void loadArchive();
+    };
+    window.addEventListener('logbook-app-resumed', refreshArchiveAfterResume);
+    return () => window.removeEventListener('logbook-app-resumed', refreshArchiveAfterResume);
+  }, [isOpen, backgroundEnabled]);
+
   const uploadRecording = async (blob: Blob, duration: number) => {
     try {
       if (!blob.size || duration < 500) return;
