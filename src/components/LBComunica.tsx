@@ -501,6 +501,7 @@ export const LBComunica: React.FC = () => {
   const [audioProfile,setAudioProfile]=useState<'radio'|'clean'>(()=>localStorage.getItem('lb_radio_audio_profile')==='clean'?'clean':'radio');
   const [panelLight,setPanelLight]=useState(()=>localStorage.getItem('lb_radio_panel_light')!=='0');
   const channelRef = useRef<any>(null);
+  const talkerStatesRef = useRef<Map<string,'Transmitiendo'|'Escuchando'>>(new Map());
   const streamRef = useRef<MediaStream|null>(null);
   const prewarmedMicRef = useRef<MediaStream|null>(null);
   const recorderRef = useRef<MediaRecorder|null>(null);
@@ -1691,7 +1692,7 @@ export const LBComunica: React.FC = () => {
       };
       recorder.stop();
     }
-    try { void channelRef.current?.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}); } catch {}
+    try { void channelRef.current?.send({type:'broadcast',event:'talker-state',payload:{callsign:activeCallsign,status:'Escuchando',room}}); } catch {}
     // Mantener abiertos los enlaces negociados; al soltar PTT solo se desacopla el audio.
     // Mantener la captura caliente, pero silenciada durante toda la escucha.
     streamRef.current = null;
@@ -1751,7 +1752,8 @@ export const LBComunica: React.FC = () => {
       talkingRef.current = true;
       setRemainingSeconds(current=>current>0?current:30);
       setIsTalking(true);
-      await channelRef.current.track({callsign:activeCallsign,status:'Transmitiendo',visible:!document.hidden,joinedAt:new Date().toISOString()});
+      talkerStatesRef.current.set(activeCallsign,'Transmitiendo');
+      await channelRef.current.send({type:'broadcast',event:'talker-state',payload:{callsign:activeCallsign,status:'Transmitiendo',room}});
     } catch (error) {
       pttIntentRef.current = false;
       endLocalAudio(false);
@@ -2008,7 +2010,7 @@ export const LBComunica: React.FC = () => {
       .on('presence',{event:'sync'},()=>{
         if (!mounted) return;
         const state = channel.presenceState<Participant>();
-        const all = Object.values(state).flat();
+        const all = Object.values(state).flat().map((participant:any)=>({...participant,status:talkerStatesRef.current.get(String(participant.callsign||'').toUpperCase())||participant.status}));
         lbAudioDiag('presence-sync-participants',{room,callsign:activeCallsign,count:all.length,peerCount:Object.keys(state).filter(id=>id!==deviceToken).length,peers:Object.keys(state).filter(id=>id!==deviceToken).map(id=>id.slice(0,8))});
         if(all.some((p:any)=>p?.status==='Transmitiendo') && 'speechSynthesis' in window) window.speechSynthesis.cancel();
         // Si entramos con una transmisión ya iniciada, solicitamos que el emisor
@@ -2039,6 +2041,14 @@ export const LBComunica: React.FC = () => {
         setParticipants(Array.from(unique.values()).sort((a,b)=>a.callsign.localeCompare(b.callsign)));
       })
       .on('broadcast',{event:'signal'},({payload}:{payload:Signal})=>{if(mounted)void acceptSignal(payload);})
+      .on('broadcast',{event:'talker-state'},({payload}:{payload:any})=>{
+        if (!mounted || payload?.room !== room || !payload?.callsign) return;
+        const call=String(payload.callsign).toUpperCase();
+        const status=payload.status==='Transmitiendo'?'Transmitiendo':'Escuchando';
+        if(status==='Transmitiendo') talkerStatesRef.current.set(call,status); else talkerStatesRef.current.delete(call);
+        if(status==='Transmitiendo' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        setParticipants(current=>current.map(participant=>participant.callsign.toUpperCase()===call?{...participant,status}:participant));
+      })
       .on('broadcast',{event:'queue-state'},({payload}:{payload:any})=>{
         if (mounted && payload?.room === room) {
           void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo actualizar el estado de la sala.'));
@@ -2144,7 +2154,7 @@ export const LBComunica: React.FC = () => {
           }
         }
       });
-    const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:talkingRef.current?'Transmitiendo':'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
+    const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
     document.addEventListener('visibilitychange',syncVisibility);
     const releaseOnExit = () => { const leaseId=activeLeaseRef.current; if(leaseId) void api('queue',{queue_action:'release',lease_id:leaseId,lease_legacy:false}).catch(()=>{}); };
     window.addEventListener('pagehide',releaseOnExit);
