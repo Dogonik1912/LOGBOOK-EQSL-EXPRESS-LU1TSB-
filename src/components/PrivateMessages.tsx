@@ -216,6 +216,18 @@ export const PrivateMessages: React.FC = () => {
     setError('');
   }, [callsign, identityToken]);
 
+  // Revalidar bandeja, conversación abierta y avisos privados al recuperar la aplicación.
+  useEffect(() => {
+    const refreshAfterResume = () => {
+      if (document.hidden) return;
+      void refreshConversations();
+      void loadDeviceSyncInbox();
+      if (activeRecipient) void refreshMessages(activeRecipient);
+    };
+    window.addEventListener('logbook-app-resumed', refreshAfterResume);
+    return () => window.removeEventListener('logbook-app-resumed', refreshAfterResume);
+  }, [activeRecipient, refreshConversations, refreshMessages, identityToken]);
+
   const photoCallsigns = Array.from(new Set([
     callsign,
     activeRecipient,
