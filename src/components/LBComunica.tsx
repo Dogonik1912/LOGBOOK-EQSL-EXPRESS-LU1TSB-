@@ -2133,7 +2133,7 @@ export const LBComunica: React.FC = () => {
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button type="button" aria-label={panelLight?'Cambiar a modo oscuro':'Cambiar a modo claro'} aria-pressed={panelLight} onClick={()=>setPanelLight(v=>!v)} className={'rounded-md border px-2.5 py-1.5 text-[9px] font-bold '+(panelLight?'border-slate-500 bg-white text-slate-900':'border-amber-100/30 bg-black/30 text-amber-100')}>{panelLight?'☀ LAMP ON':'☾ LAMP OFF'}</button>
-                        <button type="button" onClick={()=>{setRfGain(100);setMicGain(100);setSquelch(0);setClarifier(50);setRadioVolume(100);setRadioReceive(true);setAudioProfile('clean');setPanelLight(true);}} className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1.5 text-[9px] font-bold">RESET</button>
+                        <button type="button" onClick={()=>{setRfGain(100);setMicGain(100);setSquelch(0);setClarifier(50);setRadioVolume(100);setRadioReceive(true);setAudioProfile('radio');setPanelLight(true);}} className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1.5 text-[9px] font-bold">RESET</button>
                       </div>
                     </div>
                     <div className="my-1 w-full flex justify-center md:col-start-1 md:row-start-2"><div className="w-full max-w-[520px]"><SuperstarMeter level={meterLevel} transmitting={isTalking} /></div></div>
