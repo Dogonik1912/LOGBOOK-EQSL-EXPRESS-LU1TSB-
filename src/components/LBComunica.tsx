@@ -151,6 +151,34 @@ const createRadioInterference = (ctx: AudioContext, destination: AudioNode) => {
 };
 
 const LB_AUDIO_DIAG_KEY = 'lb_comunica_audio_diag_v1';
+type LbAudioDiagnostic = { at: string; event: string; details: Record<string, unknown> };
+const lbAudioDiagPending: Array<{ callsign: string; room_key: 'ham'|'11m'; device_token: string; event: LbAudioDiagnostic }> = [];
+let lbAudioDiagFlushTimer: ReturnType<typeof setTimeout> | null = null;
+const flushLbAudioDiagnostics = async () => {
+  lbAudioDiagFlushTimer = null;
+  if (!supabase || lbAudioDiagPending.length === 0) return;
+  const groups = new Map<string, { callsign: string; room_key: 'ham'|'11m'; device_token: string; events: LbAudioDiagnostic[] }>();
+  for (const item of lbAudioDiagPending.splice(0, 240)) {
+    const key = item.callsign + '|' + item.room_key + '|' + item.device_token;
+    const group = groups.get(key) || { callsign: item.callsign, room_key: item.room_key, device_token: item.device_token, events: [] };
+    group.events.push(item.event);
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) {
+    for (let offset = 0; offset < group.events.length; offset += 80) {
+      const batch = group.events.slice(offset, offset + 80);
+      const { error } = await supabase.functions.invoke('lb-audio-diagnostics', {
+        body: { action: 'append', callsign: group.callsign, room_key: group.room_key, device_token: group.device_token, events: batch },
+      });
+      if (error) {
+        lbAudioDiagPending.unshift(...batch.map(event => ({ callsign: group.callsign, room_key: group.room_key, device_token: group.device_token, event })));
+      }
+    }
+  }
+  if (lbAudioDiagPending.length > 0 && !lbAudioDiagFlushTimer) {
+    lbAudioDiagFlushTimer = setTimeout(() => void flushLbAudioDiagnostics(), 5000);
+  }
+};
 const audioRms = (analyser: AnalyserNode, samples: Uint8Array<ArrayBuffer>) => {
   analyser.getByteTimeDomainData(samples);
   let sum = 0;
@@ -159,9 +187,23 @@ const audioRms = (analyser: AnalyserNode, samples: Uint8Array<ArrayBuffer>) => {
 };
 const lbAudioDiag = (event: string, details: Record<string, unknown> = {}) => {
   try {
+    const row: LbAudioDiagnostic = { at: new Date().toISOString(), event, details };
     const rows = JSON.parse(localStorage.getItem(LB_AUDIO_DIAG_KEY) || '[]') as Array<Record<string, unknown>>;
-    rows.push({ at: new Date().toISOString(), event, ...details });
+    rows.push({ at: row.at, event, ...details });
     localStorage.setItem(LB_AUDIO_DIAG_KEY, JSON.stringify(rows.slice(-300)));
+    const callsign = String(details.callsign || readCallsign()).trim().toUpperCase();
+    const roomValue = details.room || localStorage.getItem('community_chat_active_room');
+    const room_key = roomValue === '11m' ? '11m' : 'ham';
+    let device_token = localStorage.getItem('community_chat_identity_token') || '';
+    if (!device_token) {
+      device_token = crypto.randomUUID();
+      localStorage.setItem('community_chat_identity_token', device_token);
+    }
+    if (callsign && device_token) {
+      lbAudioDiagPending.push({ callsign, room_key, device_token, event: row });
+      if (lbAudioDiagPending.length > 240) lbAudioDiagPending.splice(0, lbAudioDiagPending.length - 240);
+      if (!lbAudioDiagFlushTimer) lbAudioDiagFlushTimer = setTimeout(() => void flushLbAudioDiagnostics(), 1200);
+    }
   } catch { /* El diagnóstico nunca debe interrumpir el audio. */ }
 };
 const readCallsign = () => (
