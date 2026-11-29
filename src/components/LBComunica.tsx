@@ -1607,8 +1607,16 @@ export const LBComunica: React.FC = () => {
   };
 
   const endLocalAudio = (save = true) => {
+    // Corte local síncrono antes de cualquier señal de red, grabación o limpieza.
     pttIntentRef.current = false;
     turnCancelledRef.current = true;
+    prewarmedMicRef.current?.getAudioTracks().forEach(track=>{track.enabled=false;});
+    streamRef.current?.getAudioTracks().forEach(track=>{track.enabled=false;});
+    for (const entry of peerMapRef.current.values()) {
+      for (const sender of entry.pc.getSenders()) {
+        if (sender.track?.kind==='audio') sender.track.enabled=false;
+      }
+    }
     talkingRef.current = false;
     beginningRef.current = false;
     setIsTalking(false);
@@ -1632,9 +1640,7 @@ export const LBComunica: React.FC = () => {
       void sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'stop'}).catch(()=>{});
       closePeer(key);
     });
-    // Mantener el permiso y la captura del micrófono calientes entre pulsaciones.
-    // La pista queda deshabilitada inmediatamente al soltar PTT: nunca transmite en reposo.
-    streamRef.current?.getAudioTracks().forEach(track=>{track.enabled=false;});
+    // Mantener la captura caliente, pero silenciada durante toda la escucha.
     streamRef.current = null;
     processedMicRef.current?.getTracks().forEach(track=>track.stop());processedMicRef.current=null;micGainRef.current=null;void micContextRef.current?.close().catch(()=>{});micContextRef.current=null;
     if(txTrackDiagFrameRef.current!==null){cancelAnimationFrame(txTrackDiagFrameRef.current);txTrackDiagFrameRef.current=null;}
@@ -1806,8 +1812,9 @@ export const LBComunica: React.FC = () => {
   const releaseTurn = async () => {
     pttIntentRef.current = false;
     turnCancelledRef.current = true;
-    // Cortar primero el audio local: no esperar al servidor para dejar de emitir.
-    if (talkingRef.current || beginningRef.current) endLocalAudio(true);
+    // Siempre cortar localmente en este mismo gesto, incluso si React aún no ha
+    // actualizado isTalking o el inicio del PTT sigue resolviendo una promesa.
+    endLocalAudio(true);
     setIsQueued(false);
     setQueuePosition(0);
     setIsTalking(false);
@@ -1819,7 +1826,7 @@ export const LBComunica: React.FC = () => {
   };
 
   const togglePtt = () => {
-    if (isTalking || isQueued || pttPending || pttActionRef.current) void releaseTurn();
+    if (talkingRef.current || beginningRef.current || pttIntentRef.current || isTalking || isQueued || pttPending || pttActionRef.current) void releaseTurn();
     else if (localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted') void requestTurn();
     else setShowConsent(true);
   };
@@ -2228,17 +2235,17 @@ export const LBComunica: React.FC = () => {
                   <div className="mb-2 flex w-full flex-col items-center gap-2 rounded-lg md:col-start-2 md:row-start-3 border border-white/15 bg-black/35 px-3 py-2">
                     <span className="text-[10px] font-black tracking-wider text-slate-300">MODO PTT</span>
                     <div className="grid w-full grid-cols-2 gap-2">
-                      <button type="button" aria-pressed={pttMode==='hold'} onClick={()=>{if(isTalking||isQueued)void releaseTurn();setPttMode('hold');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='hold'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>MANTENER PULSADO</button>
-                      <button type="button" aria-pressed={pttMode==='toggle'} onClick={()=>{if(isTalking||isQueued)void releaseTurn();setPttMode('toggle');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='toggle'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>ALTERNADO</button>
+                      <button type="button" aria-pressed={pttMode==='hold'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('hold');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='hold'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>MANTENER PULSADO</button>
+                      <button type="button" aria-pressed={pttMode==='toggle'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('toggle');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='toggle'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>ALTERNADO</button>
                     </div>
                   </div>
                   <button type="button" disabled={connection!=='connected'}
                     onClick={undefined}
                     onPointerDown={(e)=>{e.preventDefault();if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
                     onPointerUp={pttMode==='hold'?()=>void releaseTurn():undefined}
-                    onPointerLeave={pttMode==='hold'?()=>{if(talkingRef.current||beginningRef.current||isQueued)void releaseTurn();}:undefined}
+                    onPointerLeave={pttMode==='hold'?()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isQueued||pttPending)void releaseTurn();}:undefined}
                     onPointerCancel={pttMode==='hold'?()=>void releaseTurn():undefined}
-                    onLostPointerCapture={pttMode==='hold'?()=>{if(talkingRef.current||beginningRef.current)void releaseTurn();}:undefined}
+                    onLostPointerCapture={pttMode==='hold'?()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current)void releaseTurn();}:undefined}
                     className={'sticky bottom-3 z-30 mt-2 mb-2 flex h-24 min-h-24 w-full max-w-none shrink-0 md:static md:col-start-2 md:row-start-2 select-none flex-row items-center justify-center gap-3 rounded-[1.7rem] border-[3px] border-b-4 shadow-[inset_0_2px_5px_#ffffff22] transition '+(pttMode==='hold'?'touch-none ':'touch-manipulation ')+(isTalking?'border-red-300 bg-red-700 text-white':pttPending||isQueued?'border-amber-300 bg-amber-900 text-white':'border-emerald-400 bg-emerald-950 text-emerald-100')+' disabled:cursor-not-allowed disabled:opacity-40'}>
                     <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{(isTalking||isQueued||!pttPending)&&<span className="text-base font-extrabold tracking-widest">{isTalking?'EN EL AIRE':activeSpeaker && !pttPending?'OCUPADO':'PULSA Y HABLA'}</span>}{isTalking&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}</span>
                   </button>
