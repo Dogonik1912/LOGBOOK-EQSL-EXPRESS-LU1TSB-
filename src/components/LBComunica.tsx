@@ -64,6 +64,31 @@ function radioCountryName(country:string,language:string):string {
 }
 // Memoria local de voces: evita que distintas estaciones suenen igual en llamadas consecutivas.
 const recentAmbientVoiceUris = new Map<string,string[]>();
+function chooseNaturalRadioVoice(voices:SpeechSynthesisVoice[], preferredGender:'male'|'female', allowGenderFallback=true):SpeechSynthesisVoice|undefined {
+  const malePattern=/\\bmale\\b|david|mark|guy|daniel|james|george|ryan|christopher|brian|thomas|alexander|jorge|diego|pablo|carlos|miguel|luca|paolo|marco|giorgio|massimo|alessandro|federico|roberto|enrico|franco|stefano/i;
+  const femalePattern=/\\bfemale\\b|zira|samantha|victoria|karen|susan|sara|sarah|anna|eva|lucia|monica|paulina|amelie|marie|helena|alice|joana|sofia|sophie|kate|emma|olivia|tessa|moira|fiona|female/i;
+  const naturalPattern=/natural|neural|premium|enhanced|wavenet|studio|online/i;
+  const key=(voices[0]?.lang||'default').toLowerCase().split(/[-_]/)[0]||'default';
+  const recent=recentAmbientVoiceUris.get(key)||[];
+  const gendered=voices.filter(v=>(preferredGender==='male'?malePattern:femalePattern).test(v.name+' '+v.voiceURI));
+  // Para personajes masculinos no caer nunca en una voz identificada como femenina.
+  const nonFemale=voices.filter(v=>!femalePattern.test(v.name+' '+v.voiceURI));
+  const preferredPool=gendered.length?gendered:(preferredGender==='male'?nonFemale:voices);
+  const preferredNatural=preferredPool.filter(v=>naturalPattern.test(v.name+' '+v.voiceURI));
+  const preferredChoices=preferredNatural.length?preferredNatural:preferredPool;
+  let choices=preferredChoices.filter(v=>!recent.includes(v.voiceURI));
+  // Si no hay otra voz de ese género, usa otra voz disponible antes de repetir.
+  if(!choices.length && allowGenderFallback){
+    const alternatives=voices.filter(v=>!recent.includes(v.voiceURI));
+    const naturalAlternatives=alternatives.filter(v=>naturalPattern.test(v.name+' '+v.voiceURI));
+    choices=naturalAlternatives.length?naturalAlternatives:alternatives;
+  }
+  if(!choices.length) choices=preferredChoices;
+  if(!choices.length)return undefined;
+  const selected=choices[Math.floor(Math.random()*choices.length)];
+  recentAmbientVoiceUris.set(key,[selected.voiceURI,...recent.filter(uri=>uri!==selected.voiceURI)].slice(0,6));
+  return selected;
+}
 
 import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { supabase } from '../services/supabaseClient';
@@ -438,7 +463,8 @@ export const LBComunica: React.FC = () => {
   const [queuePosition, setQueuePosition] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
-  const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>localStorage.getItem('lb_comunica_ptt_mode_v2')==='hold'?'hold':'toggle');
+  const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>{const saved=localStorage.getItem('lb_comunica_ptt_mode_v2')??localStorage.getItem('lb_comunica_ptt_mode');return saved==='hold'?'hold':'toggle';});
+  const pttTouchGestureRef = useRef<{x:number;y:number;timer:ReturnType<typeof setTimeout>|null;cancelled:boolean}|null>(null);
   const [showConsent, setShowConsent] = useState(false);
   const [pttError, setPttError] = useState('');
   const copyAudioDiagnostics = async () => {
@@ -469,7 +495,7 @@ export const LBComunica: React.FC = () => {
   const [clarifier,setClarifier]=useState(()=>Number(localStorage.getItem('lb_radio_clarifier')||50));
   const [radioVolume,setRadioVolume]=useState(()=>readRadioPreference('volume',100));
   const [radioReceive,setRadioReceive]=useState(()=>localStorage.getItem('lb_radio_receive')!=='0');
-  const [audioProfile,setAudioProfile]=useState<'radio'|'clean'>('radio');
+  const [audioProfile,setAudioProfile]=useState<'radio'|'clean'>('clean'); // Modo temporal de prueba: audio sin efectos.
   const [panelLight,setPanelLight]=useState(()=>localStorage.getItem('lb_radio_panel_light')!=='0');
   const channelRef = useRef<any>(null);
   const talkerStatesRef = useRef<Map<string,'Transmitiendo'|'Escuchando'>>(new Map());
@@ -585,7 +611,7 @@ export const LBComunica: React.FC = () => {
     n.compressor.threshold.setTargetAtTime(audioProfile==='radio'?-20:0,now,.08);
     n.compressor.knee.setTargetAtTime(audioProfile==='radio'?24:0,now,.08);
     n.compressor.ratio.setTargetAtTime(audioProfile==='radio'?1.6:1,now,.08);
-    n.rf.gain.setTargetAtTime(radioReceive?Math.max(0,Math.min(1,(rfGain/100)*(radioVolume/100))):0,now,.04);
+    n.rf.gain.setTargetAtTime(radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32,now,.04);
     n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?((room === '11m')?0.070:0.054)-(squelch/100)*((room === '11m')?0.00034:0.00030):0,now,.18);
     n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?((room === '11m')?0.135:0.12):0,now,.2);
     if(n.gateFrame!==null)cancelAnimationFrame(n.gateFrame);
@@ -683,8 +709,8 @@ export const LBComunica: React.FC = () => {
   useEffect(()=>{localStorage.setItem(radioPreferenceKey('rf_gain'),String(rfGain));localStorage.setItem(radioPreferenceKey('volume'),String(radioVolume));localStorage.setItem('lb_radio_mic_gain',String(micGain));localStorage.setItem('lb_radio_squelch',String(squelch));localStorage.setItem('lb_radio_clarifier',String(clarifier));},[rfGain,micGain,squelch,clarifier,radioVolume]);
   useEffect(()=>{localStorage.setItem('lb_radio_receive',radioReceive?'1':'0');},[radioReceive]);
   useEffect(()=>{localStorage.setItem('lb_radio_panel_light',panelLight?'1':'0');},[panelLight]);
-  useEffect(()=>{localStorage.setItem('lb_comunica_ptt_mode_v2',pttMode);},[pttMode]);
-  useEffect(()=>{if(micGainRef.current)micGainRef.current.gain.setTargetAtTime(micGain/70,micGainRef.current.context.currentTime,.04);for(const entry of peerMapRef.current.values()){if(entry.rf)entry.rf.gain.setTargetAtTime(radioReceive?Math.max(0,Math.min(1,(rfGain/100)*(radioVolume/100))):0,entry.context?.currentTime||0,.04);if(entry.noiseGain)entry.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(isElevenMeters?0.070:0.054)-(squelch/100)*(isElevenMeters?0.00034:0.00030):0,entry.context?.currentTime||0,.18);if(entry.qrmGain)entry.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(isElevenMeters?0.135:0.12):0,entry.context?.currentTime||0,.2);if(entry.tone){entry.tone.frequency.setTargetAtTime(1450+(clarifier-50)*12,entry.context?.currentTime||0,.08);entry.tone.gain.setTargetAtTime(audioProfile==='radio'?1.2+((clarifier-50)/50)*1.2:0,entry.context?.currentTime||0,.08);}if(entry.high)entry.high.frequency.setTargetAtTime(audioProfile==='radio'?220:10,entry.context?.currentTime||0,.08);if(entry.low)entry.low.frequency.setTargetAtTime(audioProfile==='radio'?3400:20000,entry.context?.currentTime||0,.08);}},[rfGain,micGain,squelch,clarifier,radioVolume,radioReceive,audioProfile,activeCallsign]);
+  useEffect(()=>{localStorage.setItem('lb_comunica_ptt_mode_v2',pttMode);localStorage.setItem('lb_comunica_ptt_mode',pttMode);},[pttMode]);
+  useEffect(()=>{if(micGainRef.current)micGainRef.current.gain.setTargetAtTime(micGain/70,micGainRef.current.context.currentTime,.04);for(const entry of peerMapRef.current.values()){if(entry.rf)entry.rf.gain.setTargetAtTime(radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32,entry.context?.currentTime||0,.04);if(entry.noiseGain)entry.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(isElevenMeters?0.070:0.054)-(squelch/100)*(isElevenMeters?0.00034:0.00030):0,entry.context?.currentTime||0,.18);if(entry.qrmGain)entry.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(isElevenMeters?0.135:0.12):0,entry.context?.currentTime||0,.2);if(entry.tone){entry.tone.frequency.setTargetAtTime(1450+(clarifier-50)*12,entry.context?.currentTime||0,.08);entry.tone.gain.setTargetAtTime(audioProfile==='radio'?1.2+((clarifier-50)/50)*1.2:0,entry.context?.currentTime||0,.08);}if(entry.high)entry.high.frequency.setTargetAtTime(audioProfile==='radio'?220:10,entry.context?.currentTime||0,.08);if(entry.low)entry.low.frequency.setTargetAtTime(audioProfile==='radio'?3400:20000,entry.context?.currentTime||0,.08);}},[rfGain,micGain,squelch,clarifier,radioVolume,radioReceive,audioProfile,activeCallsign]);
 
 
 
@@ -875,34 +901,62 @@ export const LBComunica: React.FC = () => {
         const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-20;compressor.knee.value=24;compressor.ratio.value=1.6;compressor.attack.value=.012;compressor.release.value=.22;
         const analyser=ctx.createAnalyser();analyser.fftSize=512;
         const gate=ctx.createGain();gate.gain.value=1;
-        const rf=ctx.createGain();rf.gain.value=radioReceive?Math.max(0,Math.min(1,(rfGain/100)*(radioVolume/100))):0;
+        const rf=ctx.createGain();rf.gain.value=radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32;
         const dest=ctx.createMediaStreamDestination();
         const outputAnalyser=ctx.createAnalyser();outputAnalyser.fftSize=512;
-        const noise=createRadioNoise(ctx,rf);const qrm=createRadioInterference(ctx,rf);
-        noise.gain.gain.value=0;qrm.gain.gain.value=0;
-        source.connect(high);high.connect(low);low.connect(tone);tone.connect(compressor);
-        compressor.connect(analyser);analyser.connect(gate);gate.connect(rf);
-        rf.connect(dest);rf.connect(outputAnalyser);
-        const processedStream=dest.stream;audio.srcObject=processedStream;
-        lbAudioDiag('rx-radio-effects-enabled',{room,callsign,peer:peerId.slice(0,8),codec:codecTestMode||'default'});
+        // Pruebas RX aisladas: se activa un solo bloque de procesamiento por ?lb_rx_test=<nombre>.
+        // PRUEBA TEMPORAL: recepción directa, sin filtros, compresor, squelch, ruido ni QRM.
+         isolatedRxFilterTest='';
+         const directRxPlaybackTest=true;
+         const noise={gain:ctx.createGain(),source:ctx.createBufferSource()};
+         const qrm={gain:ctx.createGain(),source:ctx.createBufferSource()};
+        let activeRxTestNode:AudioNode|null=null;
+        if(isolatedRxFilterTest==='highpass'){source.connect(high);high.connect(low);low.connect(tone);tone.connect(compressor);compressor.connect(analyser);analyser.connect(gate);gate.connect(rf);
+          rf.connect(dest);rf.connect(outputAnalyser);}
+        else if(isolatedRxFilterTest==='lowpass'){source.connect(low);activeRxTestNode=low;}
+        else if(isolatedRxFilterTest==='clarifier'){source.connect(tone);activeRxTestNode=tone;}
+        else if(isolatedRxFilterTest==='compressor'){source.connect(compressor);activeRxTestNode=compressor;}
+        else if(isolatedRxFilterTest==='squelch'){source.connect(analyser);analyser.connect(gate);activeRxTestNode=gate;}
+        else if(isolatedRxFilterTest==='rf-gain'){source.connect(rf);activeRxTestNode=rf;}
+        if(activeRxTestNode){activeRxTestNode.connect(dest);activeRxTestNode.connect(outputAnalyser);}
+        else if(!isolatedRxFilterTest){
+          // Integración gradual: primera etapa activa únicamente el pasa-altos.
+          source.connect(high);activeRxTestNode=high;
+        }
+        // Ruido/QRM se prueban como capas independientes sobre la pista remota intacta.
+        audio.srcObject=isolatedRxFilterTest&&!['noise','qrm'].includes(isolatedRxFilterTest)?dest.stream:remote;
+        if(directRxPlaybackTest)lbAudioDiag('rx-direct-playback-test-enabled',{room,callsign,peer:peerId.slice(0,8),session:sessionId.slice(0,8),codecTestMode,streamId:remote.id,trackId:event.track.id,trackEnabled:event.track.enabled,trackMuted:event.track.muted,trackReadyState:event.track.readyState,contextState:ctx.state,sampleRate:ctx.sampleRate});
+        lbAudioDiag('rx-isolated-filter-test',{room,callsign,peer:peerId.slice(0,8),test:isolatedRxFilterTest||'baseline-direct',codec:codecTestMode||'default',route:activeRxTestNode?'single-processing-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
+        lbAudioDiag('rx-processed-output-route',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,destinationStreamId:dest.stream.id,destinationTracks:dest.stream.getAudioTracks().map(track=>({id:track.id,enabled:track.enabled,muted:track.muted,readyState:track.readyState})),route:activeRxTestNode?'isolated-single-node':isolatedRxFilterTest?'direct-track-plus-single-effect':'direct-remote-track'});
         const entry=peerMapRef.current.get(key);
         if(entry){entry.context=ctx;entry.rf=rf;entry.tone=tone;entry.high=high;entry.low=low;entry.gate=gate;entry.analyser=analyser;entry.noiseGain=noise.gain;entry.noiseSource=noise.source;entry.qrmGain=qrm.gain;entry.qrmSource=qrm.source;}
-        const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);
+        const samples=new Uint8Array(analyser.fftSize);const meterSamples=new Uint8Array(outputAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);const rawRemoteTrackSamples=new Uint8Array(rawRemoteTrackAnalyser.fftSize);
         let voiceOpen=false;let lastMeterUpdate=0;let lastAnalysisUpdate=0;let lastRmsDiag=0;let meterEnvelope=0;
-        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);const effectiveMeterRms=meterRms;if(now-lastRmsDiag>=1000){lbAudioDiag('audio-rms-rx-remote-track',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackId:event.track.id,receiverTrackId:event.receiver.track?.id||null,trackMuted:event.track.muted,trackReadyState:event.track.readyState,streamId:remote.id,streamTrackIds:remoteStreamTrackIds,streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id),rawTrackRms:null});lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,playbackRoute:'processed-radio-effects',trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(effectiveMeterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
+        const loop=()=>{const current=peerMapRef.current.get(key);if(!current||current.context!==ctx)return;const now=performance.now();if(now-lastAnalysisUpdate<50){current.gateFrame=requestAnimationFrame(loop);return;}lastAnalysisUpdate=now;const rms=audioRms(analyser,samples);const meterRms=audioRms(outputAnalyser,meterSamples);const rawRemoteTrackRms=directRxPlaybackTest?audioRms(rawRemoteTrackAnalyser,rawRemoteTrackSamples):0;const effectiveMeterRms=directRxPlaybackTest?rawRemoteTrackRms:meterRms;if(now-lastRmsDiag>=1000){lbAudioDiag('audio-rms-rx-remote-track',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,trackId:event.track.id,receiverTrackId:event.receiver.track?.id||null,trackMuted:event.track.muted,trackReadyState:event.track.readyState,streamId:remote.id,streamTrackIds:remoteStreamTrackIds,streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id),rawTrackRms:rawRemoteTrackRms});lbAudioDiag('audio-rms-rx',{room,callsign,peer:peerId.slice(0,8),context:ctx.state,playbackRoute:isolatedRxFilterTest|| (directRxPlaybackTest?'direct-remote-track':'processed-web-audio'),trackMuted:event.track.muted,trackReadyState:event.track.readyState,input:audioRms(inputAnalyser,inputSamples),afterCompressor:rms,output:meterRms});lastRmsDiag=now;}const target=Math.min(1,Math.max(0,(effectiveMeterRms-0.008)*16));meterEnvelope += (target-meterEnvelope)*(target>meterEnvelope?0.48:0.16);if(now-lastMeterUpdate>45){setMeterLevel(meterEnvelope);lastMeterUpdate=now;}const level=squelchRef.current;const threshold=0.0015+(level/100)*.018;if(level<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
           noise.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.007:0.005):Math.max(isElevenMeters?0.035:0.025,(isElevenMeters?0.060:0.048)-level*(isElevenMeters?0.00030:0.00023))):0,ctx.currentTime,voiceOpen?0.06:0.35);
           qrm.gain.gain.setTargetAtTime(audioProfileRef.current==='radio'?(voiceOpen?(isElevenMeters?0.012:0.008):(isElevenMeters?0.095:0.072)):0,ctx.currentTime,voiceOpen?0.08:0.3);
           current.gateFrame=requestAnimationFrame(loop);};
         const current=peerMapRef.current.get(key);if(current)current.gateFrame=requestAnimationFrame(loop);
+        const processedStream=dest.stream;
         if(ctx.state!=='running') {
-          void ctx.resume().then(()=>{if(ctx.state==='running'){audio.srcObject=processedStream;void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));}}).catch(error=>{lbAudioDiag('rx-effects-context-resume-failed',{room,callsign,error:String(error).slice(0,160)});audio.srcObject=remote;void audio.play().catch(()=>{});});
+          if(directRxPlaybackTest || isolatedRxFilterTest==='noise' || isolatedRxFilterTest==='qrm') {
+            void ctx.resume().then(()=>lbAudioDiag('rx-direct-playback-context-resumed',{room,callsign,peer:peerId.slice(0,8),contextState:ctx.state,sampleRate:ctx.sampleRate,currentTime:ctx.currentTime,playbackRoute:'direct-remote-track'})).catch(error=>lbAudioDiag('rx-direct-playback-context-resume-failed',{room,callsign,error:String(error).slice(0,160)}));
+          } else {
+            audio.srcObject=remote;
+            void ctx.resume().then(()=>{
+              if(ctx.state==='running' && audio.srcObject===remote) {
+                audio.srcObject=processedStream;
+                void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
+              }
+            }).catch(()=>{ audio.srcObject=remote; void audio.play().catch(()=>{}); });
+          }
         }
-      } catch { audio.srcObject=remote;audio.volume=radioReceive?Math.max(0,radioVolume/100):0; }
+      } catch { audio.srcObject=remote;audio.volume=radioReceive?Math.max(0.32,radioVolume/100):0.32; }
       event.track.onunmute = () => {
         audio.muted = false;
         void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
       };
-      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:'processed-radio-effects',paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:'processed-radio-effects' })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:'processed-radio-effects', name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
+      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:isolatedRxFilterTest|| 'processed-web-audio',paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio') })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio'), name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
       setRemoteTalkers(current=>current.includes(callsign)?current:[...current,callsign]);
     };
     pc.onicecandidate = (event) => {
@@ -1212,25 +1266,7 @@ export const LBComunica: React.FC = () => {
       const micTrack=stream.getAudioTracks()[0];
       if(!micTrack) throw new Error('No hay una pista de micrófono disponible.');
       micTrack.enabled=true;
-      let transmitStream=stream;
-      try {
-        const Ctor=window.AudioContext||(window as any).webkitAudioContext;
-        if(Ctor){
-          const ctx:AudioContext=new Ctor();const source=ctx.createMediaStreamSource(stream);
-          const inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=512;source.connect(inputAnalyser);
-          const gain=ctx.createGain();gain.gain.value=Math.max(0.32,Math.min(2,micGain/70));
-          const meterAnalyser=ctx.createAnalyser();meterAnalyser.fftSize=512;const dest=ctx.createMediaStreamDestination();
-          source.connect(gain);gain.connect(meterAnalyser);meterAnalyser.connect(dest);
-          await ctx.resume().catch(()=>{});
-          if(ctx.state==='running'){
-            const meterSamples=new Uint8Array(meterAnalyser.fftSize);const inputSamples=new Uint8Array(inputAnalyser.fftSize);let envelope=0,lastUpdate=0,lastDiag=0;
-            micContextRef.current=ctx;micGainRef.current=gain;processedMicRef.current=dest.stream;transmitStream=dest.stream;
-            const updateTxMeter=()=>{if(micContextRef.current!==ctx)return;const rms=audioRms(meterAnalyser,meterSamples);const target=Math.min(1,Math.max(0,rms*14));envelope+=(target-envelope)*(target>envelope?0.48:0.16);const now=performance.now();if(now-lastUpdate>45){setMeterLevel(envelope);lastUpdate=now;}if(now-lastDiag>=1000){lbAudioDiag('audio-rms-tx',{room,callsign:activeCallsign,context:ctx.state,input:audioRms(inputAnalyser,inputSamples),afterGain:rms});lastDiag=now;}meterFrameRef.current=requestAnimationFrame(updateTxMeter);};
-            meterFrameRef.current=requestAnimationFrame(updateTxMeter);
-          }else{await ctx.close().catch(()=>{});}
-        }
-      }catch(error){lbAudioDiag('mic-gain-processing-fallback',{room,callsign:activeCallsign,error:String(error).slice(0,120)});transmitStream=stream;}
-      
+      const transmitStream=stream;
       lbAudioDiag('ptt-microphone-ready',{room,callsign:activeCallsign,elapsedMs:Math.round(performance.now()-beginStartedAt),prewarmed:stream===prewarmedMicRef.current,readyState:micTrack.readyState});
       if(!pttIntentRef.current || !activeLeaseRef.current || turnCancelledRef.current){
         micTrack.enabled=false;
@@ -1257,7 +1293,7 @@ export const LBComunica: React.FC = () => {
         if(!participant?.callsign) continue;
         const pc=await createPeer(peerId,sessionId,String(participant.callsign));
         if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio(false);return;}
-        const txTrack=transmitStream.getAudioTracks()[0]||micTrack;const sender=pc.addTrack(txTrack,transmitStream);
+        const sender=pc.addTrack(micTrack,transmitStream);
         lbAudioDiag('audio-tx-track-published',{
           room,callsign:activeCallsign,peer:participant.callsign,trackId:micTrack.id,
           readyState:micTrack.readyState,enabled:micTrack.enabled,muted:micTrack.muted,
@@ -1840,13 +1876,13 @@ export const LBComunica: React.FC = () => {
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-black/20 md:col-span-2 bg-black/10 px-2 py-1.5">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[10px] font-black tracking-wider text-zinc-950 sm:gap-2 sm:text-xs">
                         <span className="whitespace-nowrap">AUDIO RX</span>
-                        <button type="button" aria-pressed={audioProfile==='radio'} onClick={()=>setAudioProfile('radio')} className={'rounded-md border px-2 py-1.5 text-[9px] font-black sm:px-3 sm:text-[10px] '+(audioProfile==='radio'?'border-amber-200 bg-amber-200 text-zinc-900':'border-amber-100/30 text-amber-100')}>MODO RADIO</button>
+                        <button type="button" disabled aria-pressed={false} onClick={()=>setAudioProfile('clean')} className={'rounded-md border px-2 py-1.5 text-[9px] font-black sm:px-3 sm:text-[10px] '+(audioProfile==='radio'?'border-amber-200 bg-amber-200 text-zinc-900':'border-amber-100/30 text-amber-100')}>MODO RADIO</button>
                         <button type="button" aria-pressed={audioProfile==='clean'} onClick={()=>setAudioProfile('clean')} className={'rounded-md border px-2 py-1.5 text-[9px] font-black sm:px-3 sm:text-[10px] '+(audioProfile==='clean'?'border-amber-200 bg-amber-200 text-zinc-900':'border-amber-100/30 text-amber-100')}>AUDIO LIMPIO</button>
                         <button type="button" onClick={()=>setRadioReceive(v=>!v)} aria-pressed={radioReceive} className="rounded-md border border-emerald-300/40 bg-emerald-950/70 px-2 py-1.5 text-[9px] font-black text-emerald-100 sm:px-3 sm:text-[10px]">{radioReceive?'RX NORMAL':'RX ATENUADA'}</button>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button type="button" aria-label={panelLight?'Cambiar a modo oscuro':'Cambiar a modo claro'} aria-pressed={panelLight} onClick={()=>setPanelLight(v=>!v)} className={'rounded-md border px-2.5 py-1.5 text-[9px] font-bold '+(panelLight?'border-slate-500 bg-white text-slate-900':'border-amber-100/30 bg-black/30 text-amber-100')}>{panelLight?'☀ LAMP ON':'☾ LAMP OFF'}</button>
-                        <button type="button" onClick={()=>{setRfGain(100);setMicGain(100);setSquelch(0);setClarifier(50);setRadioVolume(100);setRadioReceive(true);setAudioProfile('radio');setPanelLight(true);}} className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1.5 text-[9px] font-bold">RESET</button>
+                        <button type="button" onClick={()=>{setRfGain(100);setMicGain(100);setSquelch(0);setClarifier(50);setRadioVolume(100);setRadioReceive(true);setAudioProfile('clean');setPanelLight(true);}} className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1.5 text-[9px] font-bold">RESET</button>
                       </div>
                     </div>
                     <div className="my-1 w-full flex justify-center md:col-start-1 md:row-start-2"><div className="w-full max-w-[520px]"><SuperstarMeter level={meterLevel} transmitting={isTalking} /></div></div>
@@ -1859,7 +1895,6 @@ export const LBComunica: React.FC = () => {
                     </div>
                   <div className="mb-2 flex w-full flex-col items-center gap-2 rounded-lg md:col-start-2 md:row-start-3 border border-white/15 bg-black/35 px-3 py-2">
                     <span className="text-[10px] font-black tracking-wider text-slate-300">MODO PTT</span>
-                    <div className="w-full rounded-md border border-amber-200 bg-amber-400 px-2 py-1.5 text-center text-[10px] font-semibold leading-snug text-black">ALTERNADO: pulsa una vez para empezar a hablar y otra vez para dejar de transmitir. MANTENER PULSADO: mantén el botón pulsado mientras hablas.</div>
                     <div className="grid w-full grid-cols-2 gap-2">
                       <button type="button" aria-pressed={pttMode==='hold'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('hold');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='hold'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>MANTENER PULSADO</button>
                       <button type="button" aria-pressed={pttMode==='toggle'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('toggle');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='toggle'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>ALTERNADO</button>
@@ -1867,11 +1902,12 @@ export const LBComunica: React.FC = () => {
                   </div>
                   <button type="button" disabled={connection!=='connected'}
                     onClick={undefined}
-                    onPointerDown={(e)=>{e.preventDefault();if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
-                    onPointerUp={()=>{if(pttMode==='hold')void releaseTurn();}}
-                    onPointerLeave={()=>{if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current||isQueued||pttPending))void releaseTurn();}}
-                    onPointerCancel={()=>{if(pttMode==='hold')void releaseTurn();}}
-                    onLostPointerCapture={()=>{if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current))void releaseTurn();}}
+                    onPointerDown={(e)=>{e.preventDefault();if(e.pointerType==='touch'){const gesture={x:e.clientX,y:e.clientY,timer:null as ReturnType<typeof setTimeout>|null,cancelled:false};pttTouchGestureRef.current=gesture;gesture.timer=setTimeout(()=>{if(pttTouchGestureRef.current!==gesture||gesture.cancelled)return;if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);},75);return;}if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
+                    onPointerMove={(e)=>{const gesture=pttTouchGestureRef.current;if(!gesture||e.pointerType!=='touch')return;if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>10){gesture.cancelled=true;if(gesture.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}}
+                    onPointerUp={(e)=>{if(e.pointerType==='touch'){const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}if(pttMode==='hold')void releaseTurn();}}
+                    onPointerLeave={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current||isQueued||pttPending))void releaseTurn();}}
+                    onPointerCancel={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold')void releaseTurn();}}
+                    onLostPointerCapture={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current))void releaseTurn();}}
                     className={'sticky bottom-3 z-30 mx-auto mt-2 mb-2 flex h-24 min-h-24 w-[82%] max-w-[420px] shrink-0 md:static md:col-start-2 md:row-start-2 select-none flex-row items-center justify-center gap-3 rounded-[1.7rem] border-[3px] border-b-4 shadow-[inset_0_2px_5px_#ffffff22] transition touch-pan-y '+(isTalking?'border-red-300 bg-red-700 text-white':pttPending||isQueued?'border-amber-300 bg-amber-900 text-white':'border-emerald-400 bg-emerald-950 text-emerald-100')+' disabled:cursor-not-allowed disabled:opacity-40'}>
                     <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{(isTalking||isQueued||!pttPending)&&<span className="text-base font-extrabold tracking-widest">{isTalking?'EN EL AIRE':activeSpeaker && !pttPending?'OCUPADO':'PULSA Y HABLA'}</span>}{isTalking&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}</span>
                   </button>
