@@ -265,6 +265,32 @@ const logWebRtcNegotiation = (pc: RTCPeerConnection, phase: string, peerId: stri
     lbAudioDiag('webrtc-sdp-diagnostics-error', { room, callsign, peer: peerId.slice(0, 8), session: sessionId.slice(0, 8), phase, error: String(error) });
   }
 };
+// Prueba A/B aislada: añadir ?lb_codec_test=pcmu en ambos dispositivos fuerza
+// PCMU (G.711) solo para las negociaciones nuevas de LB COMUNICACION.
+// Sin el parámetro, la lista de códecs y el comportamiento normal no cambian.
+const applyDiagnosticCodecPreferences = (pc: RTCPeerConnection, callsign: string, room: string, peerId: string, sessionId: string) => {
+  const mode = new URLSearchParams(window.location.search).get('lb_codec_test');
+  if (mode !== 'pcmu') return;
+  try {
+    const capabilities = RTCRtpSender.getCapabilities?.('audio')?.codecs || [];
+    const pcmu = capabilities.filter(codec => codec.mimeType.toLowerCase() === 'audio/pcmu');
+    const audioTransceivers = pc.getTransceivers().filter(transceiver =>
+      transceiver.receiver.track.kind === 'audio' || transceiver.sender.track?.kind === 'audio'
+    );
+    if (!pcmu.length || !audioTransceivers.length) {
+      lbAudioDiag('codec-test-unavailable', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, pcmuAvailable: pcmu.length > 0, audioTransceivers: audioTransceivers.length });
+      return;
+    }
+    for (const transceiver of audioTransceivers) {
+      if (typeof transceiver.setCodecPreferences !== 'function') throw new Error('RTCRtpTransceiver.setCodecPreferences no disponible');
+      transceiver.setCodecPreferences(pcmu);
+    }
+    lbAudioDiag('codec-test-applied', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, selected: pcmu.map(codec => ({ mimeType: codec.mimeType, clockRate: codec.clockRate, channels: codec.channels ?? null })), transceivers: audioTransceivers.length });
+  } catch (error) {
+    lbAudioDiag('codec-test-error', { room, callsign, peer: peerId.slice(0,8), session: sessionId.slice(0,8), mode, error: String(error) });
+  }
+};
+
 const readCallsign = () => (
   localStorage.getItem('community_chat_active_callsign')
   || localStorage.getItem('community_chat_sd')
@@ -1374,6 +1400,7 @@ export const LBComunica: React.FC = () => {
         if (peerMapRef.current.has(outgoingKey)) return;
         const outgoing = await createPeer(payload.from,sessionRef.current, String(payload.callsign||''));
         transmitStream.getAudioTracks().forEach(track=>{const sender=outgoing.addTrack(track,transmitStream);lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:payload.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});});
+        applyDiagnosticCodecPreferences(outgoing, activeCallsign, room, payload.from, sessionRef.current);
         const offer = await outgoing.createOffer();
         await outgoing.setLocalDescription(offer);
         logWebRtcNegotiation(outgoing, 'local-offer-response-to-request', payload.from, sessionRef.current, activeCallsign, room);
@@ -1391,6 +1418,7 @@ export const LBComunica: React.FC = () => {
           await pc.setLocalDescription({ type: 'rollback' });
         }
         await pc.setRemoteDescription(payload.description);
+        applyDiagnosticCodecPreferences(pc, payload.callsign, room, payload.from, payload.sessionId);
         logWebRtcNegotiation(pc, 'remote-offer', payload.from, payload.sessionId, payload.callsign, room);
         for (const candidate of pendingIceRef.current.get(key) || []) await pc.addIceCandidate(candidate);
         pendingIceRef.current.delete(key);
@@ -1635,6 +1663,7 @@ export const LBComunica: React.FC = () => {
             }catch(error){lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,error:String(error)});}
           }
         });
+        applyDiagnosticCodecPreferences(pc, activeCallsign, room, peerId, sessionId);
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         logWebRtcNegotiation(pc, 'local-offer', peerId, sessionId, participant.callsign, room);
