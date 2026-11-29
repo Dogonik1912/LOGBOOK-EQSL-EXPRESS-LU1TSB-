@@ -350,6 +350,7 @@ export const CommunityChat: React.FC = () => {
 
     let active = true;
     let presenceChannel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+    let resumeHandler: (() => void) | undefined;
 
     const connectPresence = async () => {
       // React StrictMode and fast identity changes can briefly leave the previous
@@ -380,11 +381,11 @@ export const CommunityChat: React.FC = () => {
         window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: unique.size } }));
       };
 
-      const refreshPresenceAfterResume = () => {
+      resumeHandler = () => {
         if (document.hidden || !active) return;
         void channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken }).then(refreshOnlineUsers).catch(() => {});
       };
-      window.addEventListener('logbook-app-resumed', refreshPresenceAfterResume);
+      window.addEventListener('logbook-app-resumed', resumeHandler);
 
       // All Presence callbacks are registered before subscribe().
       channel
@@ -403,7 +404,7 @@ export const CommunityChat: React.FC = () => {
 
     return () => {
       active = false;
-      window.removeEventListener('logbook-app-resumed', refreshPresenceAfterResume);
+      if (resumeHandler) window.removeEventListener('logbook-app-resumed', resumeHandler);
       const channelToRemove = presenceChannel;
       if (channelToRemove) {
         void (async () => {

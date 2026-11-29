@@ -508,6 +508,46 @@ export const LBComunica: React.FC = () => {
   const recordingStartedAtRef = useRef(0);
   const peerMapRef = useRef<Map<string,PeerEntry>>(new Map());
   const preparedPeersRef = useRef<Set<string>>(new Set());
+
+  // Autoplay can be denied until a real user gesture. Retry every live remote
+  // audio element synchronously from the next tap/key, without changing its route.
+  useEffect(() => {
+    if (!sessionActive) return;
+    const unlockRemotePlayback = () => {
+      for (const [peerKey, entry] of peerMapRef.current) {
+        if (entry.pc.connectionState === 'closed' || !entry.audio.srcObject) continue;
+        if (entry.context?.state === 'suspended') {
+          void entry.context.resume().then(() => {
+            lbAudioDiag('rx-audio-context-unlocked', {
+              room, callsign: activeCallsign, peer: peerKey.slice(0, peerKey.indexOf(':')),
+              contextState: entry.context?.state || 'missing',
+            });
+          }).catch(error => lbAudioDiag('rx-audio-context-unlock-failed', {
+            room, callsign: activeCallsign, peer: peerKey.slice(0, peerKey.indexOf(':')),
+            error: String(error).slice(0, 140),
+          }));
+        }
+        if (entry.audio.paused) {
+          void entry.audio.play().then(() => {
+            lbAudioDiag('audio-play-unlocked', {
+              room, callsign: activeCallsign, peer: peerKey.slice(0, peerKey.indexOf(':')),
+              paused: entry.audio.paused, readyState: entry.audio.readyState,
+              contextState: entry.context?.state || 'direct',
+            });
+          }).catch(error => lbAudioDiag('audio-play-unlock-failed', {
+            room, callsign: activeCallsign, peer: peerKey.slice(0, peerKey.indexOf(':')),
+            name: error?.name || 'Error', error: String(error?.message || error).slice(0, 140),
+          }));
+        }
+      }
+    };
+    document.addEventListener('pointerdown', unlockRemotePlayback, true);
+    document.addEventListener('keydown', unlockRemotePlayback, true);
+    return () => {
+      document.removeEventListener('pointerdown', unlockRemotePlayback, true);
+      document.removeEventListener('keydown', unlockRemotePlayback, true);
+    };
+  }, [sessionActive, activeCallsign, room]);
   const requestedTalkersRef = useRef<Set<string>>(new Set());
   const squelchRef=useRef(squelch);
   const audioProfileRef=useRef(audioProfile);
