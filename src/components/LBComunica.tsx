@@ -505,6 +505,7 @@ export const LBComunica: React.FC = () => {
   const recordedChunksRef = useRef<Blob[]>([]);
   const recordingStartedAtRef = useRef(0);
   const peerMapRef = useRef<Map<string,PeerEntry>>(new Map());
+  const preparedPeersRef = useRef<Set<string>>(new Set());
   const requestedTalkersRef = useRef<Set<string>>(new Set());
   const squelchRef=useRef(squelch);
   const audioProfileRef=useRef(audioProfile);
@@ -1226,11 +1227,13 @@ export const LBComunica: React.FC = () => {
     entry.audio.srcObject = null;
     entry.audio.remove();
     peerMapRef.current.delete(key);
+    preparedPeersRef.current.delete(key);
     pendingIceRef.current.delete(key);
   };
 
   const closeAllPeers = () => {
     Array.from(peerMapRef.current.keys()).forEach(closePeer);
+    preparedPeersRef.current.clear();
     setRemoteTalkers([]);
   };
 
@@ -1502,6 +1505,34 @@ export const LBComunica: React.FC = () => {
     return pc;
   };
 
+  // Enlace estable por pareja: el token menor inicia una sola oferta.
+  const peerSessionId = (peerId:string) => 'presence-' + [deviceToken,peerId].sort()[0];
+  const preparePeer = async (peerId:string,callsign:string) => {
+    if (!peerId || peerId===deviceToken || deviceToken.localeCompare(peerId)>=0) return;
+    const sessionId=peerSessionId(peerId);
+    const key=peerId+':'+sessionId;
+    if(preparedPeersRef.current.has(key)) return;
+    preparedPeersRef.current.add(key);
+    try {
+      const pc=await createPeer(peerId,sessionId,callsign);
+      if(pc.signalingState!=='stable' || pc.getTransceivers().some(t=>t.receiver.track?.kind==='audio')) return;
+      const transceiver=pc.addTransceiver('audio',{direction:'sendrecv'});
+      applyDiagnosticCodecPreferences(pc,activeCallsign,room,peerId,sessionId);
+      const activeStream=processedMicRef.current||streamRef.current||prewarmedMicRef.current;
+      const activeTrack=activeStream?.getAudioTracks().find(track=>track.readyState==='live');
+      if(talkingRef.current && activeTrack) await transceiver.sender.replaceTrack(activeTrack);
+      const offer=await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      logWebRtcNegotiation(pc,'presence-prepared-offer',peerId,sessionId,callsign,room);
+      await sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'offer',description:pc.localDescription?.toJSON()});
+      lbAudioDiag('peer-prepared-in-advance',{room,callsign:activeCallsign,peer:callsign,session:sessionId.slice(0,8)});
+    } catch(error) {
+      preparedPeersRef.current.delete(key);
+      closePeer(key);
+      lbAudioDiag('peer-preparation-failed',{room,callsign:activeCallsign,peer:callsign,error:String(error).slice(0,160)});
+    }
+  };
+
   const acceptSignal = async (payload: Signal) => {
     if (payload.to !== deviceToken || payload.from === deviceToken) return;
     lbAudioDiag('signal-received', { kind:payload.kind, room, callsign:payload.callsign, from:payload.from.slice(0,8), session:payload.sessionId.slice(0,8) });
@@ -1542,6 +1573,12 @@ export const LBComunica: React.FC = () => {
         logWebRtcNegotiation(pc, 'remote-offer', payload.from, payload.sessionId, payload.callsign, room);
         for (const candidate of pendingIceRef.current.get(key) || []) await pc.addIceCandidate(candidate);
         pendingIceRef.current.delete(key);
+        if(talkingRef.current){
+          const activeStream=processedMicRef.current||streamRef.current||prewarmedMicRef.current;
+          const activeTrack=activeStream?.getAudioTracks().find(track=>track.readyState==='live');
+          const audioTransceiver=pc.getTransceivers().find(t=>t.receiver.track?.kind==='audio');
+          if(activeTrack&&audioTransceiver) await audioTransceiver.sender.replaceTrack(activeTrack);
+        }
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         logWebRtcNegotiation(pc, 'local-answer', payload.from, payload.sessionId, payload.callsign, room);
@@ -1554,6 +1591,12 @@ export const LBComunica: React.FC = () => {
         if (!pc) return;
         await pc.setRemoteDescription(payload.description);
         logWebRtcNegotiation(pc, 'remote-answer', payload.from, payload.sessionId, payload.callsign, room);
+        if(talkingRef.current){
+          const activeStream=processedMicRef.current||streamRef.current||prewarmedMicRef.current;
+          const activeTrack=activeStream?.getAudioTracks().find(track=>track.readyState==='live');
+          const audioTransceiver=pc.getTransceivers().find(t=>t.receiver.track?.kind==='audio');
+          if(activeTrack&&audioTransceiver) await audioTransceiver.sender.replaceTrack(activeTrack);
+        }
         for (const candidate of pendingIceRef.current.get(key) || []) await pc.addIceCandidate(candidate);
         pendingIceRef.current.delete(key);
       } else if (payload.kind === 'ice' && payload.candidate) {
@@ -1614,7 +1657,10 @@ export const LBComunica: React.FC = () => {
     streamRef.current?.getAudioTracks().forEach(track=>{track.enabled=false;});
     for (const entry of peerMapRef.current.values()) {
       for (const sender of entry.pc.getSenders()) {
-        if (sender.track?.kind==='audio') sender.track.enabled=false;
+        if (sender.track?.kind==='audio') {
+          sender.track.enabled=false;
+          void sender.replaceTrack(null).catch(()=>{});
+        }
       }
     }
     talkingRef.current = false;
@@ -1634,12 +1680,7 @@ export const LBComunica: React.FC = () => {
       recorder.stop();
     }
     try { void channelRef.current?.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}); } catch {}
-    const sessionId = sessionRef.current;
-    Array.from(peerMapRef.current.keys()).filter((key)=>key.endsWith(':'+sessionId)).forEach((key)=>{
-      const peerId=key.slice(0,key.lastIndexOf(':'));
-      void sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'stop'}).catch(()=>{});
-      closePeer(key);
-    });
+    // Mantener abiertos los enlaces negociados; al soltar PTT solo se desacopla el audio.
     // Mantener la captura caliente, pero silenciada durante toda la escucha.
     streamRef.current = null;
     processedMicRef.current?.getTracks().forEach(track=>track.stop());processedMicRef.current=null;micGainRef.current=null;void micContextRef.current?.close().catch(()=>{});micContextRef.current=null;
@@ -1681,58 +1722,14 @@ export const LBComunica: React.FC = () => {
         recorder.start(1000);
         recorderRef.current = recorder;
       }
-      const sessionId = crypto.randomUUID();
-      sessionRef.current = sessionId;
-      const presence = channelRef.current.presenceState?.() || {};
-      // Negociar con todos los oyentes en paralelo: hacerlo en serie añadía
-      // la latencia de cada estación a la espera total del PTT.
-      const peerOffers = Object.entries(presence) as Array<[string,Participant[]]>;
-      await Promise.all(peerOffers.map(async ([peerId,values]) => {
-        if (peerId===deviceToken) return;
-        const participant = values?.[0];
-        if (!participant?.callsign) return;
-        const pc = await createPeer(peerId,sessionId,participant.callsign);
-        if (!pttIntentRef.current) return;
-        transmitStream.getAudioTracks().forEach(track=>{
-          const sender=pc.addTrack(track,transmitStream);
-          lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:participant.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});
-          // Medición pasiva de la pista exacta entregada al RTCRtpSender.
-          if(sender.track && !txTrackDiagContextRef.current){
-            try{
-              const Ctor=window.AudioContext||(window as any).webkitAudioContext;
-              if(Ctor){
-                const ctx:AudioContext=new Ctor();
-                const senderStream=new MediaStream([sender.track]);
-                const source=ctx.createMediaStreamSource(senderStream);
-                const analyser=ctx.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
-                const silent=ctx.createGain();silent.gain.value=0;analyser.connect(silent);silent.connect(ctx.destination);
-                void ctx.resume().then(()=>{
-                  if(ctx.state!=='running'){lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,context:ctx.state});void ctx.close();return;}
-                  txTrackDiagContextRef.current=ctx;
-                  const samples=new Uint8Array(analyser.fftSize);let lastDiag=0;
-                  const measureSenderTrack=()=>{
-                    if(txTrackDiagContextRef.current!==ctx)return;
-                    const rms=audioRms(analyser,samples);const now=performance.now();
-                    if(now-lastDiag>=500){
-                      lbAudioDiag('audio-rms-tx-track',{room,callsign:activeCallsign,peer:participant.callsign,rms,context:ctx.state,track:{enabled:sender.track?.enabled,muted:sender.track?.muted,readyState:sender.track?.readyState,id:sender.track?.id}});
-                      lastDiag=now;
-                    }
-                    txTrackDiagFrameRef.current=requestAnimationFrame(measureSenderTrack);
-                  };
-                  txTrackDiagFrameRef.current=requestAnimationFrame(measureSenderTrack);
-                }).catch(error=>lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,error:String(error)}));
-              }
-            }catch(error){lbAudioDiag('audio-tx-track-analyser-unavailable',{room,callsign:activeCallsign,error:String(error)});}
-          }
-        });
-        applyDiagnosticCodecPreferences(pc, activeCallsign, room, peerId, sessionId);
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        logWebRtcNegotiation(pc, 'local-offer', peerId, sessionId, participant.callsign, room);
-        await sendSignal({
-          from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,
-          kind:'offer',description:pc.localDescription?.toJSON(),
-        });
+      sessionRef.current = 'presence-' + deviceToken;
+      // La negociación ya se realizó durante la escucha: activar la pista existente.
+      const audioPeers=Array.from(peerMapRef.current.values());
+      await Promise.all(audioPeers.map(async entry=>{
+        const transceiver=entry.pc.getTransceivers().find(t=>t.receiver.track?.kind==='audio');
+        if(!transceiver) return;
+        await transceiver.sender.replaceTrack(micTrack);
+        lbAudioDiag('audio-tx-track-activated',{room,callsign:activeCallsign,peer:entry.audio?.srcObject?'connected':'preparing',trackId:micTrack.id,readyState:micTrack.readyState,enabled:micTrack.enabled,connectionState:entry.pc.connectionState});
       }));
       if (!pttIntentRef.current) { endLocalAudio(false); return; }
       if (!pttIntentRef.current) { endLocalAudio(false); return; }
@@ -1966,7 +1963,13 @@ export const LBComunica: React.FC = () => {
         // Si entramos con una transmisión ya iniciada, solicitamos que el emisor
         // abra una conexión WebRTC hacia nosotros. Broadcasts anteriores no se recuperan.
         const activeTalkers = new Set<string>();
+        const presentPeerIds = new Set<string>();
         for (const [peerId,values] of Object.entries(state) as Array<[string,Participant[]]>) {
+          const participant = values?.find(p=>p?.callsign);
+          if(peerId!==deviceToken && participant?.callsign){
+            presentPeerIds.add(peerId);
+            if(deviceToken.localeCompare(peerId)<0) void preparePeer(peerId,String(participant.callsign));
+          }
           const speaker = values?.find(p=>p?.status==='Transmitiendo' && p?.callsign);
           if (!speaker || peerId===deviceToken) continue;
           activeTalkers.add(peerId);
@@ -1976,6 +1979,10 @@ export const LBComunica: React.FC = () => {
           }
         }
         for (const peerId of Array.from(requestedTalkersRef.current)) if (!activeTalkers.has(peerId)) requestedTalkersRef.current.delete(peerId);
+        for(const key of Array.from(peerMapRef.current.keys())){
+          const peerId=key.slice(0,key.indexOf(':'));
+          if(!presentPeerIds.has(peerId)) closePeer(key);
+        }
         const unique = new Map<string,Participant>();
         all.forEach((p)=>{const call=String(p.callsign||'').toUpperCase();if(call)unique.set(call,{...p,callsign:call});});
         setParticipants(Array.from(unique.values()).sort((a,b)=>a.callsign.localeCompare(b.callsign)));
