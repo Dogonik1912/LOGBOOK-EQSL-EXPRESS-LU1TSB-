@@ -125,9 +125,9 @@ export const UserDirectory: React.FC = () => {
       </div>
 
       {open && (
-        <div className="mt-3 rounded-2xl border border-violet-200 bg-white p-3 shadow-lg sm:p-4">
+        <div className="mt-3 rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white shadow-lg sm:p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-lg font-extrabold text-slate-900">Directorio mundial</h2>
+            <h2 className="text-lg font-extrabold text-white">Directorio mundial</h2>
             <button type="button" onClick={() => void loadDirectory(true)} disabled={loading} className="rounded-lg border border-violet-200 p-2 text-violet-800 disabled:opacity-50" aria-label="Actualizar directorio">
               <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
             </button>
@@ -228,8 +228,8 @@ export const UserDirectory: React.FC = () => {
             </>
           )}
 
-          <button type="button" onClick={() => { setOpen(false); setSelected(''); }} className="mt-4 min-h-[48px] w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 font-extrabold text-slate-700 hover:bg-slate-200">
-            CERRAR DIRECTORIO
+          <div className="lb-panel-close-row"><button type="button" onClick={() => { setOpen(false); setSelected(''); }} className="lb-panel-close"><X size={16} /> 
+            CERRAR
           </button>
         </div>
       )}
