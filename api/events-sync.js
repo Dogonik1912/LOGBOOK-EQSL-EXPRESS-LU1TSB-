@@ -364,7 +364,7 @@ function parseRomeoCharlie(html) {
     if (!range) continue;
     const station = m[1].toUpperCase();
     const division = Number((station.match(/^(\d+)RC\//i) || [])[1] || 0);
-    const countryCode = division === 14 ? 'FR' : division === 30 ? 'ES' : null;
+    const countryCode = division === 14 ? 'FR' : (division === 30 || division === 34) ? 'ES' : null;
     const countryName = countryCode === 'FR' ? 'Francia' : countryCode === 'ES' ? 'España' : 'Internacional';
     rows.push(make11mEvent({
       id: 'romeo-charlie:' + station + ':' + range.start_at.slice(0,10),
