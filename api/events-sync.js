@@ -251,16 +251,16 @@ function validRange(year, month, startDay, endDay) {
   return { start_at: start.toISOString(), end_at: end.toISOString() };
 }
 
-function make11mEvent({ id, title, description, organizer, sourceUrl, sourceName, startAt, endAt, rulesUrl, eventKind = 'event' }) {
+function make11mEvent({ id, title, description, organizer, sourceUrl, sourceName, startAt, endAt, rulesUrl, eventKind = 'event', eventScope = 'international', countryCode = null, countryName = 'Internacional' }) {
   return {
     external_id: id.slice(0, 240),
     event_kind: eventKind,
     title: title.slice(0, 220),
     description: description ? description.slice(0, 5000) : null,
-    event_scope: 'international',
+    event_scope: eventScope,
     station_type: '11m',
-    country_code: null,
-    country_name: 'Internacional',
+    country_code: eventScope === 'national' ? countryCode : null,
+    country_name: eventScope === 'national' ? countryName : 'Internacional',
     organizer,
     start_at: startAt || null,
     end_at: endAt || null,
@@ -357,6 +357,9 @@ function parseRomeoCharlie(html) {
     const range = parseIsoRange(m[4] + ' to ' + m[5]);
     if (!range) continue;
     const station = m[1].toUpperCase();
+    const division = Number((station.match(/^(\d+)RC\//i) || [])[1] || 0);
+    const countryCode = division === 14 ? 'FR' : division === 30 ? 'ES' : null;
+    const countryName = countryCode === 'FR' ? 'Francia' : countryCode === 'ES' ? 'España' : 'Internacional';
     rows.push(make11mEvent({
       id: 'romeo-charlie:' + station + ':' + range.start_at.slice(0,10),
       title: station + ' · ' + m[3].trim(),
@@ -364,6 +367,9 @@ function parseRomeoCharlie(html) {
       organizer: 'Romeo Charlie DX Group',
       sourceUrl: RC_ACTIVATIONS_URL,
       sourceName: 'Romeo Charlie · activaciones oficiales',
+      eventScope: countryCode ? 'national' : 'international',
+      countryCode,
+      countryName,
       startAt: range.start_at,
       endAt: range.end_at,
     }));
@@ -614,9 +620,9 @@ function parseRcqslChristmasTrophy(html) {
   const modes = (text.match(/QSO valid only in\s+([^*.]{2,100})/i) || [])[1] || 'SSB, AM y FM';
   return [{
     external_id: 'rcqsl-news-62:' + range.start_at.slice(0, 10),
-    event_kind: 'contest',
-    title: 'Trofeo Navidad RC 2026',
-    description: 'Trofeo internacional de 11 metros abierto a operadores RC y no RC. Cazadores: 1 punto por estación RC/SC contactada. Activadores: 1 punto por estación en el log y cada DXCC cuenta como multiplicador. Modos válidos: ' + modes.trim() + '. La clasificación se actualiza al cargar los logs de activadores y se emite eQSL por cada contacto con estaciones activadoras.',
+    event_kind: 'event',
+    title: 'Evento internacional SC Romeo Charlie 2026 · Trofeo Navidad RC',
+    description: 'Evento internacional SC de Romeo Charlie en 11 metros, abierto a operadores RC y no RC. Cazadores: 1 punto por estación RC/SC contactada. Activadores: 1 punto por estación en el log y cada DXCC cuenta como multiplicador. Modos válidos: ' + modes.trim() + '. La clasificación se actualiza al cargar los logs de activadores y se emite eQSL por cada contacto con estaciones activadoras.',
     event_scope: 'international',
     station_type: '11m',
     country_code: null,
@@ -627,7 +633,7 @@ function parseRcqslChristmasTrophy(html) {
     timezone: 'UTC',
     rules_url: RCQSL_TROPHY_URL,
     source_url: RCQSL_TROPHY_URL,
-    source_name: 'RCQSL · Reglamento oficial del Trofeo Navidad RC 2026',
+    source_name: 'RCQSL · Reglamento oficial del evento SC Romeo Charlie 2026',
     image_url: null,
     status: 'published',
     verified: true,
