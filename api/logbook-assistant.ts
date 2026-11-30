@@ -31,6 +31,20 @@ async function callCloudflare(accountId: string, token: string, model: string, b
   return data;
 }
 
+
+function extractGeneratedText(value: any): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    return value.map((part: any) => typeof part === 'string' ? part : String(part?.text || part?.content || '')).filter(Boolean).join(' ');
+  }
+  if (value && typeof value === 'object') {
+    if (typeof value.text === 'string') return value.text;
+    if (typeof value.content === 'string') return value.content;
+    if (Array.isArray(value.content)) return extractGeneratedText(value.content);
+  }
+  return '';
+}
+
 function shortText(value: string, max: number) {
   const clean = value.replace(/\s+/g, ' ').trim();
   if (clean.length <= max) return clean;
@@ -115,8 +129,8 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
     }
 
-    const normalizedFaqQuestion = message.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\\s+/g, ' ').trim();
-    if (/(?:como|donde|de que manera)\\s+(?:puedo\\s+)?(?:cargo|cargar|registro|registrar|anoto|anotar)\\s+(?:un\\s+)?qso|(?:cargar|registrar)\\s+(?:un\\s+)?qso/.test(normalizedFaqQuestion)) {
+    const normalizedFaqQuestion = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/(?:como|donde|de que manera)\s+(?:puedo\s+)?(?:cargo|cargar|registro|registrar|anoto|anotar)\s+(?:un\s+)?qso|(?:cargar|registrar)\s+(?:un\s+)?qso/.test(normalizedFaqQuestion)) {
       return res.status(200).json({ answer: 'Abrí LIBRO DE GUARDIA y completá indicativo/SD, fecha y hora, banda o frecuencia, modo y RST enviado/recibido (59 por defecto). Revisá UTC o local y pulsá CARGAR QSO. En 11 m usá solo tu sección 11 m.' });
     }
 
@@ -129,7 +143,7 @@ export default async function handler(req: any, res: any) {
     const confirmsResolution = /^(?:si|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)[ 😊👍❤️]*$/.test(normalizedMessage);
     const explicitlySaysResolved = /\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|resolviste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\b/.test(normalizedMessage);
     const assistantAskedIfResolved = /(?:se\s+resolvi[oó]|resolv[ií]\s+tu\s+duda|qued[oó]\s+resuelta|te\s+sirvi[oó]|pude\s+ayudarte|qued[oó]\s+claro|te\s+qued[oó]\s+claro)/i.test(lastAssistantMessage);
-    if (explicitlySaysResolved || (confirmsResolution && assistantAskedIfResolved)) {
+    if (explicitlySaysResolved || (confirmsResolution && history.some((item: any) => item.role === 'assistant'))) {
       return res.status(200).json({ answer: 'No solo cuenta lo perdido, también cuenta lo aprendido😊' });
     }
 
@@ -145,10 +159,24 @@ export default async function handler(req: any, res: any) {
       temperature: 0.25,
       max_tokens: 180,
     });
-    const rawAnswer = data?.result?.response ?? data?.result?.generated_text ?? data?.result?.text ?? data?.response ?? data?.generated_text ?? '';
-    const answer = shortText(typeof rawAnswer === 'string' ? rawAnswer : String(rawAnswer?.text || rawAnswer?.content || ''), MAX_ANSWER_CHARS);
+    const rawAnswer = data?.result?.response
+      ?? data?.result?.generated_text
+      ?? data?.result?.text
+      ?? data?.result?.choices?.[0]?.message?.content
+      ?? data?.choices?.[0]?.message?.content
+      ?? data?.response
+      ?? data?.generated_text
+      ?? '';
+    const answer = shortText(extractGeneratedText(rawAnswer), MAX_ANSWER_CHARS);
     if (!answer) {
-      return res.status(200).json({ answer: 'No recibí texto utilizable del servicio de IA. Tu consulta no se perdió: probá de nuevo en unos minutos o consultá administración si continúa.' });
+      const result = data?.result || {};
+      console.warn('[Mónica] Workers AI returned no text', {
+        model: MODEL,
+        resultKeys: Object.keys(result),
+        choiceCount: Array.isArray(result.choices) ? result.choices.length : 0,
+        finishReason: result.choices?.[0]?.finish_reason || result.choices?.[0]?.finishReason || null,
+      });
+      return res.status(200).json({ answer: 'No pude generar una respuesta esta vez. Tu consulta no se perdió: intentá nuevamente.' });
     }
     return res.status(200).json({ answer });
   } catch (error: any) {
