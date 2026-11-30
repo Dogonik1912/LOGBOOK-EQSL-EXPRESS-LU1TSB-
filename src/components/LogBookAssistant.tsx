@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Mic, MicOff, Send, Volume2, X, Loader2 } from 'lucide-react';
+import { Bot, Mic, MicOff, Send, X, Loader2 } from 'lucide-react';
 
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
 const MAX_QUESTION_CHARS = 300;
@@ -9,7 +9,6 @@ export function LogBookAssistant({ section }: { section: string }) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
-  const [speaking, setSpeaking] = useState(true);
   const [recording, setRecording] = useState(false);
   const [notice, setNotice] = useState('');
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -36,7 +35,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const speak = (text: string) => {
-    if (!speaking || !('speechSynthesis' in window)) return;
+    if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language;
@@ -173,10 +172,7 @@ export function LogBookAssistant({ section }: { section: string }) {
             <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p></div></div>
             <button type="button" onClick={() => { setOpen(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
-          <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-2">
-            <span className="text-[11px] text-slate-400">Consultas por escrito o por voz</span>
-            <label className="inline-flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={speaking} onChange={event => { setSpeaking(event.target.checked); if (!event.target.checked) window.speechSynthesis?.cancel(); }} className="accent-cyan-400" /> <Volume2 className="h-4 w-4" /> Leer respuestas</label>
-          </div>
+          <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
             {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica, ¿en qué puedo ayudarte? Puedo orientarte en LogBook y aprovechar lo aprendido al resolver consultas anteriores. No puedo cambiar la configuración ni realizar tareas administrativas.</p>}
             {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
