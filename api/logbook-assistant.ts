@@ -136,6 +136,8 @@ export default async function handler(req: any, res: any) {
 
   try {
     if (mode === 'weather') {
+      // El tiempo y otras consultas generales quedan fuera del alcance de Mónica; no llamar a servicios externos.
+      return res.status(200).json({ answer: outOfScopeReply(language) });
       const latitude = Number(req.body?.latitude);
       const longitude = Number(req.body?.longitude);
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
