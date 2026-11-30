@@ -3,7 +3,7 @@ const MAX_QUESTION_CHARS = 300;
 const MAX_ANSWER_CHARS = 300;
 const MODEL = '@cf/zai-org/glm-4.7-flash';
 const ASR_MODEL = '@cf/openai/whisper';
-const ALLOWED_MODES = new Set(['chat', 'transcribe', 'reformulate']);
+const ALLOWED_MODES = new Set(['chat', 'transcribe', 'reformulate', 'weather']);
 const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Tu personalidad es cercana, amable, paciente, despierta y con sentido del humor natural y respetuoso; podés usar una broma breve cuando encaje, sin burlarte del usuario ni perder claridad. Adaptá la explicación al apartado actual y al nivel técnico de la persona. Respondé preguntas sobre cualquier función y flujo de LogBook, no solo sobre el apartado abierto. Si una consulta requiere conocer un estado en vivo al que no tenés acceso, explicá esa limitación y cómo comprobarlo; no inventes resultados. Cuando resuelvas una duda, resumí la solución concreta y el aprendizaje útil y terminá preguntando «¿Se resolvió tu duda?»; si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles. La respuesta final debe tener como máximo 300 caracteres.
 
 Conocimiento funcional de LogBook eQSL EXPRESS:
@@ -111,6 +111,41 @@ export default async function handler(req: any, res: any) {
       const transcript = String(data?.result?.text || data?.result?.transcription_info?.text || data?.text || '').trim();
       if (!transcript) return res.status(422).json({ error: 'No se pudo reconocer el audio.' });
       return res.status(200).json({ transcript: transcript.slice(0, 1500) });
+    }
+
+    if (mode === 'weather') {
+      const latitude = Number(req.body?.latitude);
+      const longitude = Number(req.body?.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        return res.status(400).json({ error: 'No recibí una ubicación válida.' });
+      }
+      const params = new URLSearchParams({
+        latitude: String(latitude), longitude: String(longitude),
+        current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        forecast_days: '2', timezone: 'auto'
+      });
+      const weatherResponse = await fetch('https://api.open-meteo.com/v1/forecast?' + params.toString());
+      if (!weatherResponse.ok) return res.status(502).json({ error: 'No se pudo consultar el pronóstico meteorológico gratuito.' });
+      const weather = await weatherResponse.json();
+      const current = weather?.current || {};
+      const daily = weather?.daily || {};
+      const code = Number(current.weather_code);
+      const descriptions: Record<number, string> = {0:'despejado',1:'mayormente despejado',2:'parcialmente nublado',3:'nublado',45:'niebla',48:'niebla con escarcha',51:'llovizna débil',53:'llovizna moderada',55:'llovizna intensa',61:'lluvia débil',63:'lluvia moderada',65:'lluvia intensa',71:'nieve débil',73:'nieve moderada',75:'nieve intensa',80:'chubascos débiles',81:'chubascos moderados',82:'chubascos fuertes',95:'tormenta',96:'tormenta con granizo débil',99:'tormenta con granizo fuerte'};
+      const todayMax = daily.temperature_2m_max?.[0];
+      const todayMin = daily.temperature_2m_min?.[0];
+      const tomorrowMax = daily.temperature_2m_max?.[1];
+      const tomorrowMin = daily.temperature_2m_min?.[1];
+      const humidity = current.relative_humidity_2m;
+      const answer = shortText(
+        'Ahora: ' + (descriptions[code] || 'condiciones variables') + ', ' +
+        current.temperature_2m + ' °C (sensación ' + current.apparent_temperature + ' °C), humedad ' +
+        humidity + ' %, viento ' + current.wind_speed_10m + ' km/h. Hoy: ' + todayMin + '–' + todayMax +
+        ' °C; lluvia máx. ' + (daily.precipitation_probability_max?.[0] ?? 's/d') +
+        ' %. Mañana: ' + tomorrowMin + '–' + tomorrowMax + ' °C.',
+        MAX_ANSWER_CHARS
+      );
+      return res.status(200).json({ answer });
     }
 
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
