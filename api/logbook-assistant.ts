@@ -110,7 +110,8 @@ export default async function handler(req: any, res: any) {
         temperature: 0.1,
         max_tokens: 110,
       });
-      const question = shortText(String(reformulation?.result?.response || '').replace(/^["'“”]+|["'“”]+$/g, ''), MAX_QUESTION_CHARS);
+      const reformulationText = reformulation?.result?.response ?? reformulation?.result?.choices?.[0]?.message?.content ?? reformulation?.choices?.[0]?.message?.content ?? '';
+      const question = shortText(extractGeneratedText(reformulationText).replace(/^["'“”]+|["'“”]+$/g, ''), MAX_QUESTION_CHARS);
       if (!question) return res.status(502).json({ error: 'No se pudo resumir la pregunta. Acortala un poco e intentá otra vez.' });
       return res.status(200).json({ question });
     }
@@ -138,11 +139,9 @@ export default async function handler(req: any, res: any) {
       role: item?.role === 'assistant' ? 'assistant' : 'user',
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
     })).filter((item: any) => item.content) : [];
-    const lastAssistantMessage = [...history].reverse().find((item: any) => item.role === 'assistant')?.content || '';
     const normalizedMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
     const confirmsResolution = /^(?:si|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)[ 😊👍❤️]*$/.test(normalizedMessage);
     const explicitlySaysResolved = /\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|resolviste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\b/.test(normalizedMessage);
-    const assistantAskedIfResolved = /(?:se\s+resolvi[oó]|resolv[ií]\s+tu\s+duda|qued[oó]\s+resuelta|te\s+sirvi[oó]|pude\s+ayudarte|qued[oó]\s+claro|te\s+qued[oó]\s+claro)/i.test(lastAssistantMessage);
     if (explicitlySaysResolved || (confirmsResolution && history.some((item: any) => item.role === 'assistant'))) {
       return res.status(200).json({ answer: 'No solo cuenta lo perdido, también cuenta lo aprendido😊' });
     }
