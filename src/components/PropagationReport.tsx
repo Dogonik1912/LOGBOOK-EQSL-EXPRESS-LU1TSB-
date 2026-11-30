@@ -966,7 +966,7 @@ export const PropagationReport: React.FC = () => {
         </div>
         {error && <p role="status" className="break-words text-sm text-amber-200">{error}</p>}
         {updated && <p className="break-words text-xs text-slate-400">Actualizado: {updated} · Fuente: NOAA, Centro de Predicción del Clima Espacial.</p>}
-        <div className="flex flex-wrap gap-2 border-t border-white/10 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
           <div className="relative">
             <button type="button" onClick={() => setShowShareOptions(value => { if (!value) setShareLanguage('auto'); return !value; })} aria-expanded={showShareOptions} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-black uppercase tracking-wider text-white shadow-lg transition hover:bg-emerald-500"><Share2 className="h-4 w-4" /> Compartir propagación</button>
             {showShareOptions && <div className="mt-2 flex flex-col gap-3 rounded-xl border border-cyan-200/20 bg-slate-950/95 p-3 shadow-xl" role="group" aria-label="Elegir idioma y aplicación para compartir">
@@ -982,7 +982,7 @@ export const PropagationReport: React.FC = () => {
           <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex max-w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-bold text-slate-100 transition hover:bg-white/10 disabled:opacity-60">
             <RefreshCw className={'h-4 w-4 shrink-0 ' + (loading ? 'animate-spin' : '')} />{loading ? 'Actualizando…' : 'Actualizar datos'}
           </button>
-          <button type="button" onClick={() => setOpen(false)} className="rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/10">Cerrar</button>
+          <div className="lb-panel-close-row mt-0 border-0 p-0"><button type="button" onClick={() => setOpen(false)} className="lb-panel-close">CERRAR</button></div>
         </div>
       </div>}
     </section>
