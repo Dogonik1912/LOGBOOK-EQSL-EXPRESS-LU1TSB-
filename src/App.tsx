@@ -568,7 +568,7 @@ function MainApp() {
         </div>
 
         <DeferredMount><LBComunica /></DeferredMount>
-        <DeferredMount><CommunityChat /></DeferredMount>
+        <CommunityChat />
 
         <DeferredMount><LiveSpots /></DeferredMount>
 

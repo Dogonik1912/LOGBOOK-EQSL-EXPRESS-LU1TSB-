@@ -340,11 +340,11 @@ export const CommunityChat: React.FC = () => {
     container.scrollTop = container.scrollHeight;
   }, [messages]);
 
-  // Publish presence only while the visitor has a saved callsign. Supabase Realtime
-  // Presence provides a shared online roster without adding a registration flow.
+  // Publish presence for the whole LogBook session, even while the chat panel is collapsed.
+  // A single shared topic counts operators from both HAM and 11m rooms; the roster stays room-specific.
   useEffect(() => {
     const client = supabase;
-    if (!client || chatCollapsed || !(activeCallsign || callsign).trim() || !identityToken) {
+    if (!client || !(activeCallsign || callsign).trim() || !identityToken) {
       setOnlineUsers([]);
       window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: 0 } }));
       return;
@@ -366,26 +366,30 @@ export const CommunityChat: React.FC = () => {
       }
       if (!active) return;
 
-      const channel = client.channel('logbook-community-presence:' + activeRoom, {
+      const channel = client.channel('logbook-community-presence', {
         config: { presence: { key: identityToken } },
       });
       presenceChannel = channel;
 
       const refreshOnlineUsers = () => {
         if (!active) return;
-        const state = channel.presenceState() as Record<string, Array<{ callsign?: string; identityToken?: string }>>;
-        const unique = new Map<string, OnlineUser>();
+        const state = channel.presenceState() as Record<string, Array<{ callsign?: string; identityToken?: string; room?: string }>>;
+        const allUnique = new Map<string, OnlineUser>();
+        const roomUnique = new Map<string, OnlineUser>();
         Object.values(state).flat().forEach((entry) => {
           const clean = String(entry?.callsign || '').trim().toUpperCase();
-          if (clean) unique.set(clean, { callsign: clean, identityToken: entry.identityToken });
+          if (!clean) return;
+          const user = { callsign: clean, identityToken: entry.identityToken };
+          allUnique.set(clean, user);
+          if (entry.room === activeRoom) roomUnique.set(clean, user);
         });
-        setOnlineUsers(Array.from(unique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign)));
-        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: unique.size } }));
+        setOnlineUsers(Array.from(roomUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign)));
+        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUnique.size } }));
       };
 
       resumeHandler = () => {
         if (document.hidden || !active) return;
-        void channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken }).then(refreshOnlineUsers).catch(() => {});
+        void channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom }).then(refreshOnlineUsers).catch(() => {});
       };
       window.addEventListener('logbook-app-resumed', resumeHandler);
 
@@ -415,7 +419,7 @@ export const CommunityChat: React.FC = () => {
         })();
       }
     };
-  }, [activeCallsign, callsign, identityToken, activeRoom, chatCollapsed]);
+  }, [activeCallsign, callsign, identityToken, activeRoom]);
 
   // Load shared profile photos for the callsigns visible in the community chat.
   const profileCallsignKey = Array.from(new Set(messages.map((message) => message.callsign.trim().toUpperCase()).filter(Boolean))).join('|');

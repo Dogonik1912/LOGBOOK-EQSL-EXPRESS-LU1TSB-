@@ -73,6 +73,11 @@ function isLogBookRelated(message: string, history: any[] = []): boolean {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const appTerms = /\b(logbook|e\s?qsl|qso|indicativo|radioaficionad\w*|11\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz)\b/i;
   const current = normalize(message);
+  const acknowledgement = /^(?:si|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)(?:\s+gracias)?[ 😊👍❤️]*$/i.test(current);
+  const lastAssistantMessage = [...history].reverse().find((item) => item?.role === 'assistant');
+  const assistantAskedResolution = Boolean(lastAssistantMessage && /\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\b/i.test(normalize(String(lastAssistantMessage.text || ''))));
+  // Una confirmación breve responde al turno anterior de Mónica: no debe clasificarse como tema ajeno.
+  if (acknowledgement && assistantAskedResolution) return true;
   const nameQuestion = /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|elegiste (?:ese )?nombre|tu nombre|monica)\b/i.test(current)
     || /\b(?:quien|de donde|origen|historia)\b.{0,70}\b(?:te llaman|te pusieron|nombre|monica)\b/i.test(current);
   if (appTerms.test(current) || nameQuestion) return true;
