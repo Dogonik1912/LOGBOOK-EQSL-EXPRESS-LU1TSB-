@@ -88,7 +88,7 @@ function isLogBookRelated(message: string, history: any[] = [], section = '', fi
     return appTerms.test(previous)
       || /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|tu nombre|monica)\b/i.test(previous);
   });
-  const context = normalize([section, fieldContext].filter(Boolean).join(' '));
+  const context = normalize([section, fieldContext].filter(value => value && normalize(value) !== 'logbook').join(' '));
   if (appTerms.test(context)) return true;
   const recentAppContext = history.some(item => appTerms.test(normalize(String(item?.text || item?.content || ''))));
   if (recentAppContext && current.length <= 180) return true;
