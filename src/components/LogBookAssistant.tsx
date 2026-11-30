@@ -227,7 +227,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const previousAssistantAskedResolution = Boolean(previousAssistant && /\bse resolvio tu duda\b/i.test(previousAssistant.text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
       const acknowledgement = /^(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|ok(?:ay)?|vale|dale|perfecto|claro|gracias|muchas gracias)(?:\s+gracias)?[ 😊👍❤️.!]*$/i.test(question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim());
       let updatedLearnings = learnings;
-      if (previousAssistantAskedResolution && acknowledgement) {
+      if (previousAssistantAskedResolution && acknowledgement && previousAssistant) {
         const previousAssistantIndex = messages.lastIndexOf(previousAssistant);
         const resolvedQuestion = [...messages.slice(0, previousAssistantIndex)].reverse().find(item => item.role === 'user');
         if (resolvedQuestion) {
