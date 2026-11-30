@@ -2083,7 +2083,10 @@ export const LBComunica: React.FC = () => {
                 </details>
               </div>
             )}
-            <footer className="hidden shrink-0 border-t border-white/10 px-4 py-2 text-center text-xs text-slate-400 sm:block">Tu identidad activa determina la sala. HAM y 11 metros permanecen separados.</footer>
+            <footer className="lb-panel-close-row shrink-0 border-t border-white/10 px-4 py-3">
+              <span className="mr-auto hidden text-xs text-slate-400 sm:block">Tu identidad activa determina la sala. HAM y 11 metros permanecen separados.</span>
+              <button type="button" onClick={closeRoom} className="lb-panel-close">CERRAR</button>
+            </footer>
           </section>
         </div>
       )}
