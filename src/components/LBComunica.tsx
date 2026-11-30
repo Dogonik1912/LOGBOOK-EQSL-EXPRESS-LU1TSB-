@@ -101,7 +101,7 @@ type Signal = {
   description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit;
 };
 type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
-type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string };
+type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string; is_listened?: boolean };
 type QueueState = { ok: boolean; status?: 'transmitting' | 'occupied' | 'listening'; active_callsign?: string | null; active_until?: string | null; lease_id?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
 const createRadioNoise = (ctx: AudioContext, destination: AudioNode) => {
@@ -467,7 +467,8 @@ export const LBComunica: React.FC = () => {
   const [roomTxAdmin, setRoomTxAdmin] = useState(false);
   const [roomTxSaving, setRoomTxSaving] = useState(false);
   const [roomTxNotice, setRoomTxNotice] = useState('');
-  const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>{const saved=localStorage.getItem('lb_comunica_ptt_mode_v2')??localStorage.getItem('lb_comunica_ptt_mode');return saved==='hold'?'hold':'toggle';});
+  const pttMode = 'toggle' as const;
+  useEffect(()=>{localStorage.removeItem('lb_comunica_ptt_mode_v2');localStorage.removeItem('lb_comunica_ptt_mode');},[]);
   const pttTouchGestureRef = useRef<{x:number;y:number;timer:ReturnType<typeof setTimeout>|null;cancelled:boolean}|null>(null);
   const [showConsent, setShowConsent] = useState(false);
   const [pttError, setPttError] = useState('');
@@ -500,7 +501,7 @@ export const LBComunica: React.FC = () => {
   const [radioVolume,setRadioVolume]=useState(()=>readRadioPreference('volume',100));
   const [radioReceive,setRadioReceive]=useState(()=>localStorage.getItem('lb_radio_receive')!=='0');
   const [audioProfile,setAudioProfile]=useState<'radio'|'clean'>('clean'); // Modo temporal de prueba: audio sin efectos.
-  const [panelLight,setPanelLight]=useState(()=>localStorage.getItem('lb_radio_panel_light')!=='0');
+  const panelLight = false;
   const channelRef = useRef<any>(null);
   const talkerStatesRef = useRef<Map<string,'Transmitiendo'|'Escuchando'>>(new Map());
   const streamRef = useRef<MediaStream|null>(null);
@@ -1187,6 +1188,7 @@ export const LBComunica: React.FC = () => {
   const loadArchive = async () => {
     try {
       const data = await api('list');
+      setRoomTxAdmin(data.is_admin===true);
       setRecordings((data.recordings || []) as Recording[]);
     } catch (error) {
       setPttError(error instanceof Error ? error.message : 'No se pudo abrir el archivo de audio.');
@@ -1881,6 +1883,12 @@ export const LBComunica: React.FC = () => {
   };
 
   const handlePlaybackEnded = () => {
+    const finished=recordings[playingIndex];
+    if(roomTxAdmin && finished && !finished.is_listened) {
+      void api('mark_listened',{recording_id:finished.id}).then(()=>{
+        setRecordings(current=>current.map(item=>item.id===finished.id?{...item,is_listened:true}:item));
+      }).catch(error=>console.warn('LB COMUNICACION leído:',error));
+    }
     if (playAll && playingIndex>=0 && playingIndex<recordings.length-1) playRecording(playingIndex+1);
     else {setPlayingIndex(-1);setPlayAll(false);}
   };
@@ -1889,6 +1897,42 @@ export const LBComunica: React.FC = () => {
     const sec=Math.ceil(ms/1000);
     return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
   };
+
+  const deleteRecording = async (recording:Recording) => {
+    try {
+      await api('delete_recording',{recording_id:recording.id});
+      if(recordings[playingIndex]?.id===recording.id) { audioPlayerRef.current?.pause(); setPlayingIndex(-1); }
+      setRecordings(current=>current.filter(item=>item.id!==recording.id));
+      const activeChannel=channelRef.current;
+      if(activeChannel) await activeChannel.send({type:'broadcast',event:'archive-updated',payload:{room,origin:deviceToken}});
+    } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo borrar el audio.'); }
+  };
+
+  const moderateParticipant = async (target:string, moderation:'mute_temp'|'mute_permanent'|'unmute'|'block'|'unblock', minutes=5) => {
+    if(moderation==='block' && !window.confirm('¿Bloquear permanentemente a '+target+' en esta sala?')) return;
+    try {
+      await api('moderate',{target_callsign:target,moderation,duration_minutes:minutes});
+      setPttError(moderation==='block'?'Bloqueo aplicado a '+target+'.':moderation==='unblock'?'Bloqueo retirado a '+target+'.':moderation==='unmute'?'Silencio retirado a '+target+'.':'Silencio aplicado a '+target+'.');
+      if(moderation==='block') setParticipants(current=>current.filter(item=>item.callsign.toUpperCase()!==target.toUpperCase()));
+    } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo aplicar la moderación.'); }
+  };
+
+  const renderParticipant = (participant:Participant) => (
+    <div key={participant.callsign} className="relative inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-bold">
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>{participant.callsign}
+      {roomTxAdmin && participant.callsign.toUpperCase()!==activeCallsign.toUpperCase() && <details className="relative">
+        <summary className="cursor-pointer list-none rounded px-1 text-sm leading-none" aria-label={'Administrar '+participant.callsign}>⋮</summary>
+        <div className="absolute left-0 top-full z-50 mt-1 flex min-w-40 flex-col gap-1 rounded-lg border border-slate-600 bg-slate-950 p-2 text-left text-[10px] text-white shadow-xl">
+          <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'mute_temp',5)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 5 minutos</button>
+          <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'mute_temp',60)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 1 hora</button>
+          <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'mute_permanent')} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar permanente</button>
+          <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'unmute')} className="rounded px-2 py-1 text-left hover:bg-white/10">Quitar silencio</button>
+          <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'block')} className="rounded px-2 py-1 text-left text-red-300 hover:bg-red-950/70">Bloquear…</button>
+          <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'unblock')} className="rounded px-2 py-1 text-left hover:bg-white/10">Desbloquear</button>
+        </div>
+      </details>}
+    </div>
+  );
 
   return (
     <>
@@ -1916,10 +1960,10 @@ export const LBComunica: React.FC = () => {
                     <span className="shrink-0 text-[10px] font-black tracking-wide">EN SALA · {participants.length}</span>
                     <span className="text-[10px] opacity-70">|</span>
                     {participants.length ? <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                      {participants.slice(0,6).map((participant)=><span key={participant.callsign} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-bold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>{participant.callsign}</span>)}
+                      {participants.slice(0,6).map(renderParticipant)}
                       {participants.length>6 && <details className="min-w-0 text-[10px]">
                         <summary className="cursor-pointer select-none rounded-full border border-current/30 px-2 py-1 font-black">Ver todos (+{participants.length-6})</summary>
-                        <div className="mt-2 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-current/20 bg-black/10 p-2">{participants.slice(6).map((participant)=><span key={participant.callsign} className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-bold"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>{participant.callsign}</span>)}</div>
+                        <div className="mt-2 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-md border border-current/20 bg-black/10 p-2">{participants.slice(6).map(renderParticipant)}</div>
                       </details>}
                     </div> : <span className="text-[10px] opacity-75">{connection==='connected'?'Esperando operadores…':'Conectando con la sala…'}</span>}
                   </div>
@@ -1936,10 +1980,10 @@ export const LBComunica: React.FC = () => {
                         <button type="button" onClick={()=>setRadioReceive(v=>!v)} aria-pressed={radioReceive} className="rounded-md border border-emerald-300/40 bg-emerald-950/70 px-2 py-1.5 text-[9px] font-black text-emerald-100 sm:px-3 sm:text-[10px]">{radioReceive?'RX NORMAL':'RX ATENUADA'}</button>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <button type="button" aria-label={panelLight?'Cambiar a modo oscuro':'Cambiar a modo claro'} aria-pressed={panelLight} onClick={()=>setPanelLight(v=>!v)} className={'rounded-md border px-2.5 py-1.5 text-[9px] font-bold '+(panelLight?'border-slate-500 bg-white text-slate-900':'border-amber-100/30 bg-black/30 text-amber-100')}>{panelLight?'☀ LAMP ON':'☾ LAMP OFF'}</button>
-                        <button type="button" onClick={()=>{setRfGain(100);setMicGain(100);setSquelch(0);setClarifier(50);setRadioVolume(100);setRadioReceive(true);setAudioProfile('clean');setPanelLight(true);}} className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1.5 text-[9px] font-bold">RESET</button>
+                        <span className="rounded-md border border-white/20 bg-black/30 px-2.5 py-1.5 text-[9px] font-bold text-amber-100">LAMP OFF</span>
                       </div>
                     </div>
+                    {roomTxNotice&&<div role="status" aria-live="polite" className="order-0 md:col-span-2 w-full rounded-lg border border-emerald-300/50 bg-emerald-800/90 px-3 py-2 text-center text-[11px] font-bold text-white">{roomTxNotice}</div>}
                     <div className="my-1 w-full flex justify-center md:col-start-1 md:row-start-2"><div className="w-full max-w-[520px]"><SuperstarMeter level={meterLevel} transmitting={isTalking} /></div></div>
                     <div className="md:col-start-1 md:row-start-3 grid w-full grid-cols-5 items-start gap-1 rounded-lg border border-black/30 bg-[linear-gradient(180deg,#59472cdd,#302719ee)] px-1 py-2 shadow-[inset_0_2px_7px_#000b] sm:gap-3 sm:px-3 sm:py-3">
                       <RadioKnob label="RF GAIN" value={rfGain} onChange={setRfGain}/>
@@ -1948,12 +1992,10 @@ export const LBComunica: React.FC = () => {
                       <RadioKnob label="CLARIFIER" value={clarifier} onChange={setClarifier}/>
                       <RadioKnob label="VOLUME" value={radioVolume} onChange={setRadioVolume}/>
                     </div>
-                  <div className="mb-2 flex w-full flex-col items-center gap-2 rounded-lg md:col-start-2 md:row-start-3 border border-white/15 bg-black/35 px-3 py-2">
-                    <span className="text-[10px] font-black tracking-wider text-slate-300">MODO PTT</span>
-                    <div className="grid w-full grid-cols-2 gap-2">
-                      <button type="button" aria-pressed={pttMode==='hold'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('hold');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='hold'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>MANTENER PULSADO</button>
-                      <button type="button" aria-pressed={pttMode==='toggle'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('toggle');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='toggle'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>ALTERNADO</button>
-                    </div>
+                  <div className="mb-2 flex w-full flex-col items-center gap-1 rounded-lg md:col-start-2 md:row-start-3 border border-white/15 bg-black/35 px-3 py-2 text-center text-[10px] text-slate-300">
+                    <span className="font-black tracking-wider">PTT ALTERNAR</span>
+                    <span>Primer toque: comienza a transmitir</span>
+                    <span>Segundo toque: finaliza la transmisión</span>
                   </div>
                   {roomTxAdmin&&<div className="order-1 md:col-span-2 flex w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-emerald-100">
                     <label className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-black tracking-wide">
@@ -1964,15 +2006,14 @@ export const LBComunica: React.FC = () => {
                     </label>
                     <span className="text-[9px] text-emerald-200">El cambio rige desde el próximo turno.</span>
                   </div>}
-                  {roomTxNotice&&<div role="status" aria-live="polite" className="order-1 md:col-span-2 w-full rounded-lg border border-emerald-300/50 bg-emerald-800/90 px-3 py-2 text-center text-[11px] font-bold text-white">{roomTxNotice}</div>}
+
                   <button type="button" disabled={connection!=='connected'}
-                    onClick={undefined}
-                    onPointerDown={(e)=>{e.preventDefault();if(e.pointerType==='touch'){const gesture={x:e.clientX,y:e.clientY,timer:null as ReturnType<typeof setTimeout>|null,cancelled:false};pttTouchGestureRef.current=gesture;gesture.timer=setTimeout(()=>{if(pttTouchGestureRef.current!==gesture||gesture.cancelled)return;if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);},75);return;}if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
+                    onPointerDown={(e)=>{e.preventDefault();if(e.pointerType==='touch'){const gesture={x:e.clientX,y:e.clientY,timer:null as ReturnType<typeof setTimeout>|null,cancelled:false};pttTouchGestureRef.current=gesture;gesture.timer=setTimeout(()=>{if(pttTouchGestureRef.current!==gesture||gesture.cancelled)return;togglePtt();},75);return;}togglePtt();}}
                     onPointerMove={(e)=>{const gesture=pttTouchGestureRef.current;if(!gesture||e.pointerType!=='touch')return;if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>10){gesture.cancelled=true;if(gesture.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}}
-                    onPointerUp={(e)=>{if(e.pointerType==='touch'){const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}if(pttMode==='hold')void releaseTurn();}}
-                    onPointerLeave={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current||isQueued||pttPending))void releaseTurn();}}
-                    onPointerCancel={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold')void releaseTurn();}}
-                    onLostPointerCapture={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;if(pttMode==='hold'&&(talkingRef.current||beginningRef.current||pttIntentRef.current))void releaseTurn();}}
+                    onPointerUp={(e)=>{if(e.pointerType==='touch'){const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}}
+                    onPointerLeave={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}
+                    onPointerCancel={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}
+                    onLostPointerCapture={()=>{const gesture=pttTouchGestureRef.current;if(gesture?.timer)clearTimeout(gesture.timer);pttTouchGestureRef.current=null;}}
                     className={'sticky bottom-3 z-30 mx-auto mt-2 mb-2 flex h-24 min-h-24 w-[82%] max-w-[420px] shrink-0 md:static md:col-start-2 md:row-start-2 select-none flex-row items-center justify-center gap-3 rounded-[1.7rem] border-[3px] border-b-4 shadow-[inset_0_2px_5px_#ffffff22] transition touch-pan-y '+(isTalking?'border-red-300 bg-red-700 text-white':pttPending||isQueued?'border-amber-300 bg-amber-900 text-white':'border-emerald-400 bg-emerald-950 text-emerald-100')+' disabled:cursor-not-allowed disabled:opacity-40'}>
                     <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{(isTalking||isQueued||!pttPending)&&<span className="text-base font-extrabold tracking-widest">{isTalking?'EN EL AIRE':activeSpeaker && !pttPending?'OCUPADO':'PULSA Y HABLA'}</span>}{isTalking&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}</span>
                   </button>
@@ -2015,13 +2056,16 @@ export const LBComunica: React.FC = () => {
                     <div className="space-y-1">
                       {recordings.map((recording,index)=>(
                         <div key={recording.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 px-3 py-2 text-xs">
-                          <div className="min-w-0"><b>{recording.callsign}</b><span className="ml-2 text-slate-400">{new Date(recording.created_at).toLocaleString()}</span><span className="ml-2 text-slate-500">{formatDuration(recording.duration_ms)}</span></div>
-                          <button type="button" onClick={()=>{setPlayAll(false);playRecording(index);}} className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 px-2 py-1 text-emerald-200"><Play className="h-3 w-3"/>{playingIndex===index?'Reproduciendo':'Reproducir'}</button>
+                          <div className="flex min-w-0 items-center gap-2"><span aria-label={recording.is_listened?'Escuchado':'No escuchado'} title={recording.is_listened?'Escuchado':'No escuchado'} className={'h-2.5 w-2.5 shrink-0 rounded-full '+(recording.is_listened?'bg-emerald-400':'bg-red-500')}/><div className="min-w-0"><b>{recording.callsign}</b><span className="ml-2 text-slate-400">{new Date(recording.created_at).toLocaleString()}</span><span className="ml-2 text-slate-500">{formatDuration(recording.duration_ms)}</span></div></div>
+                          <div className="flex items-center gap-1">
+                            <button type="button" onClick={()=>{setPlayAll(false);playRecording(index);}} className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 px-2 py-1 text-emerald-200"><Play className="h-3 w-3"/>{playingIndex===index?'Reproduciendo':'Reproducir'}</button>
+                            {roomTxAdmin&&<button type="button" onClick={()=>void deleteRecording(recording)} aria-label="Borrar audio" title="Borrar audio" className="rounded-md border border-red-400/40 px-2 py-1 text-red-300 hover:bg-red-950/60">Borrar</button>}
+                          </div>
                         </div>
                       ))}
                     </div>
-                  ):<p className="py-3 text-center text-xs text-slate-400">Todavía no hay intervenciones guardadas en esta sala. Se conservarán siempre las cinco más recientes.</p>}
-                  <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3 w-3"/>Archivo privado para usuarios autorizados de esta sala. Limpieza diaria conservando los últimos cinco audios.</p>
+                  ):<p className="py-3 text-center text-xs text-slate-400">Todavía no hay intervenciones guardadas en esta sala. Se conservan durante siete días.</p>}
+                  <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3 w-3"/>Archivo privado de esta sala. Conservación de siete días; el administrador puede consultar todos los audios.</p>
                   </div>
                 </details>
               </div>
