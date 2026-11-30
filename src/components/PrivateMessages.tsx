@@ -3,6 +3,7 @@ import { ArrowLeft, MessageCircle, RefreshCw, Send, Inbox, Trash2, ShieldAlert, 
 import { supabase } from '../services/supabaseClient';
 import { parseDistanceShareImage } from '../services/distanceShare';
 import { DistanceShareMessage } from './DistanceShareMessage';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type PrivateMessage = {
   id: string;
@@ -524,13 +525,28 @@ export const PrivateMessages: React.FC = () => {
 
   return (
     <section ref={privateSectionRef} className={`min-w-0 overflow-hidden rounded-xl border border-violet-300 bg-violet-950 p-2.5 text-white sm:p-3 shadow-sm ${isOpen ? 'sm:col-span-3' : ''}`} aria-label="Mensajes privados">
-      <button type="button" onClick={() => setIsOpen((value) => !value)} className="flex min-h-[56px] w-full items-center gap-2 text-left" aria-expanded={isOpen}>
-        <span className="relative shrink-0 rounded-lg bg-violet-200 p-2 text-violet-950"><MessageCircle className="h-5 w-5" />
-          {(unreadTotal > 0 || deviceSyncNotifications.length > 0) && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-violet-950 bg-red-600 px-1 text-[10px] font-black text-white">{unreadTotal + deviceSyncNotifications.length > 99 ? '99+' : unreadTotal + deviceSyncNotifications.length}</span>}
-        </span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-violet-100">Mensajes privados</span></span>
-        <Inbox className="h-4 w-4 shrink-0 text-violet-200" />
-      </button>
+      <div className="flex items-center gap-2">
+        <InfoHelpButton
+          title="Mensajes privados"
+          highlight="Los mensajes se traducen automáticamente al idioma que tenga seleccionado cada usuario en su aplicación. Puedes escribir en tu propio idioma y comunicarte con operadores de otros países."
+          summary="Este apartado permite mantener conversaciones privadas con otros usuarios de LogBook, sin que los mensajes sean visibles para el resto de la comunidad."
+          steps={[
+            "Entra en Mensajes privados.",
+            "Busca o selecciona al usuario con el que deseas comunicarte.",
+            "Abre la conversación y escribe tu mensaje en tu propio idioma.",
+            "Envía el mensaje: el destinatario lo recibirá traducido al idioma que tenga seleccionado.",
+            "Las respuestas también se mostrarán en tu idioma seleccionado."
+          ]}
+          purpose="Te permite conversar, intercambiar información, coordinar contactos y comunicarte con operadores de otros países sin que el idioma sea una barrera."
+        />
+        <button type="button" onClick={() => setIsOpen((value) => !value)} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={isOpen}>
+          <span className="relative shrink-0 rounded-lg bg-violet-200 p-2 text-violet-950"><MessageCircle className="h-5 w-5" />
+            {(unreadTotal > 0 || deviceSyncNotifications.length > 0) && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-violet-950 bg-red-600 px-1 text-[10px] font-black text-white">{unreadTotal + deviceSyncNotifications.length > 99 ? '99+' : unreadTotal + deviceSyncNotifications.length}</span>}
+          </span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-violet-100">Mensajes privados</span></span>
+          <Inbox className="h-4 w-4 shrink-0 text-violet-200" />
+        </button>
+      </div>
       {!isOpen ? null : (
         <>
         <div className="mt-3 border-t border-violet-800 pt-3 grid grid-cols-1 md:grid-cols-[minmax(180px,0.75fr)_minmax(0,1.5fr)]">
