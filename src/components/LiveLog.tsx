@@ -495,32 +495,33 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   });
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setIsExpanded((expanded) => { if (!expanded) setShareLanguage('auto'); return !expanded; })}
-        aria-expanded={isExpanded}
-        className="lb-main-section-toggle flex min-h-[56px] w-full items-center justify-between gap-3 px-2 py-2.5 sm:px-3 text-left hover:bg-slate-800/70 transition-colors"
-      >
-        <span className="flex items-center gap-3">
-          <InfoHelpButton
-            title="Archivo de log"
-            summary="Aquí se conservan los contactos registrados en tu Libro de Guardia y los registros de actividades o concursos que hayas finalizado."
-            steps={[
-              'Abre el archivo para consultar tus contactos y cambia entre Radioafición y 11m para ver cada lista por separado.',
-              'Utiliza la búsqueda y los filtros de banda y modo para localizar un contacto.',
-              'Desde las acciones de cada QSO puedes generar o compartir una eQSL, responder, editar los datos de contacto o eliminar el registro.',
-              'Puedes importar y exportar tus contactos en formatos compatibles, como ADIF, CSV y Excel. Los registros de concursos también permiten exportar Cabrillo.',
-              'Al finalizar una actividad LLOTA o un concurso, sus contactos quedan guardados en el archivo correspondiente para consultarlos y exportarlos.'
-            ]}
-            purpose="El Archivo de log te permite revisar, organizar, compartir y conservar tus contactos y las actividades que has completado."
-          />
-          <span className="p-2 bg-amber-500/10 text-amber-400 rounded-xl"><Radio className="w-5 h-5" /></span>
-          <span className="text-base font-bold text-white tracking-wide">ARCHIVO DE LOG</span>
-          <span className="text-xs text-slate-400">({qsos.length})</span>
-        </span>
-        <span className="text-slate-300 text-xl leading-none" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
-      </button>
+    <div className="lb-main-section-shell bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+      <div className="lb-main-section-row">
+        <InfoHelpButton
+          title="Archivo de log"
+          summary="Aquí se conservan los contactos registrados en tu Libro de Guardia y los registros de actividades o concursos que hayas finalizado."
+          steps={[
+            'Abre el archivo para consultar tus contactos y cambia entre Radioafición y 11m para ver cada lista por separado.',
+            'Utiliza la búsqueda y los filtros de banda y modo para localizar un contacto.',
+            'Desde las acciones de cada QSO puedes generar o compartir una eQSL, responder, editar los datos de contacto o eliminar el registro.',
+            'Puedes importar y exportar tus contactos en formatos compatibles, como ADIF, CSV y Excel. Los registros de concursos también permiten exportar Cabrillo.',
+            'Al finalizar una actividad LLOTA o un concurso, sus contactos quedan guardados en el archivo correspondiente para consultarlos y exportarlos.'
+          ]}
+          purpose="El Archivo de log te permite revisar, organizar, compartir y conservar tus contactos y las actividades que has completado."
+        />
+        <button
+          type="button"
+          onClick={() => setIsExpanded((expanded) => { if (!expanded) setShareLanguage('auto'); return !expanded; })}
+          aria-expanded={isExpanded}
+          className="lb-main-section-toggle flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="lb-main-section-icon rounded-xl p-2"><Radio className="w-5 h-5" /></span>
+            <span className="min-w-0 text-base font-bold tracking-wide">ARCHIVO DE LOG ({qsos.length})</span>
+          </span>
+          <span className="text-xl leading-none" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
+        </button>
+      </div>
       {isExpanded && (
       <div className="p-5 sm:p-6 pt-0">
       {/* Barra superior de Live Log */}

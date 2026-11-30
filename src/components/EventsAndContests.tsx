@@ -393,8 +393,8 @@ export const EventsAndContests: React.FC = () => {
   }, [displayEvents, sharedEventId, loading, isExpanded, safeCurrentPage]);
 
   return (
-    <section className="mb-3">
-      <div className="flex items-center gap-2">
+    <section className="lb-main-section-shell mb-3">
+      <div className="lb-main-section-row">
         <InfoHelpButton
           title="Eventos y concursos"
           summary="Consultá actividades y concursos publicados para radioaficionados y operadores de 11 metros. La agenda permite distinguir publicaciones nacionales e internacionales y consultar sus fechas, organizadores y fuentes oficiales."

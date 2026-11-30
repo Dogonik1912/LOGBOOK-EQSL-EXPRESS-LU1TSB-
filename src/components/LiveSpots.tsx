@@ -392,8 +392,8 @@ export const LiveSpots: React.FC = () => {
     setAdminStatus(`Se eliminaron ${Number(data) || 0} spot(s).`);
   };
 
-  return <section className="mb-5 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-md">
-    <div className="flex min-w-0 items-center gap-2 bg-slate-900 px-2">
+  return <section className="lb-main-section-shell mb-5 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-md">
+    <div className="lb-main-section-row">
       <InfoHelpButton
         title="SPOT EN VIVO"
         summary="Spot en vivo muestra la actividad de radio compartida por los usuarios, para que puedas descubrir contactos recientes y estaciones que están operando."

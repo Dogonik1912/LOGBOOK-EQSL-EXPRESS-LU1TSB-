@@ -298,8 +298,8 @@ export const PatentGenerator:React.FC=()=>{
  const returnHome=()=>{setOpen(false);setPreview(null);window.location.assign(APP_URL);};
  const download=()=>{if(!canvas.current)return;const a=document.createElement('a');a.download='patente-radio-'+call.toLowerCase()+'.png';a.href=canvas.current.toDataURL('image/png');a.click();window.setTimeout(returnHome,900);};
  const share=async()=>{if(!canvas.current){alert('Primero generá la patente.');return;}try{const language=shareLanguage==='auto'?getInitialAppLanguage():shareLanguage;const imageDataUrl=canvas.current.toDataURL('image/png');const response=await fetch('/api/patent-share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageDataUrl})});const raw=await response.text();let result:any;try{result=JSON.parse(raw);}catch{throw new Error(`El servidor de patentes respondió de forma inesperada (HTTP ${response.status}). Probá nuevamente en unos minutos.`);}if(!response.ok||!result.id)throw new Error(result.error||'No se pudo preparar el enlace de la patente.');const patentUrl=APP_URL+'?patent='+encodeURIComponent(result.id);const shareText=buildPatentShareText(language,patentUrl);window.location.assign('https://wa.me/?text='+encodeURIComponent(shareText));}catch(e){if(e instanceof DOMException&&e.name==='AbortError')return;alert(e instanceof Error?e.message:'No se pudo compartir la patente. Volvé a intentarlo.');}};
- return <section className="w-full px-3 sm:px-6 lg:px-8 pb-5">
-  <div className="flex items-center gap-2">
+ return <section className="lb-main-section-shell w-full px-3 sm:px-6 lg:px-8 pb-5">
+  <div className="lb-main-section-row">
    <InfoHelpButton
     title="Generador de patentes"
     summary="Creá una patente gráfica de radio con tu indicativo o SD, el país o territorio y un texto opcional. Después podés descargarla como imagen o compartirla por WhatsApp."
@@ -312,7 +312,7 @@ export const PatentGenerator:React.FC=()=>{
     ]}
     purpose="Preparar una patente personalizada para identificar tu estación y compartirla con otros operadores."
    />
-   <button type="button" onClick={()=>{setShareLanguage('auto');setOpen(true);}} className="lb-main-section-toggle min-w-0 flex-1 min-h-[56px] rounded-xl border border-sky-300 bg-slate-900 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-slate-800"><span className="inline-flex items-center justify-center gap-2"><Award size={20}/> GENERADOR DE PATENTES</span></button>
+   <button type="button" onClick={()=>{setShareLanguage('auto');setOpen(true);}} aria-expanded={open} className="lb-main-section-toggle min-w-0 flex-1 text-center font-extrabold tracking-wide"><span className="inline-flex items-center justify-center gap-2"><Award size={20}/> GENERADOR DE PATENTES</span></button>
   </div>
   {open&&<div className="mt-3 rounded-2xl border border-sky-200 bg-white p-4 shadow-lg">
    <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-extrabold text-slate-900">Generador de patentes de radio</h2><button onClick={()=>{setOpen(false);setPreview(null);}} aria-label="Cerrar"><X/></button></div>

@@ -99,8 +99,8 @@ export const UserDirectory: React.FC = () => {
   };
 
   return (
-    <section className="w-full px-3 sm:px-6 lg:px-8 pb-5" aria-label="Directorio de usuarios">
-      <div className="flex items-center gap-2">
+    <section className="lb-main-section-shell w-full px-3 sm:px-6 lg:px-8 pb-5" aria-label="Directorio de usuarios">
+      <div className="lb-main-section-row">
         <InfoHelpButton
           title="Directorio de usuarios"
           summary="Encontrá operadores registrados en LogBook eQSL EXPRESS y consultá su país, indicativo o SD y si tienen Grid Locator informado."
@@ -116,7 +116,7 @@ export const UserDirectory: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="lb-main-section-toggle flex min-w-0 flex-1 min-h-[56px] items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-800 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-violet-900"
+          className="lb-main-section-toggle flex min-w-0 flex-1 items-center justify-center gap-2 text-center font-extrabold tracking-wide"
           aria-expanded={open}
         >
           <Users size={20} />

@@ -1937,7 +1937,7 @@ export const LBComunica: React.FC = () => {
 
   return (
     <>
-      <div className="mb-2 flex min-w-0 items-center gap-2">
+      <div className="lb-main-section-row mb-2">
         <InfoHelpButton
           title="LB COMUNICACION"
           summary="LB COMUNICACION te permite hablar en directo con otros operadores de LogBook mediante salas de voz separadas para Radioaficionados y 11 Metros."
@@ -1951,7 +1951,7 @@ export const LBComunica: React.FC = () => {
           purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas y un historial de las transmisiones."
         />
         <button type="button" onClick={()=>openRoom()}
-          className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-lg border border-emerald-300 bg-gradient-to-r from-emerald-950 via-teal-900 to-cyan-900 px-3 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-emerald-300 sm:text-sm"
+          className="lb-main-section-toggle flex min-w-0 flex-1 flex-col items-center justify-center text-center text-xs font-semibold sm:text-sm"
           aria-label="LB COMUNICACION, pulsa y habla">
           <span className="inline-flex items-center gap-2"><Headphones className="h-5 w-5 shrink-0"/>LB COMUNICACION</span>
           <span className="mt-0.5 text-xs font-semibold sm:text-sm">pulsa y habla</span>

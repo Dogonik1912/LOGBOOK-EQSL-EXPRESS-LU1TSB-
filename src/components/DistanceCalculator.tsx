@@ -499,8 +499,8 @@ export const DistanceCalculator: React.FC = () => {
   };
 
   return <>
-    <section className="mb-5 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-md">
-      <div className="flex items-center gap-2 bg-slate-900 px-3 py-2.5">
+    <section className="lb-main-section-shell mb-5 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-md">
+      <div className="lb-main-section-row">
         <InfoHelpButton
           title="Calculador de distancia"
           summary="Calculá la distancia en línea recta y el rumbo entre tu estación y cualquier lugar del mundo. El mapa permite elegir el destino directamente o buscar una localidad."
@@ -513,7 +513,7 @@ export const DistanceCalculator: React.FC = () => {
           ]}
           purpose="Conocer rápidamente la distancia y dirección aproximadas entre tu estación y otra ubicación, y compartir esa medición."
         />
-        <button type="button" onClick={() => setOpen(true)} className="lb-main-section-toggle flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left text-white hover:bg-slate-800/80">
+        <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-2 text-left">
           <Calculator className="h-5 w-5 shrink-0 text-cyan-300" />
           <span className="text-sm font-bold sm:text-base">CALCULADOR DE DISTANCIA</span>
         </button>

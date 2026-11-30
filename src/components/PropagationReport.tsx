@@ -742,8 +742,8 @@ export const PropagationReport: React.FC = () => {
   };
 
   return (
-    <section lang={uiLanguage} className="relative mx-auto my-4 w-full max-w-6xl overflow-hidden rounded-[26px] border border-slate-700/70 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] text-white shadow-[0_24px_80px_rgba(2,8,23,0.48)]">
-      <div className="flex items-center gap-2 border-b border-white/10 bg-gradient-to-r from-[#12365c] via-[#132b4d] to-[#30204e] px-3 py-2 sm:px-4">
+    <section lang={uiLanguage} className="lb-main-section-shell relative mx-auto my-4 w-full max-w-6xl overflow-hidden rounded-[26px] border border-slate-700/70 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] text-white shadow-[0_24px_80px_rgba(2,8,23,0.48)]">
+      <div className="lb-main-section-row">
         <InfoHelpButton
           title="Centro mundial de propagación"
           summary="Consultá las condiciones de propagación y la actividad solar, observá reportes de recepción DX y revisá mapas y datos que ayudan a conocer cómo se comportan las bandas."

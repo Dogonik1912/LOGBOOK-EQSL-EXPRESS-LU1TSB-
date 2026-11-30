@@ -200,8 +200,8 @@ export function SDRSmart() {
     setFrequency(bands[index].frequency.toFixed(3));
   };
 
-  return <section className="my-4 min-w-0 overflow-hidden rounded-2xl border border-cyan-300 bg-slate-950 text-white shadow-sm" aria-label="LogBook SDR Smart">
-    <div className="flex items-center gap-2 bg-gradient-to-r from-slate-900 to-cyan-950 px-3 py-2.5">
+  return <section className="lb-main-section-shell my-4 min-w-0 overflow-hidden rounded-2xl border border-cyan-300 bg-slate-950 text-white shadow-sm" aria-label="LogBook SDR Smart">
+    <div className="lb-main-section-row">
       <InfoHelpButton
         title="SDR LogBook eQSL EXPRESS"
         summary="Escuchá receptores de radio definidos por operadores de distintas partes del mundo y observá en directo el espectro y la cascada cuando el receptor lo permite."

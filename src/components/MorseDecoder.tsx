@@ -105,8 +105,8 @@ export function MorseDecoder() {
   const toggleOpen=()=>{if(open&&active)stop();setOpen(value=>!value);if(!open)setStatus(t.idle);};
   const closePanel=()=>{if(active)stop();setOpen(false);};
 
-  return <section className="my-4" data-no-translate>
-    <div className="mb-2 flex items-center gap-2">
+  return <section className="lb-main-section-shell my-4" data-no-translate>
+    <div className="lb-main-section-row">
       <InfoHelpButton
         title="Decodificador Morse (CW)"
         summary="El decodificador escucha la señal de telegrafía CW captada por el micrófono del teléfono y muestra el código recibido y su conversión a texto. El procesamiento se realiza en el propio dispositivo."

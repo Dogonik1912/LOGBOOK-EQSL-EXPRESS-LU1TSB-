@@ -681,8 +681,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     ? llotaReferences.filter((item) => `${item.code} ${item.name} ${item.country}`.toLocaleLowerCase().includes(llotaSearch.trim().toLocaleLowerCase())).slice(0, 25)
     : [];
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl mb-6 overflow-hidden">
-      <div className="flex items-center gap-2 px-2 sm:px-3">
+    <div className="lb-main-section-shell bg-slate-900 border border-slate-800 rounded-2xl shadow-xl mb-6 overflow-hidden">
+      <div className="lb-main-section-row">
         <InfoHelpButton
           title="LIBRO DE GUARDIA"
           summary="El Libro de Guardia permite registrar y consultar tus contactos de radio (QSO), manteniendo un historial ordenado de tus comunicaciones."

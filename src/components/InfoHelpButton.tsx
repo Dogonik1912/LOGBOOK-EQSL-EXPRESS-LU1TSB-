@@ -18,7 +18,7 @@ export const InfoHelpButton: React.FC<Props> = ({ title, summary, steps, purpose
         onClick={() => setOpen(true)}
         aria-label={`Información de ${title}`}
         title={`Ayuda: ${title}`}
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-400/70 bg-slate-800 text-slate-100 shadow-sm transition hover:border-cyan-300 hover:bg-slate-700 hover:text-cyan-200 focus:outline-none focus:ring-2 focus:ring-cyan-300"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-400/70 bg-slate-800 text-slate-100 shadow-sm transition hover:border-cyan-300 hover:bg-slate-700 hover:text-cyan-200 focus:outline-none focus:ring-2 focus:ring-cyan-300"
       >
         <Info className="h-[17px] w-[17px]" aria-hidden="true" />
       </button>

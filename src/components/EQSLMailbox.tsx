@@ -378,8 +378,8 @@ export const EQSLMailbox: React.FC = () => {
     if (next) void loadInbox();
   };
 
-  return <section className={`min-w-0 rounded-xl border border-amber-400/60 bg-slate-900 p-2.5 sm:p-3 ${open ? 'sm:col-span-3' : ''}`}>
-    <div className="flex items-center gap-2">
+  return <section className={`lb-main-section-shell min-w-0 rounded-xl border border-amber-400/60 bg-slate-900 p-2.5 sm:p-3 ${open ? 'sm:col-span-3' : ''}`}>
+    <div className="lb-main-section-row">
       <InfoHelpButton
         title="eQSL POST"
         summary="eQSL POST permite enviar, recibir, consultar y compartir tarjetas electrónicas de confirmación de contactos de radio."
