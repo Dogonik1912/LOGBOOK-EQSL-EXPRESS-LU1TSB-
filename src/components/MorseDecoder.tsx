@@ -158,7 +158,7 @@ export function MorseDecoder() {
       <div aria-live="polite" className="min-h-24 whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-lg leading-relaxed text-slate-900">{decoded||'…'}</div>
       <p className="mt-3 text-xs leading-relaxed text-slate-500">{t.tip}</p>
       <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-emerald-800"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{t.privacy}</p>
-      <div className="mt-4 border-t border-slate-200 pt-3"><button type="button" onClick={closePanel} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-200"><X className="h-4 w-4"/>{lang==='es'?'CERRAR':'CLOSE'}</button></div>
+      <div className="lb-panel-close-row"><button type="button" onClick={closePanel} className="lb-panel-close"><X className="h-4 w-4"/>{lang==='es'?'CERRAR':'CLOSE'}</button></div>
     </div>}
   </section>;
 }
