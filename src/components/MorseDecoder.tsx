@@ -124,10 +124,10 @@ export function MorseDecoder() {
         <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">DECODIFICADOR MORSE (CW)</span><span className="lb-main-section-chevron text-xs font-semibold">{open?'−':'+'}</span>
       </button>
     </div>
-    {open&&<div className="rounded-2xl border border-cyan-300 bg-white p-4 shadow-sm">
+    {open&&<div className="rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-sm">
       <div className="mb-4 flex items-center gap-3">
         <div className="rounded-xl bg-cyan-100 p-2 text-cyan-800"><AudioLines className="h-5 w-5"/></div>
-        <div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-slate-900">{label[language]||label.es}</h2><p className="text-xs text-slate-600">CW · Micrófono del teléfono · Procesamiento local</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-white">{label[language]||label.es}</h2><p className="text-xs text-slate-300">CW · Micrófono del teléfono · Procesamiento local</p></div>
         <span className={'rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide '+(active?'bg-emerald-100 text-emerald-800':'bg-slate-100 text-slate-600')}>{active?t.receiving:t.monitoring}</span>
       </div>
       <MorseTextTrainer language={language} activeCallsign={activeCallsign} />
@@ -137,20 +137,20 @@ export function MorseDecoder() {
         <button type="button" onClick={clear} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-50"><Trash2 className="h-4 w-4"/>{t.clear}</button>
         <button type="button" onClick={copyText} disabled={!decoded} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-slate-700 disabled:opacity-40"><Copy className="h-4 w-4"/>{copied?t.copied:t.copy}</button>
       </div>
-      <p role="status" className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{status||t.idle}</p>
+      <p role="status" className="mb-3 rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-200">{status||t.idle}</p>
       <div className="mb-4 grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-slate-900 p-3 text-white"><div className="mb-1 flex items-center gap-1.5 text-xs text-slate-300"><Gauge className="h-3.5 w-3.5"/>{t.speed}</div><div className="text-2xl font-bold tabular-nums">{stats?(adaptive?stats.adaptiveWpm:stats.wpm):'—'} <span className="text-xs font-medium text-slate-300">WPM</span></div></div>
         <div className="rounded-xl bg-slate-900 p-3 text-white"><div className="mb-1 flex items-center gap-1.5 text-xs text-slate-300"><Activity className="h-3.5 w-3.5"/>{t.signal}</div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-700"><div className="h-full rounded-full bg-emerald-400 transition-all" style={{width:(Math.min(100,Math.max(0,(stats?.envelopeLevel||0)*500)))+'%'}}/></div><div className="mt-1 text-xs text-slate-300">{!stats||stats.snrDb===null?'—':stats.snrDb.toFixed(1)+' dB'} · {t.snr}</div></div>
       </div>
-      <div className="space-y-3 rounded-xl border border-slate-200 p-3">
-        <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-800"><span>{t.frequency}</span><span className="font-mono tabular-nums">{frequency} Hz</span></label>
+      <div className="space-y-3 rounded-xl border border-slate-700 bg-slate-900 p-3">
+        <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-200"><span>{t.frequency}</span><span className="font-mono tabular-nums">{frequency} Hz</span></label>
         <input aria-label={t.frequency} className="w-full accent-cyan-700" type="range" min="300" max="1500" step="25" value={frequency} onChange={e=>setFrequency(Number(e.target.value))}/>
         <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-800"><span>{t.bandwidth}</span><span className="font-mono tabular-nums">{bandwidth} Hz</span></label>
         <input aria-label={t.bandwidth} className="w-full accent-cyan-700" type="range" min="40" max="250" step="10" value={bandwidth} onChange={e=>setBandwidth(Number(e.target.value))}/>
         <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-800"><span>{t.sensitivity}</span><span className="font-mono tabular-nums">{squelch}%</span></label>
         <input aria-label={t.sensitivity} className="w-full accent-cyan-700" type="range" min="0" max="100" step="5" value={squelch} onChange={e=>setSquelch(Number(e.target.value))}/>
         <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-800"><span>{t.auto}</span><input type="checkbox" className="h-5 w-5 accent-emerald-600" checked={adaptive} onChange={e=>setAdaptive(e.target.checked)}/></label>
-        {!adaptive&&<label className="flex items-center justify-between gap-3 text-sm text-slate-700"><span>{t.manual}</span><span className="font-mono">{manualWpm} WPM</span><input className="w-28 accent-cyan-700" type="range" min="5" max="60" step="1" value={manualWpm} onChange={e=>setManualWpm(Number(e.target.value))}/></label>}
+        {!adaptive&&<label className="flex items-center justify-between gap-3 text-sm text-slate-300"><span>{t.manual}</span><span className="font-mono">{manualWpm} WPM</span><input className="w-28 accent-cyan-700" type="range" min="5" max="60" step="1" value={manualWpm} onChange={e=>setManualWpm(Number(e.target.value))}/></label>}
       </div>
       <label className="mb-1 mt-4 block text-xs font-bold uppercase tracking-wide text-slate-500">{t.morse}</label>
       <div className="min-h-12 break-all rounded-lg bg-slate-950 p-3 font-mono text-lg tracking-widest text-emerald-300">{code||stats?.partialSymbol||'· · ·'}</div>
