@@ -73,10 +73,37 @@ export const Header: React.FC<HeaderProps> = ({
     };
     const handleOffline = () => setAppUpdateState('offline');
     const handleOnline = () => setAppUpdateState(registration?.waiting ? 'pending' : 'current');
+    const checkPublishedAssets = async () => {
+      if (!navigator.onLine || disposed) return;
+      try {
+        const response = await fetch(`/index.html?lb_update_check=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) return;
+        const html = await response.text();
+        const latestDocument = new DOMParser().parseFromString(html, 'text/html');
+        const selector = 'script[type="module"][src], link[rel="stylesheet"][href]';
+        const signature = (source: Document) => Array.from(source.querySelectorAll(selector))
+          .map((element) => element instanceof HTMLScriptElement ? element.src : (element as HTMLLinkElement).href)
+          .filter(Boolean)
+          .map((value) => new URL(value, window.location.origin).pathname)
+          .sort()
+          .join('|');
+        const latest = signature(latestDocument);
+        const current = signature(document);
+        if (latest && current && latest !== current) setAppUpdateState('pending');
+      } catch {
+        // A temporary check failure must not interrupt the current session.
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void checkPublishedAssets();
+    };
 
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
+    void checkPublishedAssets();
+    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 5 * 60 * 1000);
     navigator.serviceWorker.ready.then((readyRegistration) => {
       if (disposed) return;
       registration = readyRegistration;
@@ -94,6 +121,8 @@ export const Header: React.FC<HeaderProps> = ({
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.clearInterval(publishedAssetCheckInterval);
     };
   }, []);
 
