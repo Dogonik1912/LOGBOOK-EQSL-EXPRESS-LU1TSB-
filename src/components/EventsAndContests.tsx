@@ -4,6 +4,7 @@ import { supabase } from '../services/supabaseClient';
 import { countryForCallsign, flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { resolveShareLanguage, translateShareText, type AppLanguage } from '../services/appLanguage';
 import { ShareLanguageSelector } from './ShareLanguageSelector';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type StationType = 'ham' | '11m';
 type EventScope = 'national' | 'international';
@@ -393,10 +394,24 @@ export const EventsAndContests: React.FC = () => {
 
   return (
     <section className="mb-3">
-      <button type="button" onClick={() => setIsExpanded((value) => !value)} aria-expanded={isExpanded} className="inline-flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-1.5 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:text-sm">
-        <span className="inline-flex items-center gap-2"><CalendarDays className="h-5 w-5 shrink-0" /> EVENTOS Y CONCURSOS</span>
-        <ChevronDown className={"h-4 w-4 shrink-0 transition-transform " + (isExpanded ? "rotate-180" : "")} />
-      </button>
+      <div className="flex items-center gap-2">
+        <InfoHelpButton
+          title="Eventos y concursos"
+          summary="Consultá actividades y concursos publicados para radioaficionados y operadores de 11 metros. La agenda permite distinguir publicaciones nacionales e internacionales y consultar sus fechas, organizadores y fuentes oficiales."
+          steps={[
+            "Elegí si querés ver Radioaficionados o 11 metros, cuando tu cuenta tenga ambas identidades.",
+            "Seleccioná Eventos o Concursos y después Nacionales o Internacionales.",
+            "En la agenda nacional, elegí el país si necesitás consultar otro distinto del asociado a tu estación.",
+            "Abrí una publicación para revisar sus datos y acceder al reglamento o a la fuente oficial.",
+            "Usá Compartir para enviar una publicación o la agenda; podés elegir el idioma del mensaje."
+          ]}
+          purpose="Mantenerte informado sobre actividades y concursos de radio, encontrar sus condiciones y compartir la información con otros operadores."
+        />
+        <button type="button" onClick={() => setIsExpanded((value) => !value)} aria-expanded={isExpanded} className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer list-none items-center justify-between gap-1.5 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:text-sm">
+          <span className="inline-flex items-center gap-2"><CalendarDays className="h-5 w-5 shrink-0" /> EVENTOS Y CONCURSOS</span>
+          <ChevronDown className={"h-4 w-4 shrink-0 transition-transform " + (isExpanded ? "rotate-180" : "")} />
+        </button>
+      </div>
       {isExpanded && <div className="mt-2 overflow-hidden rounded-2xl border border-indigo-200 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white shadow-lg">
       <div className="border-b border-white/10 bg-white/5 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
