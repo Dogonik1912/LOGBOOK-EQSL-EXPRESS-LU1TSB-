@@ -463,6 +463,10 @@ export const LBComunica: React.FC = () => {
   const [queuePosition, setQueuePosition] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [roomTxLimitSeconds, setRoomTxLimitSeconds] = useState(60);
+  const [roomTxAdmin, setRoomTxAdmin] = useState(false);
+  const [roomTxSaving, setRoomTxSaving] = useState(false);
+  const [roomTxNotice, setRoomTxNotice] = useState('');
   const [pttMode, setPttMode] = useState<'hold'|'toggle'>(()=>{const saved=localStorage.getItem('lb_comunica_ptt_mode_v2')??localStorage.getItem('lb_comunica_ptt_mode');return saved==='hold'?'hold':'toggle';});
   const pttTouchGestureRef = useRef<{x:number;y:number;timer:ReturnType<typeof setTimeout>|null;cancelled:boolean}|null>(null);
   const [showConsent, setShowConsent] = useState(false);
@@ -722,6 +726,32 @@ export const LBComunica: React.FC = () => {
     if (error) throw error;
     if (!data?.ok) throw new Error(data?.reason || 'No se pudo completar la operación.');
     return data;
+  };
+
+  const saveRoomTxLimit = async (nextSeconds:number) => {
+    if (!roomTxAdmin || !supabase || !deviceToken) return;
+    setRoomTxSaving(true);
+    setPttError('');
+    try {
+      const {data,error} = await supabase.rpc('lb_voice_set_room_tx_limit',{
+        p_callsign:activeCallsign,p_token:deviceToken,p_room:room,p_seconds:nextSeconds,
+      });
+      if(error) throw error;
+      if(!data?.ok) throw new Error(data?.reason==='admin_required'?'Solo el administrador de esta sala puede cambiar el tiempo.':'No se pudo guardar el tiempo máximo.');
+      const seconds=Number(data.max_tx_seconds);
+      setRoomTxLimitSeconds(seconds);
+      const notice='El administrador modificó el tiempo a: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      setRoomTxNotice(notice);
+      const activeChannel=channelRef.current;
+      if(activeChannel) {
+        const status=await activeChannel.send({type:'broadcast',event:'room-settings',payload:{room,max_tx_seconds:seconds,updated_by:activeCallsign}});
+        if(status!=='ok') console.warn('LB COMUNICACION tiempo máximo: aviso no confirmado',status);
+      }
+    } catch(error) {
+      setPttError(error instanceof Error?error.message:'No se pudo guardar el tiempo máximo.');
+    } finally {
+      setRoomTxSaving(false);
+    }
   };
 
   const pushPreferenceKey = () => 'lb_comunica_push_' + room + '_' + deviceToken;
@@ -1181,7 +1211,7 @@ export const LBComunica: React.FC = () => {
       for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
       const data = await api('upload',{
         audio_base64: btoa(binary),
-        duration_ms: Math.min(30000,Math.round(duration)),
+        duration_ms: Math.min(180000,Math.round(duration)),
         mime_type: blob.type.split(';')[0] || 'audio/webm',
       });
       if (data.ok) {
@@ -1367,7 +1397,7 @@ export const LBComunica: React.FC = () => {
     const reportedSpeaker = String(data.active_callsign || '');
     setActiveSpeaker(queue_action === 'release' && reportedSpeaker === activeCallsign ? '' : reportedSpeaker);
     if (data.active_until) {
-      const seconds = Math.min(30,Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000)));
+      const seconds = Math.min(180,Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000)));
       setRemainingSeconds(seconds);
     } else setRemainingSeconds(0);
     if (data.status!=='transmitting' && (talkingRef.current || beginningRef.current)) endLocalAudio(true);
@@ -1560,6 +1590,7 @@ export const LBComunica: React.FC = () => {
     let mounted = true;
     let reconnectTimer: number | null = null;
     setConnection('connecting');
+    setRoomTxAdmin(false);
     setParticipants([]);
     const channel = client.channel('lb-comunica:'+room,{
       config:{presence:{key:deviceToken},broadcast:{self:false,ack:true}},
@@ -1612,6 +1643,13 @@ export const LBComunica: React.FC = () => {
           void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo actualizar el estado de la sala.'));
         }
       })
+      .on('broadcast',{event:'room-settings'},({payload}:{payload:any})=>{
+        if (!mounted || payload?.room!==room) return;
+        const seconds=Number(payload.max_tx_seconds);
+        if (![30,60,90,120,150,180].includes(seconds)) return;
+        setRoomTxLimitSeconds(seconds);
+        setRoomTxNotice('El administrador modificó el tiempo a: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
+      })
       .on('broadcast',{event:'archive-updated'},({payload}:{payload:any})=>{
         if(mounted && payload?.room===room && payload?.origin!==deviceToken) {
           void loadArchive();
@@ -1655,6 +1693,12 @@ export const LBComunica: React.FC = () => {
             // El botón PTT no espera permisos de micrófono ni consultas auxiliares.
             if (mounted) setConnection('connected');
             void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo consultar el estado de la sala.'));
+            void client.rpc('lb_voice_get_room_settings',{p_callsign:activeCallsign,p_token:deviceToken,p_room:room}).then(({data,error})=>{
+              if(!mounted || error || !data?.ok) return;
+              const seconds=Number(data.max_tx_seconds);
+              if([30,60,90,120,150,180].includes(seconds)) setRoomTxLimitSeconds(seconds);
+              setRoomTxAdmin(data.is_admin===true);
+            }).catch(error=>console.warn('LB COMUNICACION tiempo máximo:',error));
             void loadArchive();
             // Tareas auxiliares en segundo plano: nunca retrasan la aparición del PTT.
             void (async()=>{
@@ -1731,12 +1775,18 @@ export const LBComunica: React.FC = () => {
     };
   },[sessionActive,activeCallsign,deviceToken,room,channelGeneration]);
 
-  // El límite de 30 segundos se controla localmente sin consultar al servidor cada 1,5 s.
+  // El servidor fija el vencimiento del turno; el cliente solo muestra la cuenta regresiva.
   useEffect(() => {
     if (!isTalking) return;
     const timer=window.setInterval(()=>setRemainingSeconds(current=>Math.max(0,current-1)),1000);
     return ()=>window.clearInterval(timer);
   },[isTalking]);
+
+  useEffect(()=>{
+    if(!roomTxNotice) return;
+    const timer=window.setTimeout(()=>setRoomTxNotice(''),60000);
+    return ()=>window.clearTimeout(timer);
+  },[roomTxNotice]);
 
   useEffect(() => {
     if (isTalking && remainingSeconds<=0) void releaseTurn();
@@ -1900,6 +1950,16 @@ export const LBComunica: React.FC = () => {
                       <button type="button" aria-pressed={pttMode==='toggle'} onClick={()=>{if(talkingRef.current||beginningRef.current||pttIntentRef.current||isTalking||isQueued||pttPending)void releaseTurn();setPttMode('toggle');}} className={'min-h-10 rounded-full border px-2 py-2 text-[10px] font-bold transition-colors '+(pttMode==='toggle'?'border-emerald-200 bg-emerald-700 text-white shadow-[0_0_10px_#10b98166]':'border-white/20 bg-black/20 text-slate-300')}>ALTERNADO</button>
                     </div>
                   </div>
+                  {roomTxAdmin&&<div className="order-1 md:col-span-2 flex w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-emerald-100">
+                    <label className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-black tracking-wide">
+                      TIEMPO MÁXIMO POR TURNO
+                      <select aria-label="Tiempo máximo de transmisión" disabled={roomTxSaving||isTalking||isQueued||pttPending} value={String(roomTxLimitSeconds)} onChange={e=>void saveRoomTxLimit(Number(e.target.value))} className="rounded-md border border-emerald-300/40 bg-slate-950 px-2 py-1.5 text-xs font-bold text-white">
+                        {[30,60,90,120,150,180].map(seconds=><option key={seconds} value={seconds}>{seconds<60?seconds+' segundos':seconds%60===0?(seconds/60)+' minuto'+(seconds===60?'':'s'):(Math.floor(seconds/60)+' min 30 s')}</option>)}
+                      </select>
+                    </label>
+                    <span className="text-[9px] text-emerald-200">El cambio rige desde el próximo turno.</span>
+                  </div>}
+                  {roomTxNotice&&<div role="status" aria-live="polite" className="order-1 md:col-span-2 w-full rounded-lg border border-emerald-300/50 bg-emerald-800/90 px-3 py-2 text-center text-[11px] font-bold text-white">{roomTxNotice}</div>}
                   <button type="button" disabled={connection!=='connected'}
                     onClick={undefined}
                     onPointerDown={(e)=>{e.preventDefault();if(e.pointerType==='touch'){const gesture={x:e.clientX,y:e.clientY,timer:null as ReturnType<typeof setTimeout>|null,cancelled:false};pttTouchGestureRef.current=gesture;gesture.timer=setTimeout(()=>{if(pttTouchGestureRef.current!==gesture||gesture.cancelled)return;if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);},75);return;}if(pttMode==='toggle')togglePtt();else if(localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted')void requestTurn();else setShowConsent(true);}}
