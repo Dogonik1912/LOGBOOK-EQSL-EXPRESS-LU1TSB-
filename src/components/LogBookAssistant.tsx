@@ -15,6 +15,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       return Array.isArray(saved) ? saved.filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string').slice(-40).map(item => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: item.text, createdAt: String(item.createdAt || new Date().toISOString()) })) : [];
     } catch { return []; }
   });
+  const [memorySyncStatus, setMemorySyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
   const [learnings, setLearnings] = useState<AssistantLearning[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('logbook_assistant_learnings') || '[]');
@@ -42,15 +43,16 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const loadSharedAssistantMemory = async () => {
-    if (!supabase || !navigator.onLine) return;
+    if (!supabase || !navigator.onLine) { setMemorySyncStatus('local'); return; }
     const identity = getValidatedIdentity();
-    if (!identity.callsign || !identity.token) return;
+    if (!identity.callsign || !identity.token) { setMemorySyncStatus('local'); return; }
+    setMemorySyncStatus('syncing');
     try {
       const { data, error } = await supabase.rpc('logbook_assistant_memory_get', {
         p_callsign: identity.callsign,
         p_token: identity.token,
       });
-      if (error || !data?.ok) return;
+      if (error || !data?.ok) { setMemorySyncStatus('local'); return; }
       const sharedMessages = Array.isArray(data.messages) ? data.messages
         .filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string')
         .map((item: any) => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: String(item.text), createdAt: String(item.createdAt || new Date().toISOString()) })) as ChatMessage[] : [];
@@ -65,19 +67,22 @@ export function LogBookAssistant({ section }: { section: string }) {
       setMessages(mergedMessages);
       setLearnings(mergedLearnings);
       saveLocalAssistantCopy(mergedMessages, mergedLearnings);
+      setMemorySyncStatus('synced');
       if (mergedMessages.length > sharedMessages.length || mergedLearnings.length > sharedLearnings.length) {
         void saveSharedAssistantMemory(mergedMessages, mergedLearnings);
       }
     } catch (error) {
+      setMemorySyncStatus('local');
       console.warn('No se pudo sincronizar ahora la memoria de Mónica:', error);
     }
   };
 
   const saveSharedAssistantMemory = async (nextMessages: ChatMessage[], nextLearnings: AssistantLearning[]) => {
     saveLocalAssistantCopy(nextMessages, nextLearnings);
-    if (!supabase || !navigator.onLine) return false;
+    if (!supabase || !navigator.onLine) { setMemorySyncStatus('local'); return false; }
     const identity = getValidatedIdentity();
-    if (!identity.callsign || !identity.token) return false;
+    if (!identity.callsign || !identity.token) { setMemorySyncStatus('local'); return false; }
+    setMemorySyncStatus('syncing');
     try {
       const { data, error } = await supabase.rpc('logbook_assistant_memory_save', {
         p_callsign: identity.callsign,
@@ -86,11 +91,14 @@ export function LogBookAssistant({ section }: { section: string }) {
         p_learnings: nextLearnings.slice(-6),
       });
       if (error || !data?.ok) {
+        setMemorySyncStatus('local');
         console.warn('No se pudo guardar la memoria compartida de Mónica:', error || data?.reason);
         return false;
       }
+      setMemorySyncStatus('synced');
       return true;
     } catch (error) {
+      setMemorySyncStatus('local');
       console.warn('No se pudo guardar la memoria compartida de Mónica:', error);
       return false;
     }
@@ -295,7 +303,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
-            <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className="text-[10px] text-emerald-300">{supabase && getValidatedIdentity().callsign && getValidatedIdentity().token ? "Memoria sincronizada entre dispositivos" : "Memoria local hasta validar la identidad"}</p></div></div>
+            <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className={`text-[10px] ${memorySyncStatus === "synced" ? "text-emerald-300" : memorySyncStatus === "syncing" ? "text-cyan-300" : "text-amber-300"}`}>{memorySyncStatus === "synced" ? "Memoria sincronizada entre dispositivos" : memorySyncStatus === "syncing" ? "Sincronizando memoria…" : "Memoria local · sincronización pendiente"}</p></div></div>
             <button type="button" onClick={() => { setOpen(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
