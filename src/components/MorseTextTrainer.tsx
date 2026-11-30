@@ -251,7 +251,7 @@ export function MorseTextTrainer({language='es',activeCallsign=''}:Props) {
   const personalPractice=identity || (es?'tu indicativo':'your callsign');
   const callMessage=identity?'CQ CQ CQ DE '+identity:'CQ CQ CQ';
 
-  return <div className="mb-4 rounded-xl border border-cyan-200 bg-cyan-50/60 p-3">
+  return <div className="mb-4 rounded-xl border border-slate-700 bg-slate-900 p-3 text-white">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div><h3 className="font-bold text-slate-900">{es?'Aprende Morse de oído':'Learn Morse by ear'}</h3><p className="text-xs text-slate-600">{es?'Escucha, observa la señal y reconoce cada letra. Tu progreso se guarda por identidad.':'Listen, see the signal and recognise each character. Progress is saved per identity.'}</p></div>
       <div className="flex gap-1 rounded-lg bg-slate-200 p-1">
@@ -259,7 +259,7 @@ export function MorseTextTrainer({language='es',activeCallsign=''}:Props) {
         <button type="button" onClick={()=>setMode('convert')} className={'rounded-md px-3 py-1.5 text-xs font-bold '+(mode==='convert'?'bg-white text-cyan-800 shadow':'text-slate-600')}>{es?'Convertir':'Convert'}</button>
       </div>
     </div>
-    {mode==='learn'&&<div className="rounded-lg border border-cyan-200 bg-white p-3">
+    {mode==='learn'&&<div className="rounded-lg border border-slate-700 bg-slate-800 p-3 text-white">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="text-sm font-bold text-slate-800">{es?'Aprende Morse: dedica 10 minutos al día':'Learn Morse: practise 10 minutes a day'}</p><p className="text-xs text-slate-600">{es?'Sesiones completadas':'Completed sessions'}: <strong>{sessionCount}</strong> · {es?'Tiempo acumulado':'Total practice'}: {Math.floor(sessionTotalSeconds/60)} min</p></div>
         <div className="text-right"><div className="font-mono text-2xl font-black text-cyan-800">{String(Math.floor((600-sessionSeconds)/60)).padStart(2,'0')}:{String((600-sessionSeconds)%60).padStart(2,'0')}</div><p className="text-[10px] text-slate-500">{sessionRunning?(es?'Sesión en curso':'Session in progress'):(sessionSeconds>=600?(es?'Sesión completada':'Session completed'):(es?'10 minutos por sesión':'10 minutes per session'))}</p></div>
@@ -284,7 +284,7 @@ export function MorseTextTrainer({language='es',activeCallsign=''}:Props) {
     </div>:<div className="space-y-3">
       <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold uppercase tracking-wide text-cyan-900">{es?'Entrenamiento auditivo':'Listening practice'}</p><span className="text-[11px] text-slate-600">{courseComplete?(es?'Curso básico completado':'Basic course completed'):(es?('Etapa '+(progress.level+1)+' de '+GROUPS.length):('Stage '+(progress.level+1)+' of '+GROUPS.length))}</span></div>
       {!courseComplete&&<>
-        <div className="rounded-lg border border-cyan-200 bg-white p-3">
+        <div className="rounded-lg border border-slate-700 bg-slate-800 p-3 text-white">
           <p className="text-sm font-semibold text-slate-800">{progress.level===0?(es?'Primero vamos a aprender a distinguir C y Q. Escucha el tono y observa cómo se forma cada señal.':'First, learn to tell C and Q apart. Listen to the tone and watch how each signal is formed.'):(es?'Escucha la letra y reconoce su sonido. Mira los puntos y las rayas para reforzar la memoria.':'Listen to the character and recognise its sound. Use the dots and dashes to reinforce your memory.')}</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {[...currentGroup].map(letter=><div key={letter} className={'rounded-lg p-3 text-center '+(letter===challenge?'bg-slate-900 text-white':'bg-slate-100 text-slate-800')}>
