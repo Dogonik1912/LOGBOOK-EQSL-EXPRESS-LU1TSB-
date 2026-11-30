@@ -43,7 +43,7 @@ export default async function handler(req: any, res: any) {
       const audio = Buffer.from(audioBase64, 'base64');
       if (!audio.length || audio.length > MAX_AUDIO_BYTES) return res.status(413).json({ error: 'El audio supera el tamaño permitido.' });
       const prompt = 'Transcribí literalmente el audio en el idioma que se habla. Detectá automáticamente el idioma. Conservá indicativos de radio, letras, números, frecuencias y términos técnicos. Devolvé solamente la transcripción, sin comentarios.';
-      const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent?key=' + encodeURIComponent(key), {
+      const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: audio.toString('base64') } }] }] }),
       });
