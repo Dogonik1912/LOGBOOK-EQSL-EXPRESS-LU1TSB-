@@ -701,47 +701,71 @@ export const Header: React.FC<HeaderProps> = ({
       setAppUpdateState('offline');
       return;
     }
-    if (!('serviceWorker' in navigator)) {
-      setAppUpdateState('error');
-      return;
-    }
-    if (appUpdateState === 'ready') {
-      window.location.reload();
-      return;
-    }
 
     setAppUpdateBusy(true);
     setAppUpdateState('checking');
     try {
-      const registration = updateRegistrationRef.current || await navigator.serviceWorker.ready;
-      updateRegistrationRef.current = registration;
-      const activateWaitingWorker = () => {
-        if (!registration.waiting) return false;
-        reloadAfterControllerChangeRef.current = true;
-        registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
-        return true;
-      };
-
-      if (activateWaitingWorker()) return;
-
-      let timeoutId = 0;
-      try {
-        await Promise.race([
-          registration.update(),
-          new Promise<never>((_, reject) => {
-            timeoutId = window.setTimeout(() => reject(new Error('update-timeout')), 10000);
+      // Compare the versioned JS/CSS assets in the live HTML with those
+      // currently loaded. This detects app releases even when sw.js itself
+      // has not changed between deployments.
+      const response = await fetch(`/index.html?lb_update_check=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (!response.ok) throw new Error(`update-check-http-${response.status}`);
+      const latestHtml = await response.text();
+      const latestDocument = new DOMParser().parseFromString(latestHtml, 'text/html');
+      const assetSelector = 'script[type="module"][src], link[rel="stylesheet"][href]';
+      const getAssetSignature = (source: Document) =>
+        Array.from(source.querySelectorAll(assetSelector))
+          .map((element) => {
+            const value = element instanceof HTMLScriptElement ? element.src : (element as HTMLLinkElement).href;
+            return value ? new URL(value, window.location.origin).pathname : '';
           })
-        ]);
-      } finally {
-        if (timeoutId) window.clearTimeout(timeoutId);
-      }
+          .filter(Boolean)
+          .sort()
+          .join('|');
+      const latestSignature = getAssetSignature(latestDocument);
+      const currentSignature = getAssetSignature(document);
 
-      if (activateWaitingWorker()) return;
-      if (registration.installing) {
-        activateWhenInstalledRef.current = true;
-        setAppUpdateState('pending');
+      if (latestSignature && currentSignature && latestSignature !== currentSignature) {
+        setAppUpdateState('ready');
+        window.location.reload();
         return;
       }
+
+      if ('serviceWorker' in navigator) {
+        const registration = updateRegistrationRef.current || await navigator.serviceWorker.ready;
+        updateRegistrationRef.current = registration;
+        const activateWaitingWorker = () => {
+          if (!registration.waiting) return false;
+          reloadAfterControllerChangeRef.current = true;
+          registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
+          return true;
+        };
+
+        if (activateWaitingWorker()) return;
+
+        let timeoutId = 0;
+        try {
+          await Promise.race([
+            registration.update(),
+            new Promise<never>((_, reject) => {
+              timeoutId = window.setTimeout(() => reject(new Error('update-timeout')), 10000);
+            })
+          ]);
+        } finally {
+          if (timeoutId) window.clearTimeout(timeoutId);
+        }
+
+        if (activateWaitingWorker()) return;
+        if (registration.installing) {
+          activateWhenInstalledRef.current = true;
+          setAppUpdateState('pending');
+          return;
+        }
+      }
+
       setAppUpdateState('current');
     } catch (error) {
       console.warn('No se pudo comprobar la actualización de LogBook:', error);
