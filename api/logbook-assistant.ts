@@ -72,9 +72,10 @@ function shortText(value: string, max: number) {
 function isLogBookRelated(message: string, history: any[] = []): boolean {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const appTerms = /\b(logbook|e\s?qsl|qso|indicativo|radioaficionad\w*|11\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz)\b/i;
-  const nameQuestion = /\b(?:por\s+qu[eé]|porque|cu[aá]l\s+es\s+la\s+raz[oó]n|cu[aá]l\s+es\s+el\s+motivo|c[oó]mo\s+es\s+que)\b.{0,90}\b(?:te\s+llam[aá]s|te\s+llamas|te\s+pusieron|elegiste\s+(?:ese\s+)?nombre|tu\s+nombre|m[oó]nica)\b/i;
   const current = normalize(message);
-  if (appTerms.test(current) || nameQuestion.test(message)) return true;
+  const nameQuestion = /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|elegiste (?:ese )?nombre|tu nombre|monica)\b/i.test(current)
+    || /\b(?:quien|de donde|origen|historia)\b.{0,70}\b(?:te llaman|te pusieron|nombre|monica)\b/i.test(current);
+  if (appTerms.test(current) || nameQuestion) return true;
   return history.some(item => item?.role === 'user' && appTerms.test(normalize(String(item?.text || ''))))
     && current.length <= 100;
 }
@@ -196,10 +197,10 @@ export default async function handler(req: any, res: any) {
 
     // Respuestas deterministas: no dependen del modelo ni consumen cuota de IA.
     const asksNameOrigin =
-      /\b(?:por\s+qu[eé]|porque|cu[aá]l\s+es\s+la\s+raz[oó]n|cu[aá]l\s+es\s+el\s+motivo|c[oó]mo\s+es\s+que)\b.{0,90}\b(?:te\s+llam[aá]s|te\s+llamas|te\s+pusieron|elegiste\s+(?:ese\s+)?nombre|se\s+llama|tu\s+nombre|m[oó]nica)\b/i.test(message) ||
-      /\b(?:qui[eé]n|quien)\b.{0,55}\b(?:te\s+llam[oó]|te\s+puso\s+el\s+nombre|eligi[oó]\s+tu\s+nombre)\b/i.test(message) ||
-      /\b(?:de\s+d[oó]nde\s+(?:sale|viene|surge)|origen|historia)\b.{0,65}\b(?:nombre|m[oó]nica)\b/i.test(message) ||
-      /\b(?:nombre|m[oó]nica)\b.{0,65}\b(?:por\s+qu[eé]|origen|motivo|raz[oó]n)\b/i.test(message);
+      /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|elegiste (?:ese )?nombre|se llama|tu nombre|monica)\b/i.test(normalizedMessage) ||
+      /\b(?:quien)\b.{0,55}\b(?:te llamaron|te llaman|te pusieron el nombre|eligieron tu nombre)\b/i.test(normalizedMessage) ||
+      /\b(?:de donde (?:sale|viene|surge)|origen|historia)\b.{0,65}\b(?:nombre|monica)\b/i.test(normalizedMessage) ||
+      /\b(?:nombre|monica)\b.{0,65}\b(?:por que|origen|motivo|razon)\b/i.test(normalizedMessage);
     if (asksNameOrigin) {
       return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
     }
