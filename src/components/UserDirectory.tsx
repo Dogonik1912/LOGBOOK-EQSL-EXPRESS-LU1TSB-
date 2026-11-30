@@ -190,7 +190,7 @@ export const UserDirectory: React.FC = () => {
                 <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
                   {grouped.map(([country, countryUsers]) => (
                     <div key={country} className="overflow-hidden rounded-xl border border-slate-200">
-                      <div className="flex items-center justify-between gap-2 bg-slate-100 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2 bg-slate-800 px-3 py-2">
                         <span className="flex items-center gap-2 font-extrabold text-slate-800"><span className="text-xl">{countryUsers[0].flag}</span>{country}</span>
                         <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-900">{countryUsers.length}</span>
                       </div>
