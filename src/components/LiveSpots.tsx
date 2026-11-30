@@ -347,7 +347,7 @@ export const LiveSpots: React.FC = () => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'live_qso_spots' }, () => { void loadSpots(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'live_spot_grid_locators' }, () => { void loadGridLocators(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_qso_spot_weekly_winners' }, () => { void loadWeeklyWinnerAndVotes(); })
-      .subscribe((status) => setConnected(status === 'SUBSCRIBED'));
+      .subscribe();
     return () => { void client.removeChannel(channel); };
   }, []);
 
