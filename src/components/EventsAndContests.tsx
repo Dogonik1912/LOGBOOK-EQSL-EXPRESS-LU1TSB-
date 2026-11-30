@@ -530,9 +530,9 @@ export const EventsAndContests: React.FC = () => {
           <span className="inline-flex items-center gap-1"><RadioTower className="h-3 w-3" /> Datos por servidor · no requiere abrir la app para actualizar</span>
           <span>{lastUpdated ? `Última actualización: ${new Date(lastUpdated).toLocaleString()}` : 'Actualización pendiente'}</span>
         </div>
-        <div className="mt-3 flex flex-col-reverse gap-2 border-t border-white/10 pt-3 sm:flex-row">
-          <button type="button" onClick={() => setIsExpanded(false)} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-black text-white hover:bg-white/15">CERRAR</button>
-          <button type="button" onClick={() => void shareAgenda()} className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 text-xs font-black text-white shadow-sm hover:bg-emerald-600"><Share2 className="h-4 w-4" /> COMPARTIR AGENDA</button>
+        <div className="mt-3 flex flex-col-reverse items-end gap-2 border-t border-white/10 pt-3 sm:flex-row sm:justify-between">
+          <div className="lb-panel-close-row mt-0 w-full border-0 p-0 sm:w-auto"><button type="button" onClick={() => setIsExpanded(false)} className="lb-panel-close">CERRAR</button></div>
+          <button type="button" onClick={() => void shareAgenda()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 text-xs font-black text-white shadow-sm hover:bg-emerald-600"><Share2 className="h-4 w-4" /> COMPARTIR AGENDA</button>
         </div>
       </div>
       </div>}
