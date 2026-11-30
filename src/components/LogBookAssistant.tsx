@@ -15,7 +15,7 @@ function LogBookAssistant({ section }: { section: string }) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const language = typeof navigator !== 'undefined' ? (navigator.language || 'es') : 'es';
+  const language = typeof window !== 'undefined' ? (localStorage.getItem('app_language') || navigator.language || 'es') : 'es';
 
   useEffect(() => () => {
     try { recorderRef.current?.stop(); } catch { /* already stopped */ }
