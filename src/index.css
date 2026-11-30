@@ -125,18 +125,26 @@
 }
 /* Cierre de paneles: conserva el aspecto negro y dorado existente. */
 .lb-disclosure-close {
-  min-height: 2.5rem;
-  padding: 0.55rem 1.1rem;
-  border: 1px solid #b8860b;
-  border-radius: 0.65rem;
-  background: #050505;
-  color: #d4af37;
-  font-size: 0.75rem;
-  font-weight: 800;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 132px !important;
+  min-width: 132px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  padding: 0 .75rem !important;
+  border: 1px solid #f87171 !important;
+  border-radius: .65rem !important;
+  background: #dc2626 !important;
+  color: #fff !important;
+  font-size: .75rem !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
   text-transform: uppercase;
   transition: background-color 160ms ease;
 }
-.lb-disclosure-close:hover { background: #171717; }
+.lb-disclosure-close:hover { background: #b91c1c !important; }
 
 /* Aviso destacado de actualización disponible, sin alterar el tamaño del botón. */
 @keyframes lb-update-alert-pulse {
