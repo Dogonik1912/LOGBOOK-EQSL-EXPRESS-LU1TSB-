@@ -4,7 +4,7 @@ const MAX_ANSWER_CHARS = 300;
 const MODEL = '@cf/zai-org/glm-4.7-flash';
 const ASR_MODEL = '@cf/openai/whisper';
 const ALLOWED_MODES = new Set(['chat', 'transcribe', 'reformulate']);
-const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Adaptá la explicación al apartado actual y al nivel técnico que muestre la persona. Sé claro, amable, práctico y conciso. Cuando resuelvas una duda, resumí tanto la solución concreta como el aprendizaje útil que deja para futuras consultas; si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles: verificá que sigan siendo coherentes con la consulta actual. La respuesta final debe tener como máximo 300 caracteres.
+const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Adaptá la explicación al apartado actual y al nivel técnico que muestre la persona. Sé claro, amable, práctico y conciso. Cuando resuelvas una duda, resumí tanto la solución concreta como el aprendizaje útil que deja para futuras consultas y terminá preguntando «¿Se resolvió tu duda?»; si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles: verificá que sigan siendo coherentes con la consulta actual. La respuesta final debe tener como máximo 300 caracteres.
 
 Conocimiento funcional: LogBook sirve a radioaficionados (bandas y modos de radioafición) y operadores de 11 metros/27 MHz (indicativos SD/CB). Son categorías separadas: no mezcles sus libros, contactos ni eQSL. El Libro de Guardia registra QSO; eQSL envía y recibe tarjetas; Grid Locator mejora la precisión de distancias; Distancias calcula recorridos entre ubicaciones; Propagación/DX muestra condiciones y actividad; Chat y Mensajes permiten comunicación entre usuarios; LB COMUNICACION es comunicación de voz en salas separadas HAM/11m; Eventos y Concursos muestra actividades; Patentes genera tarjetas gráficas; Morse permite trabajar con código Morse; SDR permite abrir receptores remotos; Directorio permite localizar usuarios.
 
@@ -105,8 +105,12 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'La pregunta supera el máximo de 300 caracteres. Reformulala antes de enviarla.' });
     }
 
-    // Respuesta determinista: no depende del modelo ni consume cuota de IA.
-    const asksNameOrigin = /(?:por\s+qu[eé]|porque|por\s+qu[eé]\s+motivo|cu[aá]l\s+es\s+el\s+motivo).{0,55}(?:te\s+llam[aá]s|te\s+llamas|te\s+llamaron|se\s+llama|el\s+nombre\s+de\s+m[oó]nica|tu\s+nombre)|(?:por\s+qu[eé]|porque).{0,35}m[oó]nica.{0,35}(?:nombre|llama)|(?:nombre|llama).{0,35}m[oó]nica.{0,35}(?:por\s+qu[eé]|porque)/i.test(message);
+    // Respuestas deterministas: no dependen del modelo ni consumen cuota de IA.
+    const asksNameOrigin =
+      /\\b(?:por\\s+qu[eé]|porque|cu[aá]l\\s+es\\s+la\\s+raz[oó]n|cu[aá]l\\s+es\\s+el\\s+motivo|c[oó]mo\\s+es\\s+que)\\b.{0,90}\\b(?:te\\s+llam[aá]s|te\\s+llamas|te\\s+pusieron|elegiste\\s+(?:ese\\s+)?nombre|se\\s+llama|tu\\s+nombre|m[oó]nica)\\b/i.test(message) ||
+      /\\b(?:qui[eé]n|quien)\\b.{0,55}\\b(?:te\\s+llam[oó]|te\\s+puso\\s+el\\s+nombre|eligi[oó]\\s+tu\\s+nombre)\\b/i.test(message) ||
+      /\\b(?:de\\s+d[oó]nde\\s+(?:sale|viene|surge)|origen|historia)\\b.{0,65}\\b(?:nombre|m[oó]nica)\\b/i.test(message) ||
+      /\\b(?:nombre|m[oó]nica)\\b.{0,65}\\b(?:por\\s+qu[eé]|origen|motivo|raz[oó]n)\\b/i.test(message);
     if (asksNameOrigin) {
       return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
     }
@@ -115,6 +119,13 @@ export default async function handler(req: any, res: any) {
       role: item?.role === 'assistant' ? 'assistant' : 'user',
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
     })).filter((item: any) => item.content) : [];
+    const lastAssistantMessage = [...history].reverse().find((item: any) => item.role === 'assistant')?.content || '';
+    const confirmsResolution = /^(?:s[ií]|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|as[ií]\\s+es|resuelto|solucionado|ya\\s+est[aá]|claro|gracias|muchas\\s+gracias)[.!\\s😊👍❤️]*$/i.test(message);
+    const assistantAskedIfResolved = /(?:se\\s+resolvi[oó]|resolv[ií]\\s+tu\\s+duda|qued[oó]\\s+resuelta|te\\s+sirvi[oó]|pude\\s+ayudarte|qued[oó]\\s+claro|te\\s+qued[oó]\\s+claro)/i.test(lastAssistantMessage);
+    if (confirmsResolution && assistantAskedIfResolved) {
+      return res.status(200).json({ answer: 'No solo cuenta lo perdido sino también lo aprendido😊' });
+    }
+
     const fieldContext = String(req.body?.fieldContext || '').slice(0, 180);
     const learnedContext = typeof req.body?.learnedContext === 'string' ? req.body.learnedContext.slice(0, 1800) : '';
     const prompt = 'Idioma preferido: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '. Aprendizajes previos de consultas resueltas en este dispositivo (referencia orientativa, verificar pertinencia): ' + (learnedContext || 'ninguno') + '. Consulta: ' + message;
