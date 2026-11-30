@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapPin, Radio, RefreshCw, ExternalLink, Volume2, Waves, X } from 'lucide-react';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type KiwiReceiver = {
   id?: string;
@@ -200,11 +201,25 @@ export function SDRSmart() {
   };
 
   return <section className="my-4 min-w-0 overflow-hidden rounded-2xl border border-cyan-300 bg-slate-950 text-white shadow-sm" aria-label="LogBook SDR Smart">
-    <button type="button" onClick={() => { setOpen(value => { const next = !value; if (next && receivers.length === 0 && !loading) void loadDirectory(); return next; }); }} aria-expanded={open} className="flex min-h-[56px] w-full items-center gap-3 bg-gradient-to-r from-slate-900 to-cyan-950 px-3 py-2.5 text-left">
-      <span className="rounded-xl bg-cyan-300 p-2 text-slate-950"><Radio className="h-6 w-6" /></span>
-      <span className="min-w-0 flex-1"><strong className="block text-base">SDR LogBook eQSL EXPRESS</strong><span className="block text-xs text-cyan-100">Receptores remotos · espectro y cascada en directo</span></span>
-      <Waves className="h-5 w-5 text-cyan-200" />
-    </button>
+    <div className="flex items-center gap-2 bg-gradient-to-r from-slate-900 to-cyan-950 px-3 py-2.5">
+      <InfoHelpButton
+        title="SDR LogBook eQSL EXPRESS"
+        summary="Escuchá receptores de radio definidos por operadores de distintas partes del mundo y observá en directo el espectro y la cascada cuando el receptor lo permite."
+        steps={[
+          "Abrí el apartado y elegí una banda de las disponibles.",
+          "Permití el acceso a tu ubicación si querés ordenar los receptores por cercanía; también podés continuar sin compartirla.",
+          "Seleccioná un receptor de la lista o buscá por nombre, ubicación o dirección.",
+          "Cuando el receptor admita reproducción dentro de LogBook, escuchá y observá su espectro. Si no puede mostrarse dentro de la app, abrilo directamente desde el enlace.",
+          "Para silenciar el audio de un receptor externo, utilizá el control de volumen o silencio de ese propio receptor."
+        ]}
+        purpose="Explorar señales recibidas por estaciones SDR remotas, comparar la actividad de distintas bandas y conocer receptores disponibles en el mundo."
+      />
+      <button type="button" onClick={() => { setOpen(value => { const next = !value; if (next && receivers.length === 0 && !loading) void loadDirectory(); return next; }); }} aria-expanded={open} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left text-white">
+        <span className="rounded-xl bg-cyan-300 p-2 text-slate-950"><Radio className="h-6 w-6" /></span>
+        <span className="min-w-0 flex-1"><strong className="block text-base">SDR LogBook eQSL EXPRESS</strong><span className="block text-xs text-cyan-100">Receptores remotos · espectro y cascada en directo</span></span>
+        <Waves className="h-5 w-5 text-cyan-200" />
+      </button>
+    </div>
     {open && <div className="space-y-4 p-3 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-cyan-100"><span>Banda</span><select value={bandIndex} onChange={event => selectBand(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white">{bands.map((band, index) => <option key={band.label} value={index}>{band.label}</option>)}</select></label>
