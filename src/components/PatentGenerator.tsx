@@ -3,6 +3,7 @@ import { Award, Download, Share2, X } from 'lucide-react';
 import { countryForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { getInitialAppLanguage, type AppLanguage } from '../services/appLanguage';
 import { ShareLanguageSelector } from './ShareLanguageSelector';
+import { InfoHelpButton } from './InfoHelpButton';
 
 const countries = [
  ['AR','🇦🇷 Argentina'],['BR','🇧🇷 Brasil'],['PT','🇵🇹 Portugal'],['ES','🇪🇸 España'],['US','🇺🇸 Estados Unidos'],['GB','🇬🇧 Reino Unido'],['FR','🇫🇷 Francia'],['DE','🇩🇪 Alemania'],['IT','🇮🇹 Italia'],['NL','🇳🇱 Países Bajos'],['PL','🇵🇱 Polonia'],['RU','🇷🇺 Rusia'],['UA','🇺🇦 Ucrania'],['CN','🇨🇳 China'],['JP','🇯🇵 Japón'],['KR','🇰🇷 Corea del Sur'],['IN','🇮🇳 India'],['TR','🇹🇷 Turquía'],['SE','🇸🇪 Suecia'],['NO','🇳🇴 Noruega'],['DK','🇩🇰 Dinamarca'],['FI','🇫🇮 Finlandia'],['CZ','🇨🇿 Chequia'],['GR','🇬🇷 Grecia'],['RO','🇷🇴 Rumania'],['HU','🇭🇺 Hungría'],['CA','🇨🇦 Canadá'],['AU','🇦🇺 Australia'],['NZ','🇳🇿 Nueva Zelanda'],['CL','🇨🇱 Chile'],['UY','🇺🇾 Uruguay'],['PE','🇵🇪 Perú'],['BO','🇧🇴 Bolivia'],['PY','🇵🇾 Paraguay'],['CO','🇨🇴 Colombia'],['VE','🇻🇪 Venezuela'],['EC','🇪🇨 Ecuador'],['GT','🇬🇹 Guatemala'],['CR','🇨🇷 Costa Rica'],['HN','🇭🇳 Honduras'],['SV','🇸🇻 El Salvador'],['NI','🇳🇮 Nicaragua'],['MX','🇲🇽 México'],['ZA','🇿🇦 Sudáfrica'],['IS','🇮🇸 Islandia'],['IE','🇮🇪 Irlanda'],['CH','🇨🇭 Suiza'],['AT','🇦🇹 Austria'],['BE','🇧🇪 Bélgica'],['BG','🇧🇬 Bulgaria'],['HR','🇭🇷 Croacia'],['SI','🇸🇮 Eslovenia'],['SK','🇸🇰 Eslovaquia'],['LT','🇱🇹 Lituania'],['LV','🇱🇻 Letonia'],['EE','🇪🇪 Estonia'],['BY','🇧🇾 Bielorrusia'],['IL','🇮🇱 Israel'],['TH','🇹🇭 Tailandia'],['ID','🇮🇩 Indonesia'],['PH','🇵🇭 Filipinas'],['SG','🇸🇬 Singapur'],['MY','🇲🇾 Malasia'],['HK','🇭🇰 Hong Kong'],['TW','🇹🇼 Taiwán'],['PK','🇵🇰 Pakistán'],['BD','🇧🇩 Bangladés'],['LK','🇱🇰 Sri Lanka'],['EG','🇪🇬 Egipto'],['MA','🇲🇦 Marruecos'],['TN','🇹🇳 Túnez'],['KE','🇰🇪 Kenia'],['NG','🇳🇬 Nigeria'],['GH','🇬🇭 Ghana']
@@ -298,7 +299,21 @@ export const PatentGenerator:React.FC=()=>{
  const download=()=>{if(!canvas.current)return;const a=document.createElement('a');a.download='patente-radio-'+call.toLowerCase()+'.png';a.href=canvas.current.toDataURL('image/png');a.click();window.setTimeout(returnHome,900);};
  const share=async()=>{if(!canvas.current){alert('Primero generá la patente.');return;}try{const language=shareLanguage==='auto'?getInitialAppLanguage():shareLanguage;const imageDataUrl=canvas.current.toDataURL('image/png');const response=await fetch('/api/patent-share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageDataUrl})});const raw=await response.text();let result:any;try{result=JSON.parse(raw);}catch{throw new Error(`El servidor de patentes respondió de forma inesperada (HTTP ${response.status}). Probá nuevamente en unos minutos.`);}if(!response.ok||!result.id)throw new Error(result.error||'No se pudo preparar el enlace de la patente.');const patentUrl=APP_URL+'?patent='+encodeURIComponent(result.id);const shareText=buildPatentShareText(language,patentUrl);window.location.assign('https://wa.me/?text='+encodeURIComponent(shareText));}catch(e){if(e instanceof DOMException&&e.name==='AbortError')return;alert(e instanceof Error?e.message:'No se pudo compartir la patente. Volvé a intentarlo.');}};
  return <section className="w-full px-3 sm:px-6 lg:px-8 pb-5">
-  <button type="button" onClick={()=>{setShareLanguage('auto');setOpen(true);}} className="w-full min-h-[56px] rounded-xl border border-sky-300 bg-slate-900 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-slate-800"><span className="inline-flex items-center justify-center gap-2"><Award size={20}/> GENERADOR DE PATENTES</span></button>
+  <div className="flex items-center gap-2">
+   <InfoHelpButton
+    title="Generador de patentes"
+    summary="Creá una patente gráfica de radio con tu indicativo o SD, el país o territorio y un texto opcional. Después podés descargarla como imagen o compartirla por WhatsApp."
+    steps={[
+     "Abrí el generador y elegí el formato de patente.",
+     "Seleccioná el país o territorio que debe aparecer en el diseño.",
+     "Escribí tu indicativo o SD y, si querés, agregá una frecuencia, localidad o saludo.",
+     "Pulsá Generar patente para ver la vista previa.",
+     "Descargá la imagen PNG o elegí el idioma del mensaje y compartila por WhatsApp."
+    ]}
+    purpose="Preparar una patente personalizada para identificar tu estación y compartirla con otros operadores."
+   />
+   <button type="button" onClick={()=>{setShareLanguage('auto');setOpen(true);}} className="min-w-0 flex-1 min-h-[56px] rounded-xl border border-sky-300 bg-slate-900 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-slate-800"><span className="inline-flex items-center justify-center gap-2"><Award size={20}/> GENERADOR DE PATENTES</span></button>
+  </div>
   {open&&<div className="mt-3 rounded-2xl border border-sky-200 bg-white p-4 shadow-lg">
    <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-extrabold text-slate-900">Generador de patentes de radio</h2><button onClick={()=>{setOpen(false);setPreview(null);}} aria-label="Cerrar"><X/></button></div>
    <label htmlFor="patent-format" className="mb-1 block text-sm font-bold text-slate-700">Formato</label><select id="patent-format" value={format} onChange={e=>setFormat(e.target.value)} className="mb-3 w-full rounded-lg border border-slate-300 bg-white p-3 text-slate-900"><option value="classic">Formato actual</option><option value="narrow">Patente angosta horizontal (nueva)</option></select>\n   <label htmlFor="patent-country" className="mb-1 block text-sm font-bold text-slate-700">País o territorio</label>
