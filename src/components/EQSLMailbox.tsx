@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Inbox, RefreshCw, MailOpen, ArrowUpRight, AlertCircle, Trash2, CheckSquare, Square } from 'lucide-react';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type InboxItem = {
   id: string;
@@ -378,13 +379,27 @@ export const EQSLMailbox: React.FC = () => {
   };
 
   return <section className={`min-w-0 rounded-xl border border-amber-400/60 bg-slate-900 p-2.5 sm:p-3 ${open ? 'sm:col-span-3' : ''}`}>
-    <button type="button" onClick={toggle} aria-expanded={open} className="flex min-h-[56px] w-full items-center gap-2 text-left">
-      <span className="relative shrink-0 rounded-lg bg-amber-400 p-2 text-slate-950"><Inbox className="h-5 w-5" />
-        {pendingReplies > 0 && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-red-600 px-1 text-[10px] font-black text-white">{pendingReplies > 99 ? '99+' : pendingReplies}</span>}
-      </span>
-      <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-amber-300">eQSL POST</span><span className="block text-[10px] leading-tight text-slate-300">Buzón de recibidas y respuestas</span></span>
-      <MailOpen className="h-4 w-4 shrink-0 text-amber-300" />
-    </button>
+    <div className="flex items-center gap-2">
+      <InfoHelpButton
+        title="eQSL POST"
+        summary="eQSL POST permite enviar, recibir, consultar y compartir tarjetas electrónicas de confirmación de contactos de radio."
+        steps={[
+          "Puedes enviar tus eQSL a través del correo interno eQSL POST o compartirlas por las distintas vías disponibles.",
+          "Cuando recibas una tarjeta, entra en eQSL POST para visualizarla.",
+          "El número rojo indica que tienes tarjetas pendientes de revisar.",
+          "Puedes abrirlas, descargarlas y compartirlas.",
+          "Las eQSL que recibas se mostrarán en el idioma del destinatario, aunque el remitente utilice otro idioma."
+        ]}
+        purpose="Te permite intercambiar confirmaciones de contactos, conservar tus tarjetas y compartirlas con operadores de cualquier país."
+      />
+      <button type="button" onClick={toggle} aria-expanded={open} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left">
+        <span className="relative shrink-0 rounded-lg bg-amber-400 p-2 text-slate-950"><Inbox className="h-5 w-5" />
+          {pendingReplies > 0 && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-red-600 px-1 text-[10px] font-black text-white">{pendingReplies > 99 ? '99+' : pendingReplies}</span>}
+        </span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-amber-300">eQSL POST</span><span className="block text-[10px] leading-tight text-slate-300">Buzón de recibidas y respuestas</span></span>
+        <MailOpen className="h-4 w-4 shrink-0 text-amber-300" />
+      </button>
+    </div>
     {open && <div className="mt-3 border-t border-slate-700 pt-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-white">eQSL recibidas</h3>
