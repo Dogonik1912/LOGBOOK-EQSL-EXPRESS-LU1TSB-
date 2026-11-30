@@ -699,7 +699,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">LIBRO DE GUARDIA</span><ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
         </button>
       </div>
-      {isExpanded && <div className="p-5 sm:p-6 pt-0">
+      {isExpanded && <div className="lb-qso-form-content p-5 sm:p-6 pt-0">
       <div className="mb-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
         <div className="flex flex-nowrap items-center gap-4">
           <label className="flex items-center gap-2 whitespace-nowrap text-sm text-white cursor-pointer">
@@ -991,7 +991,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         </div>}
 
         {/* El QSO se puede guardar solo o preparar la eQSL tras guardarlo. */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 pt-2">
+        <div className="lb-qso-submit-actions flex flex-col sm:flex-row sm:items-center justify-end gap-2 pt-2">
           <button
             type="submit"
             name="qsoAction"

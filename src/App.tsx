@@ -3,40 +3,71 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { QSO, DEFAULT_CALLSIGN } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
-import { NewQSOForm } from './components/NewQSOForm';
-import { LiveLog } from './components/LiveLog';
-import { UserSettingsModal } from './components/UserSettingsModal';
-import { EQSLCardModal } from './components/EQSLCardModal';
-import { ReplyEQSLModal } from './components/ReplyEQSLModal';
-import { ReceivedEQSLPage } from './components/ReceivedEQSLPage';
 import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
-import { EQSLMailbox } from './components/EQSLMailbox';
 import { PendingEqslDeliveries } from './components/PendingEqslDeliveries';
 import { Send, Waves, ExternalLink, RadioTower } from 'lucide-react';
-import { CommunityChat } from './components/CommunityChat';
-import { LBComunica } from './components/LBComunica';
-import { MorseDecoder } from './components/MorseDecoder';
-import { SDRSmart } from './components/SDRSmart';
-import { PrivateMessages } from './components/PrivateMessages';
-import { LiveSpots, publishQsoSpot } from './components/LiveSpots';
 import { persistProfileContacts } from './services/profileContacts';
-import { DistanceCalculator } from './components/DistanceCalculator';
-import { EventsAndContests } from './components/EventsAndContests';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
 import { InitialSdValidation } from './components/InitialSdValidation';
-import { PropagationReport } from './components/PropagationReport';
-import { PatentGenerator } from './components/PatentGenerator';
-import { UserDirectory } from './components/UserDirectory';
 import { UserPublicProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
-import { PatentDownloadedPage, PatentSharePage } from './components/PatentSharePage';
 
+
+
+const NewQSOForm = React.lazy(() => import('./components/NewQSOForm').then((m) => ({ default: m.NewQSOForm })));
+const LiveLog = React.lazy(() => import('./components/LiveLog').then((m) => ({ default: m.LiveLog })));
+const UserSettingsModal = React.lazy(() => import('./components/UserSettingsModal').then((m) => ({ default: m.UserSettingsModal })));
+const EQSLCardModal = React.lazy(() => import('./components/EQSLCardModal').then((m) => ({ default: m.EQSLCardModal })));
+const ReplyEQSLModal = React.lazy(() => import('./components/ReplyEQSLModal').then((m) => ({ default: m.ReplyEQSLModal })));
+const ReceivedEQSLPage = React.lazy(() => import('./components/ReceivedEQSLPage').then((m) => ({ default: m.ReceivedEQSLPage })));
+const EQSLMailbox = React.lazy(() => import('./components/EQSLMailbox').then((m) => ({ default: m.EQSLMailbox })));
+const CommunityChat = React.lazy(() => import('./components/CommunityChat').then((m) => ({ default: m.CommunityChat })));
+const LBComunica = React.lazy(() => import('./components/LBComunica').then((m) => ({ default: m.LBComunica })));
+const MorseDecoder = React.lazy(() => import('./components/MorseDecoder').then((m) => ({ default: m.MorseDecoder })));
+const SDRSmart = React.lazy(() => import('./components/SDRSmart').then((m) => ({ default: m.SDRSmart })));
+const PrivateMessages = React.lazy(() => import('./components/PrivateMessages').then((m) => ({ default: m.PrivateMessages })));
+const LiveSpots = React.lazy(() => import('./components/LiveSpots').then((m) => ({ default: m.LiveSpots })));
+const DistanceCalculator = React.lazy(() => import('./components/DistanceCalculator').then((m) => ({ default: m.DistanceCalculator })));
+const EventsAndContests = React.lazy(() => import('./components/EventsAndContests').then((m) => ({ default: m.EventsAndContests })));
+const PropagationReport = React.lazy(() => import('./components/PropagationReport').then((m) => ({ default: m.PropagationReport })));
+const PatentGenerator = React.lazy(() => import('./components/PatentGenerator').then((m) => ({ default: m.PatentGenerator })));
+const UserDirectory = React.lazy(() => import('./components/UserDirectory').then((m) => ({ default: m.UserDirectory })));
+const PatentDownloadedPage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentDownloadedPage })));
+const PatentSharePage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentSharePage })));
+
+function DeferredMount({ children }: { children: React.ReactNode }) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [activated, setActivated] = useState(false);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setActivated(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setActivated(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '600px 0px' });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={hostRef} className="w-full min-w-0">
+      {activated
+        ? <Suspense fallback={<div className="min-h-16 w-full animate-pulse rounded-xl bg-slate-900/5" aria-label="Cargando apartado" />}>{children}</Suspense>
+        : <div className="min-h-16 w-full" aria-hidden="true" />}
+    </div>
+  );
+}
 
 interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; qsos?: QSO[]; }
 interface LLOTAActivityLog { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string; qsos: QSO[]; }
@@ -338,7 +369,7 @@ function MainApp() {
     handleSaveQsos(updated);
     // Las respuestas eQSL actualizan el libro local, pero no son un nuevo QSO/spot.
     // Solo el formulario de un contacto real puede publicar un spot compartido.
-    if (publishSpot) void publishQsoSpot(trackedQSO);
+    if (publishSpot) void import('./components/LiveSpots').then(({ publishQsoSpot }) => publishQsoSpot(trackedQSO));
     // Cargar QSO y abrir la tarjeta son acciones distintas; la respuesta usa openEQSL=false.
     if (openEQSL) setActiveEQSLQSO(trackedQSO);
   };
@@ -524,35 +555,35 @@ function MainApp() {
         </div>
         <RadioPrefixLookup />
         <PendingEqslDeliveries />
-        <NewQSOForm
+        <DeferredMount><NewQSOForm
           onAddQSO={handleAddQSO}
           onFinishContest={handleFinishContest}
           onFinishLLOTA={handleFinishLLOTA}
           hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode)}
-        />
+        /></DeferredMount>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-          <EQSLMailbox />
-          <PrivateMessages />
+          <DeferredMount><EQSLMailbox /></DeferredMount>
+          <DeferredMount><PrivateMessages /></DeferredMount>
         </div>
 
-        <LBComunica />
-        <CommunityChat />
+        <DeferredMount><LBComunica /></DeferredMount>
+        <DeferredMount><CommunityChat /></DeferredMount>
 
-        <LiveSpots />
+        <DeferredMount><LiveSpots /></DeferredMount>
 
-        <EventsAndContests />
+        <DeferredMount><EventsAndContests /></DeferredMount>
 
-        <DistanceCalculator />
+        <DeferredMount><DistanceCalculator /></DeferredMount>
 
-        <MorseDecoder />
+        <DeferredMount><MorseDecoder /></DeferredMount>
 
-        <SDRSmart />
+        <DeferredMount><SDRSmart /></DeferredMount>
 
         {/* Formulario de Nuevo QSO (con precarga de banda, fecha, hora y modo) */}
 
         {/* Tabla Live Log (con columna Email editable, filtros y acciones) */}
-        <LiveLog
+        <DeferredMount><LiveLog
           qsos={qsos}
           contestLogs={contestLogs}
           llotaLogs={llotaLogs}
@@ -563,11 +594,11 @@ function MainApp() {
           onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
           onImportADIF={handleImportADIF}
           onOpenReply={handleOpenReplyForQSO}
-        />
+        /></DeferredMount>
         {/* Los últimos apartados usan el mismo contenedor y alineación que el resto. */}
-        <PropagationReport />
-        <PatentGenerator />
-        <UserDirectory />
+        <DeferredMount><PropagationReport /></DeferredMount>
+        <DeferredMount><PatentGenerator /></DeferredMount>
+        <DeferredMount><UserDirectory /></DeferredMount>
       </main>
       <UserPublicProfile />
 
@@ -576,22 +607,22 @@ function MainApp() {
 
       {/* Modales */}
       {/* Modal de Configuración General */}
-      <UserSettingsModal
+      {isSettingsModalOpen && <Suspense fallback={null}><UserSettingsModal
         isOpen={isSettingsModalOpen}
         onClose={handleCloseSettings}
         onUpdate={handleSettingsUpdated}
-      />
+      /></Suspense>}
 
       {/* Modal de Tarjeta eQSL Express */}
-      <EQSLCardModal
+      {activeEQSLQSO && <Suspense fallback={null}><EQSLCardModal
         isOpen={Boolean(activeEQSLQSO)}
         qso={activeEQSLQSO}
         onClose={() => setActiveEQSLQSO(null)}
         onOpenReply={handleOpenReplyForQSO}
-      />
+      /></Suspense>}
 
       {/* Modal de Responder con eQSL */}
-      <ReplyEQSLModal
+      {isReplyModalOpen && <Suspense fallback={null}><ReplyEQSLModal
         isOpen={isReplyModalOpen}
         initialData={replyData}
         onClose={() => {
@@ -599,7 +630,7 @@ function MainApp() {
           setReplyData(null);
         }}
         onSaveQSO={(qso) => handleAddQSO(qso, false, true)}
-      />
+      /></Suspense>}
 
 
     </div>
@@ -628,6 +659,26 @@ export default function App() {
       window.removeEventListener('online', onOnline);
     };
   }, []);
+
+  // Centrar el encabezado del apartado recién abierto, tanto en PC como en móvil.
+  // No se cambia el foco ni se fuerza el teclado: el operador conserva el control.
+  useEffect(() => {
+    const centerOpenedSection = (event: MouseEvent) => {
+      const toggle = (event.target as Element | null)?.closest<HTMLElement>('.lb-main-section-toggle[aria-expanded]');
+      if (!toggle) return;
+      window.setTimeout(() => {
+        if (!toggle.isConnected || toggle.getAttribute('aria-expanded') !== 'true') return;
+        toggle.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'center',
+          inline: 'nearest',
+        });
+      }, 160);
+    };
+    document.addEventListener('click', centerOpenedSection, true);
+    return () => document.removeEventListener('click', centerOpenedSection, true);
+  }, []);
+
   useEffect(() => startAutomaticUiTranslation(), []);
   // Las páginas de eQSL compartidas también conservan al usuario dentro de LogBook
   // cuando pulsa Atrás: se vuelve a Inicio en lugar de abandonar el sitio.
@@ -650,8 +701,8 @@ export default function App() {
   }
 
   const sharedParams = new URLSearchParams(window.location.search);
-  if (sharedParams.has('patent')) return <PatentSharePage />;
-  if (sharedParams.has('patentDownloaded')) return <PatentDownloadedPage />;
-  if (!returningAfterReply && (sharedParams.has('e') || sharedParams.has('view_eqsl'))) return <EQSLViewErrorBoundary><ReceivedEQSLPage /></EQSLViewErrorBoundary>;
+  if (sharedParams.has('patent')) return <Suspense fallback={null}><PatentSharePage /></Suspense>;
+  if (sharedParams.has('patentDownloaded')) return <Suspense fallback={null}><PatentDownloadedPage /></Suspense>;
+  if (!returningAfterReply && (sharedParams.has('e') || sharedParams.has('view_eqsl'))) return <Suspense fallback={null}><EQSLViewErrorBoundary><ReceivedEQSLPage /></EQSLViewErrorBoundary></Suspense>;
   return <InitialSdValidation><MainApp /></InitialSdValidation>;
 }

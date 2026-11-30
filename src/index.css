@@ -131,3 +131,27 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-update-pending { animation: none !important; outline: 3px solid rgba(239, 68, 68, 0.8); }
 }
+
+/* Libro de guardia: formulario con desplazamiento interno y acciones siempre accesibles. */
+.lb-qso-form-content {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+.lb-qso-submit-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: 8px;
+  padding: 12px 0 max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(180, 140, 50, 0.35);
+  background: linear-gradient(to bottom, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 1) 28%);
+  box-shadow: 0 -8px 18px rgba(2, 6, 23, 0.35);
+}
+@media (max-width: 640px) {
+  .lb-qso-form-content { max-height: calc(100dvh - 132px); }
+  .lb-qso-submit-actions button { width: 100%; min-height: 44px; }
+}
