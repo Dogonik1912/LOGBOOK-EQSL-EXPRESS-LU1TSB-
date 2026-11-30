@@ -93,6 +93,7 @@ function chooseNaturalRadioVoice(voices:SpeechSynthesisVoice[], preferredGender:
 import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { supabase } from '../services/supabaseClient';
 import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type Participant = { callsign: string; status?: string; joinedAt?: string; visible?: boolean };
 type Signal = {
@@ -1936,12 +1937,26 @@ export const LBComunica: React.FC = () => {
 
   return (
     <>
-      <button type="button" onClick={()=>openRoom()}
-        className="mb-2 flex min-h-11 w-full flex-col items-center justify-center rounded-lg border border-emerald-300 bg-gradient-to-r from-emerald-950 via-teal-900 to-cyan-900 px-3 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-emerald-300 sm:text-sm"
-        aria-label="LB COMUNICACION, pulsa y habla">
-        <span className="inline-flex items-center gap-2"><Headphones className="h-5 w-5 shrink-0"/>LB COMUNICACION</span>
-        <span className="mt-0.5 text-xs font-semibold sm:text-sm">pulsa y habla</span>
-      </button>
+      <div className="mb-2 flex min-w-0 items-center gap-2">
+        <InfoHelpButton
+          title="LB COMUNICACION"
+          summary="LB COMUNICACION te permite hablar en directo con otros operadores de LogBook mediante salas de voz separadas para Radioaficionados y 11 Metros."
+          steps={[
+            "Pulsa LB COMUNICACION y selecciona la sala que corresponde a tu actividad: Radioaficionados o 11 Metros.",
+            "Espera a entrar en la sala y comprueba que no haya otro operador transmitiendo.",
+            "Pulsa una vez PTT ALTERNAR para comenzar a transmitir y vuelve a pulsarlo para finalizar tu transmisión.",
+            "Mientras otros operadores hablan, escucha por el audio de recepción. Respeta los turnos para que todos puedan participar.",
+            "Consulta el historial de audio para volver a escuchar las grabaciones disponibles."
+          ]}
+          purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas y un historial de las transmisiones."
+        />
+        <button type="button" onClick={()=>openRoom()}
+          className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-lg border border-emerald-300 bg-gradient-to-r from-emerald-950 via-teal-900 to-cyan-900 px-3 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-emerald-300 sm:text-sm"
+          aria-label="LB COMUNICACION, pulsa y habla">
+          <span className="inline-flex items-center gap-2"><Headphones className="h-5 w-5 shrink-0"/>LB COMUNICACION</span>
+          <span className="mt-0.5 text-xs font-semibold sm:text-sm">pulsa y habla</span>
+        </button>
+      </div>
 
       {backgroundEnabled && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-4 right-4 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-3 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0"><span className="block text-[10px] font-black tracking-wide">LB COMUNICACION · RX ACTIVA</span><span className="block truncate text-xs text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" onClick={()=>setIsOpen(true)} className="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold">Volver</button><button type="button" onClick={disableBackgroundAudio} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label="Cerrar y desactivar RX segundo plano" title="Cerrar LB COMUNICACION"><X className="h-6 w-6 stroke-[3]"/></button></div>}
       {isOpen && (
