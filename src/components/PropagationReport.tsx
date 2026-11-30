@@ -757,7 +757,7 @@ export const PropagationReport: React.FC = () => {
           purpose="Orientar la elección de bandas y horarios de operación mediante información de propagación, actividad solar y recepción DX."
         />
         <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
-          className="flex min-h-[64px] min-w-0 flex-1 items-center justify-between gap-3 text-left text-white transition hover:brightness-110">
+          className="lb-main-section-toggle flex min-h-[64px] min-w-0 flex-1 items-center justify-between gap-3 text-left text-white transition hover:brightness-110">
           <span className="flex min-w-0 flex-col gap-1"><span className="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">LogBook eQSL EXPRESS · DX CENTER</span><span className="break-words text-lg font-black tracking-tight sm:text-2xl">CENTRO MUNDIAL DE PROPAGACIÓN</span><span className="text-xs font-medium text-slate-300">Actividad solar · recepción DX · panorama global</span></span>
           <ChevronDown className={'h-5 w-5 shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} />
         </button>

@@ -513,7 +513,7 @@ export const DistanceCalculator: React.FC = () => {
           ]}
           purpose="Conocer rápidamente la distancia y dirección aproximadas entre tu estación y otra ubicación, y compartir esa medición."
         />
-        <button type="button" onClick={() => setOpen(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left text-white hover:bg-slate-800/80">
+        <button type="button" onClick={() => setOpen(true)} className="lb-main-section-toggle flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left text-white hover:bg-slate-800/80">
           <Calculator className="h-5 w-5 shrink-0 text-cyan-300" />
           <span className="text-sm font-bold sm:text-base">CALCULADOR DE DISTANCIA</span>
         </button>

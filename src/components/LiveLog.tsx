@@ -500,7 +500,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         type="button"
         onClick={() => setIsExpanded((expanded) => { if (!expanded) setShareLanguage('auto'); return !expanded; })}
         aria-expanded={isExpanded}
-        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-2 py-2.5 sm:px-3 text-left hover:bg-slate-800/70 transition-colors"
+        className="lb-main-section-toggle flex min-h-[56px] w-full items-center justify-between gap-3 px-2 py-2.5 sm:px-3 text-left hover:bg-slate-800/70 transition-colors"
       >
         <span className="flex items-center gap-3">
           <InfoHelpButton

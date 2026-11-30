@@ -116,7 +116,7 @@ export const UserDirectory: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="flex min-w-0 flex-1 min-h-[56px] items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-800 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-violet-900"
+          className="lb-main-section-toggle flex min-w-0 flex-1 min-h-[56px] items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-800 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-violet-900"
           aria-expanded={open}
         >
           <Users size={20} />

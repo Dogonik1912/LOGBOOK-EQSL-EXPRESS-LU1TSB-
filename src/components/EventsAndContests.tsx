@@ -407,7 +407,7 @@ export const EventsAndContests: React.FC = () => {
           ]}
           purpose="Mantenerte informado sobre actividades y concursos de radio, encontrar sus condiciones y compartir la información con otros operadores."
         />
-        <button type="button" onClick={() => setIsExpanded((value) => !value)} aria-expanded={isExpanded} className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer list-none items-center justify-between gap-1.5 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:text-sm">
+        <button type="button" onClick={() => setIsExpanded((value) => !value)} aria-expanded={isExpanded} className="lb-main-section-toggle inline-flex min-h-11 min-w-0 flex-1 cursor-pointer list-none items-center justify-between gap-1.5 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:text-sm">
           <span className="inline-flex items-center gap-2"><CalendarDays className="h-5 w-5 shrink-0" /> EVENTOS Y CONCURSOS</span>
           <ChevronDown className={"h-4 w-4 shrink-0 transition-transform " + (isExpanded ? "rotate-180" : "")} />
         </button>

@@ -695,7 +695,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           ]}
           purpose="Te permite registrar tus comunicados, conservar su historial y organizar tanto los contactos habituales como las actividades especiales, concursos y expediciones LLOTA."
         />
-        <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-800/70 transition-colors">
+        <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-800/70 transition-colors">
           <span className="flex min-w-0 items-center gap-3">
             <span className="p-2 bg-amber-500/10 text-amber-400 rounded-xl"><Radio className="w-5 h-5" /></span>
             <span className="min-w-0 text-left">

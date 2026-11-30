@@ -312,7 +312,7 @@ export const PatentGenerator:React.FC=()=>{
     ]}
     purpose="Preparar una patente personalizada para identificar tu estación y compartirla con otros operadores."
    />
-   <button type="button" onClick={()=>{setShareLanguage('auto');setOpen(true);}} className="min-w-0 flex-1 min-h-[56px] rounded-xl border border-sky-300 bg-slate-900 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-slate-800"><span className="inline-flex items-center justify-center gap-2"><Award size={20}/> GENERADOR DE PATENTES</span></button>
+   <button type="button" onClick={()=>{setShareLanguage('auto');setOpen(true);}} className="lb-main-section-toggle min-w-0 flex-1 min-h-[56px] rounded-xl border border-sky-300 bg-slate-900 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-slate-800"><span className="inline-flex items-center justify-center gap-2"><Award size={20}/> GENERADOR DE PATENTES</span></button>
   </div>
   {open&&<div className="mt-3 rounded-2xl border border-sky-200 bg-white p-4 shadow-lg">
    <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-extrabold text-slate-900">Generador de patentes de radio</h2><button onClick={()=>{setOpen(false);setPreview(null);}} aria-label="Cerrar"><X/></button></div>
