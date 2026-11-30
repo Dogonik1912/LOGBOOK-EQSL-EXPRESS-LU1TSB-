@@ -48,7 +48,26 @@
   text-align: left !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .lb-main-section-toggle .lb-main-section-chevron {
-  width: 20px !important; height: 20px !important; flex: 0 0 20px !important; margin-left: auto !important;
+  display: none !important;
+}
+/* Indicador único para todos los accesos principales, abierto o cerrado. */
+.lb-main-section-toggle[aria-expanded]::after {
+  content: "";
+  display: block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  margin-left: auto;
+  margin-right: 3px;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg);
+  transform-origin: 60% 60%;
+  transition: transform 160ms ease;
+}
+.lb-main-section-toggle[aria-expanded="true"]::after {
+  transform: rotate(225deg);
 }
 .lb-main-section-toggle .lb-main-section-meta {
   display: inline-flex !important; min-width: 0; flex: 0 1 auto; align-items: center;

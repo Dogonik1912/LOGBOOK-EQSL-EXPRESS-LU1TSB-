@@ -1952,7 +1952,8 @@ export const LBComunica: React.FC = () => {
         />
         <button type="button" onClick={()=>openRoom()}
           className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
-          aria-label="LB COMUNICACION, pulsa y habla">
+          aria-expanded={isOpen}
+          aria-label="LB COMUNICACION, abrir sala de comunicación">
           <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
         </button>
       </div>

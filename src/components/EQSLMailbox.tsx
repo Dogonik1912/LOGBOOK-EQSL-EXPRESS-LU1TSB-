@@ -422,6 +422,9 @@ export const EQSLMailbox: React.FC = () => {
           <button type="button" onClick={() => void deleteMailboxItems([item.id])} disabled={deleting} aria-label={`Eliminar eQSL de ${item.from}`} title="Eliminar esta eQSL" className="shrink-0 rounded-md p-2 text-red-300 hover:bg-red-950/60 disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
         </article>)}
       </div>
+      <div className="flex justify-end border-t border-slate-700 px-3 py-3">
+        <button type="button" onClick={() => setOpen(false)} className="lb-disclosure-close w-full sm:w-auto">CERRAR EQSL POST</button>
+      </div>
     </div>}
   </section>;
 };
