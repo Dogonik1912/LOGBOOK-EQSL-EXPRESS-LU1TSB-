@@ -1693,12 +1693,17 @@ export const LBComunica: React.FC = () => {
             // El botón PTT no espera permisos de micrófono ni consultas auxiliares.
             if (mounted) setConnection('connected');
             void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo consultar el estado de la sala.'));
-            void client.rpc('lb_voice_get_room_settings',{p_callsign:activeCallsign,p_token:deviceToken,p_room:room}).then(({data,error})=>{
-              if(!mounted || error || !data?.ok) return;
-              const seconds=Number(data.max_tx_seconds);
-              if([30,60,90,120,150,180].includes(seconds)) setRoomTxLimitSeconds(seconds);
-              setRoomTxAdmin(data.is_admin===true);
-            }).catch(error=>console.warn('LB COMUNICACION tiempo máximo:',error));
+            void (async()=>{
+              try {
+                const {data,error}=await client.rpc('lb_voice_get_room_settings',{p_callsign:activeCallsign,p_token:deviceToken,p_room:room});
+                if(!mounted || error || !data?.ok) return;
+                const seconds=Number(data.max_tx_seconds);
+                if([30,60,90,120,150,180].includes(seconds)) setRoomTxLimitSeconds(seconds);
+                setRoomTxAdmin(data.is_admin===true);
+              } catch(error) {
+                console.warn('LB COMUNICACION tiempo máximo:',error);
+              }
+            })();
             void loadArchive();
             // Tareas auxiliares en segundo plano: nunca retrasan la aparición del PTT.
             void (async()=>{
