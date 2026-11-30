@@ -82,6 +82,26 @@ export function LogBookAssistant({ section }: { section: string }) {
     setMessages(next);
     setBusy(true);
     try {
+      const asksWeather = /\b(tiempo|clima|pron[oó]stico|temperatura|humedad|lluvia|tormenta|viento|sensaci[oó]n t[eé]rmica)\b/i.test(question);
+      if (asksWeather) {
+        if (!navigator.geolocation) throw new Error('Este navegador no ofrece ubicación. Podés activar la ubicación o escribir tu localidad.');
+        setNotice('Necesito permiso de ubicación para consultar el tiempo de tu zona…');
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
+        });
+        const weatherResponse = await fetch('/api/logbook-assistant', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'weather', latitude: position.coords.latitude, longitude: position.coords.longitude, language }),
+        });
+        const weatherData = await weatherResponse.json();
+        if (!weatherResponse.ok) throw new Error(weatherData.error || 'No se pudo consultar el tiempo.');
+        const weatherAnswer = String(weatherData.answer || '').trim();
+        if (!weatherAnswer) throw new Error('No recibí datos meteorológicos.');
+        setNotice('');
+        setMessages(current => [...current, { role: 'assistant', text: weatherAnswer }]);
+        speak(weatherAnswer);
+        return;
+      }
       let learnedContext = '';
       try { learnedContext = localStorage.getItem('logbook_assistant_learnings') || ''; } catch { /* storage unavailable */ }
       const response = await fetch('/api/logbook-assistant', {
