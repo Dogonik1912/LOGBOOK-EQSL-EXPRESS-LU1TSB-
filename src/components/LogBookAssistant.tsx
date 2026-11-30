@@ -37,6 +37,14 @@ function LogBookAssistant({ section }: { section: string }) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language;
     utterance.rate = 0.96;
+    const voices = window.speechSynthesis.getVoices();
+    const lang = language.toLowerCase().split(/[-_]/)[0];
+    const feminineNames = /\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|female|woman)\b/i;
+    const matchingLanguage = voices.filter(voice => voice.lang.toLowerCase().startsWith(lang));
+    const feminineVoice = matchingLanguage.find(voice => feminineNames.test(voice.name))
+      || voices.find(voice => voice.lang.toLowerCase().startsWith(lang) && feminineNames.test(voice.name));
+    const selectedVoice = feminineVoice || matchingLanguage.find(voice => voice.default) || matchingLanguage[0];
+    if (selectedVoice) utterance.voice = selectedVoice;
     window.speechSynthesis.speak(utterance);
   };
 
@@ -143,14 +151,14 @@ function LogBookAssistant({ section }: { section: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Abrir asistente virtual de LogBook" title="Asistente virtual"
+      <button type="button" onClick={() => setOpen(true)} aria-label="Abrir a Mónica, asistenta virtual de LogBook" title="Mónica"
         className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cyan-300/60 bg-slate-800 px-3 py-2 text-xs font-bold text-cyan-100 shadow-sm hover:bg-slate-700">
-        <Bot className="h-4 w-4" /> <span>ASISTENTE</span>
+        <Bot className="h-4 w-4" /> <span>MÓNICA</span>
       </button>
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-label="Asistente virtual LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
+        <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
-            <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Asistente virtual LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p></div></div>
+            <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p></div></div>
             <button type="button" onClick={() => { setOpen(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-2">
@@ -158,7 +166,7 @@ function LogBookAssistant({ section }: { section: string }) {
             <label className="inline-flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={speaking} onChange={event => { setSpeaking(event.target.checked); if (!event.target.checked) window.speechSynthesis?.cancel(); }} className="accent-cyan-400" /> <Volume2 className="h-4 w-4" /> Leer respuestas</label>
           </div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
-            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola. Puedo ayudarte a utilizar este apartado, completar campos y entender funciones de LogBook. No puedo cambiar la configuración ni realizar tareas administrativas.</p>}
+            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica. Puedo ayudarte a utilizar este apartado, completar campos y entender funciones de LogBook. No puedo cambiar la configuración ni realizar tareas administrativas.</p>}
             {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
             {busy && <p className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 className="h-4 w-4 animate-spin" /> Procesando consulta…</p>}
           </div>
