@@ -68,7 +68,9 @@ export function LogBookAssistant({ section }: { section: string }) {
       setLearnings(mergedLearnings);
       saveLocalAssistantCopy(mergedMessages, mergedLearnings);
       setMemorySyncStatus('synced');
-      if (mergedMessages.length > sharedMessages.length || mergedLearnings.length > sharedLearnings.length) {
+      const hasUnsyncedMessages = mergedMessages.some(item => !sharedMessages.some(remote => remote.id === item.id));
+      const hasUnsyncedLearnings = mergedLearnings.some(item => !sharedLearnings.some(remote => remote.id === item.id));
+      if (hasUnsyncedMessages || hasUnsyncedLearnings) {
         void saveSharedAssistantMemory(mergedMessages, mergedLearnings);
       }
     } catch (error) {
