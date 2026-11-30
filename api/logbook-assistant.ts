@@ -195,6 +195,9 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'La pregunta supera el máximo de 300 caracteres. Reformulala antes de enviarla.' });
     }
 
+    // Normalización compartida para respuestas fijas y detección de confirmaciones.
+    const normalizedMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+
     // Respuestas deterministas: no dependen del modelo ni consumen cuota de IA.
     const asksNameOrigin =
       /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|elegiste (?:ese )?nombre|se llama|tu nombre|monica)\b/i.test(normalizedMessage) ||
@@ -214,7 +217,6 @@ export default async function handler(req: any, res: any) {
       role: item?.role === 'assistant' ? 'assistant' : 'user',
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
     })).filter((item: any) => item.content) : [];
-    const normalizedMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
     const confirmsResolution = /^(?:(?:si|ok(?:ay)?)(?:\s+gracias)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)[ 😊👍❤️]*$/.test(normalizedMessage);
     const explicitlySaysResolved = /\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|resolviste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\b/.test(normalizedMessage);
     if (explicitlySaysResolved || (confirmsResolution && history.some((item: any) => item.role === 'assistant'))) {
