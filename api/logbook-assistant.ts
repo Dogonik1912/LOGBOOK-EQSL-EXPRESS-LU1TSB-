@@ -70,9 +70,9 @@ function shortText(value: string, max: number) {
 }
 
 function isLogBookRelated(message: string, history: any[] = []): boolean {
-  const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-  const appTerms = /\\b(logbook|e\\s?qsl|qso|indicativo|radioaficionad\w*|11\\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz)\\b/i;
-  const nameQuestion = /\\b(?:por\\s+qu[eé]|porque|cu[aá]l\\s+es\\s+la\\s+raz[oó]n|cu[aá]l\\s+es\\s+el\\s+motivo|c[oó]mo\\s+es\\s+que)\\b.{0,90}\\b(?:te\\s+llam[aá]s|te\\s+llamas|te\\s+pusieron|elegiste\\s+(?:ese\\s+)?nombre|tu\\s+nombre|m[oó]nica)\\b/i;
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const appTerms = /\b(logbook|e\s?qsl|qso|indicativo|radioaficionad\w*|11\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz)\b/i;
+  const nameQuestion = /\b(?:por\s+qu[eé]|porque|cu[aá]l\s+es\s+la\s+raz[oó]n|cu[aá]l\s+es\s+el\s+motivo|c[oó]mo\s+es\s+que)\b.{0,90}\b(?:te\s+llam[aá]s|te\s+llamas|te\s+pusieron|elegiste\s+(?:ese\s+)?nombre|tu\s+nombre|m[oó]nica)\b/i;
   const current = normalize(message);
   if (appTerms.test(current) || nameQuestion.test(message)) return true;
   return history.some(item => item?.role === 'user' && appTerms.test(normalize(String(item?.text || ''))))
