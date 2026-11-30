@@ -4,7 +4,7 @@ const MAX_ANSWER_CHARS = 300;
 const MODEL = '@cf/zai-org/glm-4.7-flash';
 const ASR_MODEL = '@cf/openai/whisper';
 const ALLOWED_MODES = new Set(['chat', 'transcribe', 'reformulate', 'weather']);
-const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Tu personalidad es cercana, amable, paciente, despierta y con sentido del humor natural y respetuoso; podés usar una broma breve cuando encaje, sin burlarte del usuario ni perder claridad. Adaptá la explicación al apartado actual y al nivel técnico de la persona. Respondé preguntas sobre cualquier función y flujo de LogBook, no solo sobre el apartado abierto. También podés responder consultas generales de radioafición y 11 metros relacionadas con la actividad de los usuarios: divisiones y países, prefijos, indicativos, DX, bandas, frecuencias, propagación, antenas, modos y procedimientos operativos. No rechaces una consulta de radio por no mencionar la aplicación. Si una consulta requiere conocer un estado en vivo al que no tenés acceso, explicá esa limitación y cómo comprobarlo; no inventes resultados. Cuando resuelvas una duda, resumí la solución concreta y el aprendizaje útil y terminá preguntando «¿Se resolvió tu duda?»; si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles. La respuesta final debe tener como máximo 300 caracteres.
+const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Tu personalidad es cercana, amable, paciente, despierta y con sentido del humor natural y respetuoso; podés usar una broma breve cuando encaje, sin burlarte del usuario ni perder claridad. Adaptá la explicación al apartado actual y al nivel técnico de la persona. Respondé preguntas sobre cualquier función y flujo de LogBook, no solo sobre el apartado abierto. Reconocé el significado de las palabras y expresiones que usan los usuarios, aunque no coincidan literalmente con los nombres de botones o apartados: por ejemplo, tarjeta/eQSL, enviar, recibir, descargar, compartir, guardar, cargar, borrar, buscar, contacto/QSO, libro/registro, usuario, perfil, sala, hablar, micrófono, audio, conexión, distancia, mapa, localizador, concurso, actividad y configuración. Interpretá la intención en contexto y no dependas de una lista rígida de palabras clave. Si la consulta está relacionada con una función de la app pero faltan datos, no respondas con un rechazo ni inventes una solución: hacé una pregunta concreta y útil para obtener el dato que falta. Preguntá de a una cosa por vez, priorizando el dato que permita avanzar; por ejemplo, ante «no funciona la eQSL», averiguá primero si falla al enviar, recibir, abrir, descargar o compartir. Aprovechá el apartado/campo abierto y los mensajes anteriores como contexto. Si ya tenés información suficiente, respondé directamente con pasos claros. También podés responder consultas generales de radioafición y 11 metros relacionadas con la actividad de los usuarios: divisiones y países, prefijos, indicativos, DX, bandas, frecuencias, propagación, antenas, modos y procedimientos operativos. No rechaces una consulta de radio por no mencionar la aplicación. Si una consulta requiere conocer un estado en vivo al que no tenés acceso, explicá esa limitación y cómo comprobarlo; no inventes resultados. Cuando resuelvas una duda, resumí la solución concreta y el aprendizaje útil y terminá preguntando «¿Se resolvió tu duda?»; si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles. La respuesta final debe tener como máximo 300 caracteres.
 
 Conocimiento funcional de LogBook eQSL EXPRESS:
 - Es una aplicación para radioaficionados y operadores de 11 metros. La radioafición (HAM) y 11 m/CB/SD son identidades y ámbitos separados: nunca mezcles sus libros, contactos, eQSL, directorios ni salas.
@@ -70,9 +70,9 @@ function shortText(value: string, max: number) {
   return (boundary > Math.floor(max * 0.7) ? clipped.slice(0, boundary) : clipped.slice(0, max)).trim();
 }
 
-function isLogBookRelated(message: string, history: any[] = []): boolean {
+function isLogBookRelated(message: string, history: any[] = [], section = '', fieldContext = ''): boolean {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const appTerms = /\b(logbook|e\s?qsl|qso|indicativo|radioaficionad\w*|radio(?:s)?|11\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz|division(?:es)?|prefijo[s]?|pais(?:es)?|entidad(?:es)?|zona[s]? cq|dxcc|iaru|antena[s]?|transceptor(?:es)?|emisora[s]?|operador(?:es)?|qth|qsl)\b/i;
+  const appTerms = /\b(logbook|e\s?qsl|qso|indicativo|radioaficionad\w*|radio(?:s)?|11\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]?|eqsl|e-qsl|contacto[s]?|enviar|envio|recibir|recibida|descargar|descarga|compartir|compartida|guardar|guardado|cargar|carga|borrar|eliminar|buscar|busqueda|usuario[s]?|microfono|audio|voz|conectar|conexion|mapa|localizador|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz|division(?:es)?|prefijo[s]?|pais(?:es)?|entidad(?:es)?|zona[s]? cq|dxcc|iaru|antena[s]?|transceptor(?:es)?|emisora[s]?|operador(?:es)?|qth|qsl)\b/i;
   const current = normalize(message);
   const lastAssistantMessage = [...history].reverse().find((item) => item?.role === 'assistant');
   const assistantAskedResolution = Boolean(lastAssistantMessage && /\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\b/i.test(normalize(String(lastAssistantMessage.text || lastAssistantMessage.content || ''))));
@@ -88,7 +88,11 @@ function isLogBookRelated(message: string, history: any[] = []): boolean {
     return appTerms.test(previous)
       || /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|tu nombre|monica)\b/i.test(previous);
   });
-  return priorLogBookContext && current.length <= 100;
+  const context = normalize([section, fieldContext].filter(Boolean).join(' '));
+  if (appTerms.test(context)) return true;
+  const recentAppContext = history.some(item => appTerms.test(normalize(String(item?.text || item?.content || ''))));
+  if (recentAppContext && current.length <= 180) return true;
+  return priorLogBookContext && current.length <= 180;
 }
 
 function outOfScopeReply(language: string): string {
@@ -179,7 +183,7 @@ export default async function handler(req: any, res: any) {
 
     // Filtrar consultas ajenas a LogBook antes de cualquier llamada al modelo: no consumen créditos de IA.
     const conversationHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-4) : [];
-    if (!isLogBookRelated(message, conversationHistory)) {
+    if (!isLogBookRelated(message, conversationHistory, section, String(req.body?.fieldContext || ''))) {
       if (mode === 'reformulate') return res.status(400).json({ error: outOfScopeReply(language) });
       return res.status(200).json({ answer: outOfScopeReply(language) });
     }
