@@ -79,15 +79,23 @@ function LogBookAssistant({ section }: { section: string }) {
     setMessages(next);
     setBusy(true);
     try {
+      let learnedContext = '';
+      try { learnedContext = localStorage.getItem('logbook_assistant_learnings') || ''; } catch { /* storage unavailable */ }
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-4) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-4), learnedContext: learnedContext.slice(-1800) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
       const answer = String(data.answer || '').trim();
       if (!answer) throw new Error('El asistente no devolvió una respuesta.');
       setMessages(current => [...current, { role: 'assistant', text: answer }]);
+      try {
+        const stored = JSON.parse(localStorage.getItem('logbook_assistant_learnings') || '[]');
+        const learnings = Array.isArray(stored) ? stored : [];
+        learnings.push({ question, answer, section, savedAt: new Date().toISOString() });
+        localStorage.setItem('logbook_assistant_learnings', JSON.stringify(learnings.slice(-6)));
+      } catch { /* learning history is optional when local storage is unavailable */ }
       speak(answer);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo conectar con el asistente.');
@@ -151,9 +159,9 @@ function LogBookAssistant({ section }: { section: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Abrir a Mónica, asistenta virtual de LogBook" title="Mónica"
+      <button type="button" onClick={() => setOpen(true)} aria-label="Abrir asistencia de LogBook" title="Asistencia"
         className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cyan-300/60 bg-slate-800 px-3 py-2 text-xs font-bold text-cyan-100 shadow-sm hover:bg-slate-700">
-        <Bot className="h-4 w-4" /> <span>MÓNICA</span>
+        <Bot className="h-4 w-4" /> <span>ASISTENCIA</span>
       </button>
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
@@ -166,7 +174,7 @@ function LogBookAssistant({ section }: { section: string }) {
             <label className="inline-flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={speaking} onChange={event => { setSpeaking(event.target.checked); if (!event.target.checked) window.speechSynthesis?.cancel(); }} className="accent-cyan-400" /> <Volume2 className="h-4 w-4" /> Leer respuestas</label>
           </div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
-            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica. Puedo ayudarte a utilizar este apartado, completar campos y entender funciones de LogBook. No puedo cambiar la configuración ni realizar tareas administrativas.</p>}
+            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica, ¿en qué puedo ayudarte? Puedo orientarte en LogBook y aprovechar lo aprendido al resolver consultas anteriores. No puedo cambiar la configuración ni realizar tareas administrativas.</p>}
             {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
             {busy && <p className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 className="h-4 w-4 animate-spin" /> Procesando consulta…</p>}
           </div>
