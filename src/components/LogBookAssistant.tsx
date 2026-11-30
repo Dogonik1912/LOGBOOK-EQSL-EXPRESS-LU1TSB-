@@ -201,14 +201,19 @@ export function AssistantMounts() {
         const rows = panel.querySelectorAll<HTMLElement>('.lb-panel-close-row');
         const row = rows[rows.length - 1];
         if (!row) return;
+        const closeButton = row.querySelector<HTMLElement>('.lb-panel-close');
+        if (!closeButton) return;
         let host = row.querySelector<HTMLElement>(':scope > .lb-assistant-host');
         if (!host) {
           host = document.createElement('div');
-          host.className = 'lb-assistant-host mr-auto flex min-w-0 items-center';
+          host.className = 'lb-assistant-host shrink-0 flex min-w-0 items-center';
           host.dataset.assistantHost = 'true';
-          row.insertBefore(host, row.firstChild);
         }
-        const section = (toggle.innerText || toggle.textContent || 'LogBook').replace(/\s+/g, ' ').trim().slice(0, 90);
+        row.classList.add('flex', 'items-center', 'justify-end', 'gap-2');
+        if (host.parentElement !== row || host.nextElementSibling !== closeButton) {
+          row.insertBefore(host, closeButton);
+        }
+        const section = (toggle.innerText || toggle.textContent || 'LogBook').replace(/\\s+/g, ' ').trim().slice(0, 90);
         if (!next.some(item => item.host === host)) next.push({ host, section });
       });
       document.querySelectorAll<HTMLElement>('.lb-assistant-host').forEach(host => {
