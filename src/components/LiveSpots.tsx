@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Radio, Clock3, Signal, RefreshCw, Wifi, WifiOff, Trash2, Heart, Trophy, ChevronDown, ShieldCheck, X, Share2 } from 'lucide-react';
+import { Radio, Clock3, Signal, RefreshCw, Trash2, Heart, Trophy, ChevronDown, ShieldCheck, X, Share2 } from 'lucide-react';
 import { QSO, HAM_BANDS, HAM_MODES } from '../types';
 import { supabase } from '../services/supabaseClient';
 import { getUserCallsign } from '../services/qrzService';
@@ -186,7 +186,6 @@ export const LiveSpots: React.FC = () => {
   const [activeIdentityType, setActiveIdentityType] = useState<'ham' | '11m'>(() => is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? '11m' : 'ham');
   const [spots, setSpots] = useState<Spot[]>([]);
   const [loading, setLoading] = useState(true);
-  const [connected, setConnected] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [adminStatus, setAdminStatus] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -402,13 +401,12 @@ export const LiveSpots: React.FC = () => {
           "Revisa los indicativos, la hora y los datos de actividad que aparecen en cada spot.",
           "Utiliza los filtros disponibles para mostrar la actividad que te interesa.",
           "Selecciona un spot para consultar sus detalles y, cuando esté disponible, abrir el mapa de distancia entre las estaciones.",
-          "La indicación En vivo informa si la aplicación está conectada y recibiendo actualizaciones."
         ]}
         purpose="Te ayuda a conocer la actividad radial que otros usuarios están compartiendo y a consultar los contactos y distancias publicados."
       />
       <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pr-1 text-left text-white hover:bg-slate-800/80">
         <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">SPOT EN VIVO</span>
-        <span className="lb-main-section-meta">({showAllActivity ? allSpots.length : filteredSpots.length}) · {connected ? <><Wifi className="h-4 w-4" /> En vivo</> : <><WifiOff className="h-4 w-4" /> Conectando</>}</span>
+        <span className="lb-main-section-meta">({showAllActivity ? allSpots.length : filteredSpots.length})</span>
         <ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
       </button>
     </div>
