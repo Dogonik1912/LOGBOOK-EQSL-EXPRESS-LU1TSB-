@@ -140,7 +140,7 @@ export default async function handler(req: any, res: any) {
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
     })).filter((item: any) => item.content) : [];
     const normalizedMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
-    const confirmsResolution = /^(?:si|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)[ 😊👍❤️]*$/.test(normalizedMessage);
+    const confirmsResolution = /^(?:(?:si|ok(?:ay)?)(?:\s+gracias)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)[ 😊👍❤️]*$/.test(normalizedMessage);
     const explicitlySaysResolved = /\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|resolviste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\b/.test(normalizedMessage);
     if (explicitlySaysResolved || (confirmsResolution && history.some((item: any) => item.role === 'assistant'))) {
       return res.status(200).json({ answer: 'No solo cuenta lo perdido, también cuenta lo aprendido😊' });
@@ -156,7 +156,9 @@ export default async function handler(req: any, res: any) {
         { role: 'user', content: prompt },
       ],
       temperature: 0.25,
-      max_tokens: 180,
+      max_completion_tokens: 300,
+      reasoning_effort: null,
+      chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
     });
     const rawAnswer = data?.result?.response
       ?? data?.result?.generated_text
