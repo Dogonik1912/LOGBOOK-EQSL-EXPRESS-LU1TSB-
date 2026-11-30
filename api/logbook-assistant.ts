@@ -105,6 +105,12 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'La pregunta supera el máximo de 300 caracteres. Reformulala antes de enviarla.' });
     }
 
+    // Respuesta determinista: no depende del modelo ni consume cuota de IA.
+    const asksNameOrigin = /(?:por\s+qu[eé]|porque|por\s+qu[eé]\s+motivo|cu[aá]l\s+es\s+el\s+motivo).{0,55}(?:te\s+llam[aá]s|te\s+llamas|te\s+llamaron|se\s+llama|el\s+nombre\s+de\s+m[oó]nica|tu\s+nombre)|(?:por\s+qu[eé]|porque).{0,35}m[oó]nica.{0,35}(?:nombre|llama)|(?:nombre|llama).{0,35}m[oó]nica.{0,35}(?:por\s+qu[eé]|porque)/i.test(message);
+    if (asksNameOrigin) {
+      return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
+    }
+
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-4).map((item: any) => ({
       role: item?.role === 'assistant' ? 'assistant' : 'user',
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
