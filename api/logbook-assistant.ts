@@ -76,8 +76,13 @@ function isLogBookRelated(message: string, history: any[] = []): boolean {
   const nameQuestion = /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\b.{0,90}\b(?:te llaman|te llamas|te dicen|te pusieron|elegiste (?:ese )?nombre|tu nombre|monica)\b/i.test(current)
     || /\b(?:quien|de donde|origen|historia)\b.{0,70}\b(?:te llaman|te pusieron|nombre|monica)\b/i.test(current);
   if (appTerms.test(current) || nameQuestion) return true;
-  return history.some(item => item?.role === 'user' && appTerms.test(normalize(String(item?.text || ''))))
-    && current.length <= 100;
+  const priorLogBookContext = history.some(item => {
+    if (item?.role !== 'user') return false;
+    const previous = normalize(String(item?.text || ''));
+    return appTerms.test(previous)
+      || /\\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\\b.{0,90}\\b(?:te llaman|te llamas|te dicen|te pusieron|tu nombre|monica)\\b/i.test(previous);
+  });
+  return priorLogBookContext && current.length <= 100;
 }
 
 function outOfScopeReply(language: string): string {
@@ -204,13 +209,18 @@ export default async function handler(req: any, res: any) {
       /\b(?:quien)\b.{0,55}\b(?:te llamaron|te llaman|te pusieron el nombre|eligieron tu nombre)\b/i.test(normalizedMessage) ||
       /\b(?:de donde (?:sale|viene|surge)|origen|historia)\b.{0,65}\b(?:nombre|monica)\b/i.test(normalizedMessage) ||
       /\b(?:nombre|monica)\b.{0,65}\b(?:por que|origen|motivo|razon)\b/i.test(normalizedMessage);
+    const withResolutionQuestion = (value: string) => {
+      const suffix = ' ¿Se resolvió tu duda?';
+      return shortText(value, MAX_ANSWER_CHARS - suffix.length) + suffix;
+    };
+
     if (asksNameOrigin) {
-      return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
+      return res.status(200).json({ answer: withResolutionQuestion('Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.') });
     }
 
     const normalizedFaqQuestion = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (/(?:como|donde|de que manera)\s+(?:puedo\s+)?(?:cargo|cargar|registro|registrar|anoto|anotar)\s+(?:un\s+)?qso|(?:cargar|registrar)\s+(?:un\s+)?qso/.test(normalizedFaqQuestion)) {
-      return res.status(200).json({ answer: 'Abrí LIBRO DE GUARDIA y completá indicativo/SD, fecha y hora, banda o frecuencia, modo y RST enviado/recibido (59 por defecto). Revisá UTC o local y pulsá CARGAR QSO. En 11 m usá solo tu sección 11 m.' });
+      return res.status(200).json({ answer: withResolutionQuestion('Abrí LIBRO DE GUARDIA y completá indicativo/SD, fecha y hora, banda o frecuencia, modo y RST enviado/recibido (59 por defecto). Revisá UTC o local y pulsá CARGAR QSO. En 11 m usá solo tu sección 11 m.') });
     }
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-4).map((item: any) => ({
@@ -254,9 +264,9 @@ export default async function handler(req: any, res: any) {
         choiceCount: Array.isArray(result.choices) ? result.choices.length : 0,
         finishReason: result.choices?.[0]?.finish_reason || result.choices?.[0]?.finishReason || null,
       });
-      return res.status(200).json({ answer: 'No pude generar una respuesta esta vez. Tu consulta no se perdió: intentá nuevamente.' });
+      return res.status(200).json({ answer: withResolutionQuestion('No pude generar una respuesta esta vez. Tu consulta no se perdió: intentá nuevamente.') });
     }
-    return res.status(200).json({ answer });
+    return res.status(200).json({ answer: withResolutionQuestion(answer) });
   } catch (error: any) {
     if (error?.status === 403 || error?.status === 429) {
       return res.status(503).json({ error: 'El servicio gratuito de IA alcanzó su límite o no tiene capacidad disponible. No se realizará ningún cargo; probá nuevamente cuando se restablezca la cuota.' });

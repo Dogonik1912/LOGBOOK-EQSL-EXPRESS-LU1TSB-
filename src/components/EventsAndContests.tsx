@@ -392,10 +392,11 @@ export const EventsAndContests: React.FC = () => {
     && (selectedCountry || effectiveHomeCountry) === 'AR';
   // Mostrar la fuente española si España está seleccionada o corresponde a la identidad 11m activa.
   // Esto evita que el país heredado de la identidad HAM oculte la ficha RCDX Spain.
+  // Fuente permanente anclada: siempre visible al consultar Eventos nacionales de 11 metros.
+  // La ficha identifica España y conserva el enlace directo a la web oficial RCDX Spain.
   const showRCDXSpain = selectedType === '11m'
     && category === 'national'
-    && selectedKind === 'event'
-    && (selectedCountry === 'ES' || effectiveHomeCountry === 'ES');
+    && selectedKind === 'event';
   const displayEvents = [
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
