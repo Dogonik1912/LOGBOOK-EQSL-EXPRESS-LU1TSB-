@@ -50,6 +50,8 @@ const RCDXSPAIN_EVENT: RadioEvent = {
   is_auto: false,
 };
 
+const RCDXSPAIN_SHARE_ID = '4f3b2a1c-7d8e-4a91-9b62-5c3d8e1f0a74';
+
 const ZONA_TANGO_ID = 'zona-tango-permanent';
 const ZONA_TANGO_SHARE_ID = '8d0d9c5a-5b3d-4b2e-9f61-5a4b8f6c2d10';
 const ZONA_TANGO_EVENT: RadioEvent = {
@@ -327,7 +329,7 @@ export const EventsAndContests: React.FC = () => {
       const response = await fetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-callsign': selectedCall },
-        body: JSON.stringify({ action: 'share', id: item.id === ZONA_TANGO_ID ? ZONA_TANGO_SHARE_ID : item.id }),
+        body: JSON.stringify({ action: 'share', id: item.id === ZONA_TANGO_ID ? ZONA_TANGO_SHARE_ID : item.id === RCDXSPAIN_EVENT.id ? RCDXSPAIN_SHARE_ID : item.id }),
         cache: 'no-store',
       });
       const payload = await readApiPayload(response, 'No se pudo preparar el enlace de la publicación en este momento.');
