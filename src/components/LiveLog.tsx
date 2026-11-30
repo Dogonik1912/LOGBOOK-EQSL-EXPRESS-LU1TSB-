@@ -500,10 +500,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         type="button"
         onClick={() => setIsExpanded((expanded) => { if (!expanded) setShareLanguage('auto'); return !expanded; })}
         aria-expanded={isExpanded}
-        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-3 py-2.5 sm:px-4 text-left hover:bg-slate-800/70 transition-colors"
+        className="flex min-h-[56px] w-full items-center justify-between gap-3 px-2 py-2.5 sm:px-3 text-left hover:bg-slate-800/70 transition-colors"
       >
-        <span className="flex items-center gap-2">
-          <span className="text-base font-bold text-white tracking-wide">ARCHIVO DE LOG</span>
+        <span className="flex items-center gap-3">
           <InfoHelpButton
             title="Archivo de log"
             summary="Aquí se conservan los contactos registrados en tu Libro de Guardia y los registros de actividades o concursos que hayas finalizado."
@@ -516,6 +515,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             ]}
             purpose="El Archivo de log te permite revisar, organizar, compartir y conservar tus contactos y las actividades que has completado."
           />
+          <span className="p-2 bg-amber-500/10 text-amber-400 rounded-xl"><Radio className="w-5 h-5" /></span>
+          <span className="text-base font-bold text-white tracking-wide">ARCHIVO DE LOG</span>
           <span className="text-xs text-slate-400">({qsos.length})</span>
         </span>
         <span className="text-slate-300 text-xl leading-none" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
