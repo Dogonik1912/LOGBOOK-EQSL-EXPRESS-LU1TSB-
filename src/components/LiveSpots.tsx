@@ -6,6 +6,7 @@ import { getUserCallsign } from '../services/qrzService';
 import { countryForCallsign, flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { capitalPointForCountry, countryUsesMiles, distanceForSpot, maidenheadToPoint } from '../services/dxDistance';
 import { DistanceShareModal } from './DistanceShareModal';
+import { InfoHelpButton } from './InfoHelpButton';
 
 // Los indicativos del feed abren la conversación privada del usuario correspondiente.
 const openPrivateMessage = (rawCallsign: string) => {
@@ -392,10 +393,24 @@ export const LiveSpots: React.FC = () => {
   };
 
   return <section className="mb-5 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-md">
-    <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="flex min-h-[56px] w-full min-w-0 items-center justify-between gap-2 bg-slate-900 px-3 py-2.5 text-left text-white hover:bg-slate-800/80">
-      <span className="flex min-w-0 items-center gap-2"><Radio className="h-5 w-5 shrink-0 text-cyan-300" /><span className="whitespace-nowrap text-sm font-bold sm:text-base">Spot en vivo</span><span className="text-[10px] text-slate-400">({showAllActivity ? allSpots.length : filteredSpots.length})</span></span>
-      <span className="flex shrink-0 items-center gap-2"><span className="flex items-center gap-1 text-[10px]">{connected ? <><Wifi className="h-4 w-4 text-emerald-300" /> En vivo</> : <><WifiOff className="h-4 w-4 text-amber-300" /> Conectando</>}</span><ChevronDown className={`h-4 w-4 text-cyan-200 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></span>
-    </button>
+    <div className="flex min-w-0 items-center gap-2 bg-slate-900 px-2">
+      <InfoHelpButton
+        title="SPOT EN VIVO"
+        summary="Spot en vivo muestra la actividad de radio compartida por los usuarios, para que puedas descubrir contactos recientes y estaciones que están operando."
+        steps={[
+          "Abre Spot en vivo para consultar los comunicados compartidos por otros operadores.",
+          "Revisa los indicativos, la hora y los datos de actividad que aparecen en cada spot.",
+          "Utiliza los filtros disponibles para mostrar la actividad que te interesa.",
+          "Selecciona un spot para consultar sus detalles y, cuando esté disponible, abrir el mapa de distancia entre las estaciones.",
+          "La indicación En vivo informa si la aplicación está conectada y recibiendo actualizaciones."
+        ]}
+        purpose="Te ayuda a conocer la actividad radial que otros usuarios están compartiendo y a consultar los contactos y distancias publicados."
+      />
+      <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pr-1 text-left text-white hover:bg-slate-800/80">
+        <span className="flex min-w-0 items-center gap-2"><Radio className="h-5 w-5 shrink-0 text-cyan-300" /><span className="whitespace-nowrap text-sm font-bold sm:text-base">Spot en vivo</span><span className="text-[10px] text-slate-400">({showAllActivity ? allSpots.length : filteredSpots.length})</span></span>
+        <span className="flex shrink-0 items-center gap-2"><span className="flex items-center gap-1 text-[10px]">{connected ? <><Wifi className="h-4 w-4 text-emerald-300" /> En vivo</> : <><WifiOff className="h-4 w-4 text-amber-300" /> Conectando</>}</span><ChevronDown className={`h-4 w-4 text-cyan-200 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></span>
+      </button>
+    </div>
     {isExpanded && <div>
     <div className="border-b border-slate-800 px-3 py-2">
       <button type="button" onClick={()=>setFilterOpen(open=>!open)} aria-expanded={filterOpen} className="text-[11px] font-medium text-cyan-300 underline decoration-dotted underline-offset-2">Filtra los spot que quieres ver</button>
