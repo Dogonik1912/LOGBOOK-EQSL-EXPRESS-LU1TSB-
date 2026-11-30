@@ -9,6 +9,7 @@ import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences
 import { supabase } from '../services/supabaseClient';
 import { is11MeterStationIdentifier } from '../services/callsignCountry';
 import { 
+import { InfoHelpButton } from './InfoHelpButton';
   PlusCircle, 
   Search, 
   Radio, 
@@ -681,15 +682,29 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     : [];
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl mb-6 overflow-hidden">
-      <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="flex min-h-[56px] w-full items-center justify-between gap-3 px-3 py-2.5 sm:px-4 text-left hover:bg-slate-800/70 transition-colors">
-        <span className="flex items-center gap-3">
-          <span className="p-2 bg-amber-500/10 text-amber-400 rounded-xl"><Radio className="w-5 h-5" /></span>
-          <span className="min-w-0 text-left">
-            <span className="block text-base font-bold text-white tracking-wide">LIBRO DE GUARDIA</span>
+      <div className="flex items-center gap-2 px-2 sm:px-3">
+        <InfoHelpButton
+          title="LIBRO DE GUARDIA"
+          summary="El Libro de Guardia permite registrar y consultar tus contactos de radio (QSO), manteniendo un historial ordenado de tus comunicaciones."
+          steps={[
+            "Añade un contacto e introduce el indicativo o SD de la estación contactada y los datos del QSO.",
+            "Completa los campos disponibles, como fecha, hora, frecuencia o banda, modo y reportes de señal.",
+            "Puedes configurar el libro para trabajar en modo normal, modo concurso o modo LLOTA, según el tipo de actividad.",
+            "Al finalizar una actividad de concurso o LLOTA, guarda el log en Archivo de log para conservarlo y consultarlo posteriormente.",
+            "Puedes buscar y revisar tus contactos anteriores."
+          ]}
+          purpose="Te permite registrar tus comunicados, conservar su historial y organizar tanto los contactos habituales como las actividades especiales, concursos y expediciones LLOTA."
+        />
+        <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-800/70 transition-colors">
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="p-2 bg-amber-500/10 text-amber-400 rounded-xl"><Radio className="w-5 h-5" /></span>
+            <span className="min-w-0 text-left">
+              <span className="block text-base font-bold text-white tracking-wide">LIBRO DE GUARDIA</span>
+            </span>
           </span>
-        </span>
-        <ChevronDown className={`h-5 w-5 shrink-0 text-slate-300 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-      </button>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-slate-300 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
       {isExpanded && <div className="p-5 sm:p-6 pt-0">
       <div className="mb-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
         <div className="flex flex-nowrap items-center gap-4">
