@@ -124,7 +124,9 @@ export default async function handler(req: any, res: any) {
           { role: 'user', content: message.slice(0, 3000) },
         ],
         temperature: 0.1,
-        max_tokens: 110,
+        max_completion_tokens: 180,
+        reasoning_effort: null,
+        chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
       });
       const reformulationText = reformulation?.result?.response ?? reformulation?.result?.choices?.[0]?.message?.content ?? reformulation?.choices?.[0]?.message?.content ?? '';
       const question = shortText(extractGeneratedText(reformulationText).replace(/^["'“”]+|["'“”]+$/g, ''), MAX_QUESTION_CHARS);
