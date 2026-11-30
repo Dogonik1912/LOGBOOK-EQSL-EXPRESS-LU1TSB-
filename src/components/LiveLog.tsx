@@ -10,6 +10,7 @@ import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsig
 import { resolveShareLanguage, translateShareText, type AppLanguage } from '../services/appLanguage';
 import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { InfoHelpButton } from './InfoHelpButton';
+import { LogBookAssistant } from './LogBookAssistant';
 import {
   Mail,
   Share2,
@@ -920,7 +921,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           <div className="text-xl font-bold text-sky-400">{categoryQSOs.filter((q) => q.qslRcvd).length}</div>
         </div>
       </div>
-      <div className="lb-panel-close-row mt-4">
+      <div className="lb-panel-close-row mt-4 flex items-center justify-end gap-2">
+        <LogBookAssistant section="Archivo del Libro" />
         <button type="button" onClick={() => setIsExpanded(false)} className="lb-panel-close">CERRAR</button>
       </div>
       </div>
