@@ -4,7 +4,6 @@
  */
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { AssistantMounts } from './components/LogBookAssistant';
 import { QSO, DEFAULT_CALLSIGN } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -601,7 +600,6 @@ function MainApp() {
         <DeferredMount><PatentGenerator /></DeferredMount>
         <DeferredMount><UserDirectory /></DeferredMount>
       </main>
-      <AssistantMounts />
       <UserPublicProfile />
 
       {/* Pie de página al final de la aplicación. */}
