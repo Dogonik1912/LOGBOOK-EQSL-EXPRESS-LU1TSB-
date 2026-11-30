@@ -1,5 +1,12 @@
-const CACHE_NAME = 'lb-eqsl-express-shell-v14';
+const CACHE_NAME = 'lb-eqsl-express-shell-v15';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/logbook-header.svg'];
+
+self.addEventListener('message', (event) => {
+  // La activación anticipada solo se permite tras pulsar el botón Actualizar.
+  if (event.data?.type === 'LOGBOOK_ACTIVATE_UPDATE') {
+    event.waitUntil(self.skipWaiting());
+  }
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
