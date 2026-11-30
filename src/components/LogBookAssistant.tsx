@@ -196,7 +196,13 @@ export function AssistantMounts() {
     const scan = () => {
       const next: Array<{ host: HTMLElement; section: string }> = [];
       document.querySelectorAll<HTMLElement>('.lb-main-section-toggle[aria-expanded="true"]').forEach(toggle => {
-        const panel = toggle.closest('section');
+        const toggleTitle = (toggle.innerText || toggle.textContent || '').replace(/\\s+/g, ' ').trim();
+        // Los paneles principales Libro de Guardia y Archivo de log son DIV,
+        // no SECTION: buscarlos por su contenedor real evita perder el montaje.
+        // El Calculador abre un diálogo independiente fuera de su contenedor.
+        const panel = /CALCULADOR DE DISTANCIA/i.test(toggleTitle)
+          ? document.querySelector<HTMLElement>('[role="dialog"][aria-label="Calculador de distancia"]')
+          : toggle.closest<HTMLElement>('.lb-main-section-shell') || toggle.closest<HTMLElement>('section');
         if (!panel) return;
         const rows = panel.querySelectorAll<HTMLElement>('.lb-panel-close-row');
         const row = rows[rows.length - 1];
