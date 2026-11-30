@@ -4,7 +4,6 @@
  */
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { createPortal } from 'react-dom';
 import { AssistantMounts } from './components/LogBookAssistant';
 import { QSO, DEFAULT_CALLSIGN } from './types';
 import { Header } from './components/Header';

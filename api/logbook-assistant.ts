@@ -1,12 +1,5 @@
-const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const ALLOWED_MODES = new Set(['chat', 'transcribe']);
-const SAFE_SECTIONS = new Set([
-  'LIBRO DE GUARDIA', 'NUEVO QSO', 'BUZÓN eQSL', 'MENSAJES PRIVADOS',
-  'LB COMUNICACION', 'CHAT COMUNITARIO', 'SPOTS EN VIVO', 'EVENTOS Y CONCURSOS',
-  'DISTANCIAS', 'MORSE', 'SDR', 'LOG EN VIVO', 'PROPAGACIÓN Y DX',
-  'GENERADOR DE PATENTES', 'DIRECTORIO DE USUARIOS',
-]);
-
 const SYSTEM_RULES = `Sos el asistente de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Adaptá la explicación al apartado actual y al nivel técnico que muestre la persona. Sé claro, amable, práctico y conciso.
 
 Conocimiento funcional: LogBook sirve a radioaficionados (bandas y modos de radioafición) y operadores de 11 metros/27 MHz (indicativos SD/CB). Son categorías separadas: no mezcles sus libros, contactos ni eQSL. El Libro de Guardia registra QSO; eQSL envía y recibe tarjetas; Grid Locator mejora la precisión de distancias; Distancias calcula recorridos entre ubicaciones; Propagación/DX muestra condiciones y actividad; Chat y Mensajes permiten comunicación entre usuarios; LB COMUNICACION es comunicación de voz en salas separadas HAM/11m; Eventos y Concursos muestra actividades; Patentes genera tarjetas gráficas; Morse permite trabajar con código Morse; SDR permite abrir receptores remotos; Directorio permite localizar usuarios.

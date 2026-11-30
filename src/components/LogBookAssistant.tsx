@@ -32,9 +32,9 @@ function LogBookAssistant({ section }: { section: string }) {
     window.speechSynthesis.speak(utterance);
   };
 
-  const sendText = async (value: string) => {
+  const sendText = async (value: string, fromTranscription = false) => {
     const question = value.trim();
-    if (!question || busy) return;
+    if (!question || (busy && !fromTranscription)) return;
     setInput('');
     setNotice('');
     const next = [...messages, { role: 'user' as const, text: question }];
@@ -75,7 +75,7 @@ function LogBookAssistant({ section }: { section: string }) {
       const transcript = String(data.transcript || '').trim();
       if (!transcript) throw new Error('No se reconocieron palabras. Intentá hablar un poco más cerca del micrófono.');
       setNotice('');
-      await sendText(transcript);
+      await sendText(transcript, true);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo procesar el audio.');
       setBusy(false);
@@ -163,7 +163,7 @@ export function AssistantMounts() {
           row.insertBefore(host, row.firstChild);
         }
         const section = (toggle.innerText || toggle.textContent || 'LogBook').replace(/\s+/g, ' ').trim().slice(0, 90);
-        next.push({ host, section });
+        if (!next.some(item => item.host === host)) next.push({ host, section });
       });
       document.querySelectorAll<HTMLElement>('.lb-assistant-host').forEach(host => {
         if (!next.some(item => item.host === host)) host.remove();
