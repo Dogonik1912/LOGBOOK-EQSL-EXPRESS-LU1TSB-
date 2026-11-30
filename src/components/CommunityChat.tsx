@@ -5,6 +5,7 @@ import { supabase } from '../services/supabaseClient';
 import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { parseDistanceShareImage } from '../services/distanceShare';
 import { DistanceShareMessage } from './DistanceShareMessage';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type OnlineUser = { callsign: string; identityToken?: string };
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
@@ -731,7 +732,20 @@ export const CommunityChat: React.FC = () => {
   return (
     <section ref={chatSectionRef} id="community-chat" className={`mb-6 scroll-mt-2 overflow-hidden rounded-2xl border border-sky-900/70 shadow-xl ${darkChat ? 'bg-slate-950 text-slate-100' : 'bg-white text-slate-900'}`} aria-label="Chat de la comunidad">
       <div className="flex items-center justify-between gap-3 bg-slate-900 px-4 py-3 text-white sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <InfoHelpButton
+            title="CHAT eQSL EXPRESS"
+            highlight="Puedes escribir en tu idioma: los mensajes se traducen automáticamente al idioma seleccionado por cada usuario."
+            summary="El chat comunitario permite conversar con otros operadores de LogBook en tiempo real. Hay salas diferenciadas para Radioafición y 11 Metros."
+            steps={[
+              "Entra en la sala correspondiente a tu actividad: Radioafición o 11 Metros.",
+              "Escribe tu mensaje normalmente, en tu propio idioma, y envíalo.",
+              "Los demás usuarios verán el mensaje traducido al idioma que tengan seleccionado en la aplicación.",
+              "Lee las respuestas y continúa la conversación; también las recibirás traducidas a tu idioma.",
+              "El indicador de usuarios en línea muestra cuántos operadores están conectados a esa sala."
+            ]}
+            purpose="Facilita el intercambio de información y la comunicación entre operadores de distintos países sin que el idioma sea una barrera."
+          />
           <div className="rounded-xl bg-sky-500/15 p-2 text-sky-300"><MessageCircle className="h-5 w-5" /></div>
           <div className="min-w-0">
             <h2 className="font-bold leading-tight">CHAT eQSL EXPRESS · {activeRoom === 'ham' ? 'RADIOAFICIÓN' : '11 METROS'}</h2>
