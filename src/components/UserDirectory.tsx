@@ -230,7 +230,7 @@ export const UserDirectory: React.FC = () => {
 
           <div className="lb-panel-close-row"><button type="button" onClick={() => { setOpen(false); setSelected(''); }} className="lb-panel-close"> 
             CERRAR
-          </button>
+          </button></div>
         </div>
       )}
     </section>
