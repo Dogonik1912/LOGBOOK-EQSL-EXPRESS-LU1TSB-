@@ -103,7 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibility);
     void checkPublishedAssets();
-    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 5 * 60 * 1000);
+    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 30 * 1000);
     navigator.serviceWorker.ready.then((readyRegistration) => {
       if (disposed) return;
       registration = readyRegistration;
@@ -1015,7 +1015,7 @@ export const Header: React.FC<HeaderProps> = ({
             disabled={appUpdateBusy || (appUpdateState === 'checking' && !updateRegistrationRef.current)}
             aria-label={appUpdateState === 'pending' ? 'Hay una actualización pendiente. Pulsá para instalarla' : appUpdateState === 'ready' ? 'Actualización lista. Pulsá para recargar' : appUpdateState === 'offline' ? 'Sin conexión para comprobar actualizaciones' : appUpdateState === 'error' ? 'No se pudo comprobar la actualización' : appUpdateState === 'checking' ? 'Comprobando actualizaciones' : 'LogBook está actualizado. Comprobar de nuevo'}
             className={'inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] sm:text-xs font-bold transition-colors ' +
-              (appUpdateState === 'pending' ? 'animate-pulse border-red-400 bg-red-600 text-white hover:bg-red-500' :
+              (appUpdateState === 'pending' ? 'lb-update-pending border-red-300 bg-red-600 text-white hover:bg-red-500' :
               appUpdateState === 'ready' ? 'border-cyan-300 bg-cyan-700 text-white hover:bg-cyan-600' :
               appUpdateState === 'checking' ? 'border-amber-400 bg-amber-500 text-slate-950' :
               appUpdateState === 'offline' ? 'border-slate-600 bg-slate-700 text-slate-300' :
