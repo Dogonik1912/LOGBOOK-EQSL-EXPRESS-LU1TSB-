@@ -23,6 +23,13 @@ function LogBookAssistant({ section }: { section: string }) {
     if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }, []);
 
+  const getFieldContext = () => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return '';
+    const label = active.id ? Array.from(document.querySelectorAll('label[for]')).find((item) => (item as HTMLLabelElement).htmlFor === active.id)?.textContent : '';
+    return [active.getAttribute('aria-label'), label, active.getAttribute('placeholder')].filter(Boolean).join(' · ').replace(/\s+/g, ' ').slice(0, 180);
+  };
+
   const speak = (text: string) => {
     if (!speaking || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
@@ -43,7 +50,7 @@ function LogBookAssistant({ section }: { section: string }) {
     try {
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, language, message: question, history: messages.slice(-8) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-8) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
@@ -68,7 +75,7 @@ function LogBookAssistant({ section }: { section: string }) {
       const audioBase64 = btoa(binary);
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'transcribe', audioBase64, mimeType: blob.type || 'audio/webm', language, section }),
+        body: JSON.stringify({ mode: 'transcribe', audioBase64, mimeType: blob.type || 'audio/webm', language, section, fieldContext: getFieldContext() }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo transcribir el audio.');

@@ -60,7 +60,8 @@ export default async function handler(req: any, res: any) {
       role: item?.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: String(item?.text || '').slice(0, 2500) }],
     })) : [];
-    const prompt = 'Idioma preferido del usuario: ' + language + '. Apartado abierto: ' + section + '.\n\nConsulta: ' + message;
+    const fieldContext = String(req.body?.fieldContext || '').slice(0, 180);
+    const prompt = 'Idioma preferido del usuario: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '.\n\nConsulta: ' + message;
     const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
