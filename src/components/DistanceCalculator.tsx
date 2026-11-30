@@ -7,6 +7,7 @@ import { capitalPointForCountry, isValidMaidenheadLocator, maidenheadToPoint } f
 import { openUserProfile } from './UserPublicProfile';
 import { loadLeaflet } from '../services/leaflet';
 import { DistanceShareModal } from './DistanceShareModal';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type Point = { lat: number; lon: number };
 type Place = { name: string; lat: number; lon: number; type?: string };
@@ -499,10 +500,24 @@ export const DistanceCalculator: React.FC = () => {
 
   return <>
     <section className="mb-5 overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-md">
-      <button type="button" onClick={() => setOpen(true)} className="flex min-h-[56px] w-full min-w-0 items-center gap-2 bg-slate-900 px-3 py-2.5 text-left text-white hover:bg-slate-800/80">
-        <Calculator className="h-5 w-5 shrink-0 text-cyan-300" />
-        <span className="text-sm font-bold sm:text-base">CALCULADOR DE DISTANCIA</span>
-      </button>
+      <div className="flex items-center gap-2 bg-slate-900 px-3 py-2.5">
+        <InfoHelpButton
+          title="Calculador de distancia"
+          summary="Calculá la distancia en línea recta y el rumbo entre tu estación y cualquier lugar del mundo. El mapa permite elegir el destino directamente o buscar una localidad."
+          steps={[
+            "Abrí el calculador y esperá a que se determine el origen usando tu Grid Locator guardado; si no tenés uno, se utiliza la capital de tu país como referencia aproximada.",
+            "Buscá una ciudad o lugar, o tocá directamente un punto del mapa para seleccionarlo como destino.",
+            "Revisá la distancia en kilómetros y millas, el rumbo y los datos del destino.",
+            "Usá Ver todo el mundo para recuperar la vista general o Limpiar destino para elegir otro punto.",
+            "Si querés compartir el resultado, utilizá el botón de compartir disponible después de seleccionar un destino."
+          ]}
+          purpose="Conocer rápidamente la distancia y dirección aproximadas entre tu estación y otra ubicación, y compartir esa medición."
+        />
+        <button type="button" onClick={() => setOpen(true)} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left text-white hover:bg-slate-800/80">
+          <Calculator className="h-5 w-5 shrink-0 text-cyan-300" />
+          <span className="text-sm font-bold sm:text-base">CALCULADOR DE DISTANCIA</span>
+        </button>
+      </div>
     </section>
     {open && <div className="fixed inset-0 z-[11020] flex items-center justify-center bg-slate-950/90 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Calculador de distancia" onMouseDown={e => { if (e.target === e.currentTarget) setOpen(false); }}>
       <section className="flex max-h-[95dvh] w-full max-w-4xl flex-col overflow-y-auto rounded-2xl border border-cyan-500/50 bg-slate-900 p-4 text-white shadow-2xl">
