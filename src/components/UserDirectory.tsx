@@ -197,9 +197,9 @@ export const UserDirectory: React.FC = () => {
                       <div className="divide-y divide-slate-100">
                         {countryUsers.map((entry) => (
                           <div key={entry.callsign} className="p-2">
-                            <button type="button" onClick={() => setSelected((current) => current === entry.callsign ? '' : entry.callsign)} className={'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-mono text-sm font-black tracking-wide ' + (selected === entry.callsign ? 'bg-violet-100 text-violet-950' : 'text-slate-900 hover:bg-slate-50')}>
+                            <button type="button" onClick={() => setSelected((current) => current === entry.callsign ? '' : entry.callsign)} className={'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left font-mono text-sm font-black tracking-wide ' + (selected === entry.callsign ? 'bg-violet-100 text-slate-950' : 'bg-transparent text-yellow-300 hover:bg-slate-900')}>
                               <span className="inline-flex min-w-0 items-center gap-2"><span>{entry.callsign}</span>{entry.has_grid_locator && <span aria-label="Tiene Grid Locator cargado" title="Tiene Grid Locator cargado" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />}</span>
-                              <span className="text-xs font-sans font-semibold text-violet-700">{selected === entry.callsign ? 'Cerrar opción' : 'Ver opciones'}</span>
+                              <span className={'text-xs font-sans font-semibold ' + (selected === entry.callsign ? 'text-slate-900' : 'text-yellow-300')}>{selected === entry.callsign ? 'Cerrar opción' : 'Ver opciones'}</span>
                             </button>
                             {selected === entry.callsign && (
                               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
