@@ -616,7 +616,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       callsign: cleanCall,
       recipientRegistered,
-      ...(band === '11 metros' ? { stationCallsign: cleanCBStationCallsign || getSavedCbStationCallsign() } : {}),
+      stationCallsign: band === '11 metros'
+        ? (cleanCBStationCallsign || getSavedCbStationCallsign())
+        : (cleanHamStationCallsign || hamStationCallsign || (isAmateurRadioCallsign(getRegisteredStationIdentity()) ? getRegisteredStationIdentity() : '')),
       date: qsoUtc.date,
       time: qsoUtc.time,
       band,
