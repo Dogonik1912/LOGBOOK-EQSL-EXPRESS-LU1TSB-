@@ -182,8 +182,6 @@ export default async function handler(req: any, res: any) {
     if (!message) return res.status(400).json({ error: 'Escribí una consulta para el asistente.' });
 
     // No rechazar por una clasificación rígida de palabras clave. El modelo recibe el contexto y decide con cautela; si la relación con LogBook/radio no está clara, debe preguntar antes de redirigir.
-    const conversationHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-4) : [];
-
     if (mode === 'reformulate') {
       if (message.length <= MAX_QUESTION_CHARS) return res.status(200).json({ question: message });
       const reformulation = await callCloudflare(accountId, token, MODEL, {
