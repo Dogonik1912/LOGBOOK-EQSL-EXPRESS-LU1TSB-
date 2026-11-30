@@ -732,8 +732,7 @@ export const CommunityChat: React.FC = () => {
   return (
     <section ref={chatSectionRef} id="community-chat" className="lb-main-section-shell mb-6 scroll-mt-2 min-w-0 overflow-visible" aria-label="Chat de la comunidad">
       <div className="lb-main-section-row">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <InfoHelpButton
+        <InfoHelpButton
             title="CHAT eQSL EXPRESS"
             highlight="Puedes escribir en tu idioma: los mensajes se traducen automáticamente al idioma seleccionado por cada usuario."
             summary="El chat comunitario permite conversar con otros operadores de LogBook en tiempo real. Hay salas diferenciadas para Radioafición y 11 Metros."
@@ -751,7 +750,6 @@ export const CommunityChat: React.FC = () => {
             <span className="flex-1 text-left">CHAT EXPRESS</span>
             {chatCollapsed ? <ChevronDown className="h-5 w-5 shrink-0" /> : <ChevronUp className="h-5 w-5 shrink-0" />}
           </button>
-        </div>
       {!chatCollapsed && <>
       <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200">
         <span className="inline-flex items-center gap-1.5 text-emerald-300" aria-live="polite"><span className="h-2 w-2 rounded-full bg-emerald-400" />{visibleOnlineUsers.length} {visibleOnlineUsers.length === 1 ? 'usuario en línea' : 'usuarios en línea'}</span>
