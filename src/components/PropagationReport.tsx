@@ -7,6 +7,7 @@ import { HAM_BANDS, HAM_MODES } from '../types';
 import { getInitialAppLanguage, languageFromPhone, type AppLanguage } from '../services/appLanguage';
 import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { Share2 } from 'lucide-react';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type Zone = { name: string; utcOffset: number; latitude: number };
 type DXReception = { receiverCallsign: string; senderCallsign: string; frequency: number; flowStartSeconds: number; receiverLocator?: string; mode?: string; };
@@ -742,11 +743,25 @@ export const PropagationReport: React.FC = () => {
 
   return (
     <section lang={uiLanguage} className="relative mx-auto my-4 w-full max-w-6xl overflow-hidden rounded-[26px] border border-slate-700/70 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] text-white shadow-[0_24px_80px_rgba(2,8,23,0.48)]">
-      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
-        className="flex min-h-[82px] w-full min-w-0 items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-[#12365c] via-[#132b4d] to-[#30204e] px-4 py-4 text-left transition hover:brightness-110 sm:px-6">
-        <span className="flex min-w-0 flex-col gap-1"><span className="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">LogBook eQSL EXPRESS · DX CENTER</span><span className="break-words text-lg font-black tracking-tight sm:text-2xl">CENTRO MUNDIAL DE PROPAGACIÓN</span><span className="text-xs font-medium text-slate-300">Actividad solar · recepción DX · panorama global</span></span>
-        <ChevronDown className={'h-5 w-5 shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} />
-      </button>
+      <div className="flex items-center gap-2 border-b border-white/10 bg-gradient-to-r from-[#12365c] via-[#132b4d] to-[#30204e] px-3 py-2 sm:px-4">
+        <InfoHelpButton
+          title="Centro mundial de propagación"
+          summary="Consultá las condiciones de propagación y la actividad solar, observá reportes de recepción DX y revisá mapas y datos que ayudan a conocer cómo se comportan las bandas."
+          steps={[
+            "Abrí el centro para actualizar la información disponible.",
+            "Si tu cuenta tiene identidad de radioaficionado y de 11 metros, seleccioná la modalidad que querés consultar.",
+            "Elegí las bandas, modos o períodos disponibles para ajustar los informes a tu interés.",
+            "Revisá los indicadores solares, las condiciones de banda, los reportes DX, los mapas y el historial cuando estén disponibles.",
+            "Recordá que los reportes de recepción muestran actividad observada y no equivalen a contactos confirmados."
+          ]}
+          purpose="Orientar la elección de bandas y horarios de operación mediante información de propagación, actividad solar y recepción DX."
+        />
+        <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
+          className="flex min-h-[64px] min-w-0 flex-1 items-center justify-between gap-3 text-left text-white transition hover:brightness-110">
+          <span className="flex min-w-0 flex-col gap-1"><span className="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">LogBook eQSL EXPRESS · DX CENTER</span><span className="break-words text-lg font-black tracking-tight sm:text-2xl">CENTRO MUNDIAL DE PROPAGACIÓN</span><span className="text-xs font-medium text-slate-300">Actividad solar · recepción DX · panorama global</span></span>
+          <ChevronDown className={'h-5 w-5 shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} />
+        </button>
+      </div>
       {showGuestInvitation && <aside className="mx-3 mt-3 rounded-2xl border border-cyan-300/30 bg-gradient-to-r from-cyan-950/90 via-blue-950/90 to-indigo-950/90 p-4 shadow-lg sm:mx-5">
         <p className="text-sm font-black text-cyan-100">{guestInvitation.title}</p>
         <p className="mt-2 text-sm leading-relaxed text-slate-100">{guestInvitation.body}</p>
