@@ -69,6 +69,50 @@ function shortText(value: string, max: number) {
   return (boundary > Math.floor(max * 0.7) ? clipped.slice(0, boundary) : clipped.slice(0, max)).trim();
 }
 
+function isLogBookRelated(message: string, history: any[] = []): boolean {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const appTerms = /\\b(logbook|e\\s?qsl|qso|indicativo|radioaficionad\w*|11\\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz)\\b/i;
+  const nameQuestion = /\\b(?:por\\s+qu[eé]|porque|cu[aá]l\\s+es\\s+la\\s+raz[oó]n|cu[aá]l\\s+es\\s+el\\s+motivo|c[oó]mo\\s+es\\s+que)\\b.{0,90}\\b(?:te\\s+llam[aá]s|te\\s+llamas|te\\s+pusieron|elegiste\\s+(?:ese\\s+)?nombre|tu\\s+nombre|m[oó]nica)\\b/i;
+  const current = normalize(message);
+  if (appTerms.test(current) || nameQuestion.test(message)) return true;
+  return history.some(item => item?.role === 'user' && appTerms.test(normalize(String(item?.text || ''))))
+    && current.length <= 100;
+}
+
+function outOfScopeReply(language: string): string {
+  const replies: Record<string, string> = {
+    es: 'Solo puedo ayudarte con LogBook eQSL EXPRESS y sus funciones. Consultame sobre el libro de guardia, QSO, eQSL, bandas, modos, DX o las herramientas de la aplicación.',
+    en: 'I can only help with LogBook eQSL EXPRESS and its features. Ask me about the logbook, QSOs, eQSL, bands, modes, DX, or the app tools.',
+    fr: 'Je peux uniquement aider avec LogBook eQSL EXPRESS et ses fonctions. Posez-moi des questions sur le journal, les QSO, eQSL, les bandes, les modes ou les outils de l’application.',
+    de: 'Ich kann nur bei LogBook eQSL EXPRESS und seinen Funktionen helfen. Fragen Sie mich zum Logbuch, zu QSOs, eQSL, Bändern, Betriebsarten, DX oder den App-Werkzeugen.',
+    it: 'Posso aiutarti solo con LogBook eQSL EXPRESS e le sue funzioni. Chiedimi del log, dei QSO, eQSL, bande, modi, DX o degli strumenti dell’app.',
+    pt: 'Só posso ajudar com o LogBook eQSL EXPRESS e suas funções. Pergunte sobre o livro de log, QSO, eQSL, bandas, modos, DX ou ferramentas do aplicativo.',
+    nl: 'Ik kan alleen helpen met LogBook eQSL EXPRESS en de functies ervan. Vraag me over het logboek, QSO’s, eQSL, banden, modi, DX of appfuncties.',
+    ru: 'Я могу помогать только с LogBook eQSL EXPRESS и его функциями. Спрашивайте о журнале, QSO, eQSL, диапазонах, режимах, DX и инструментах приложения.',
+    pl: 'Mogę pomagać tylko w obsłudze LogBook eQSL EXPRESS i jego funkcji. Pytaj o dziennik, QSO, eQSL, pasma, emisje, DX i narzędzia aplikacji.',
+    tr: 'Yalnızca LogBook eQSL EXPRESS ve özellikleri hakkında yardımcı olabilirim. Kayıt defteri, QSO, eQSL, bantlar, modlar, DX ve uygulama araçlarını sorabilirsiniz.',
+    ar: 'يمكنني المساعدة فقط في LogBook eQSL EXPRESS وميزاته. اسألني عن سجل الاتصالات وQSO وeQSL والنطاقات والأوضاع وأدوات التطبيق.',
+    zh: '我只能帮助解答 LogBook eQSL EXPRESS 及其功能。您可以询问日志、QSO、eQSL、波段、模式、DX 或应用工具。',
+    ja: 'LogBook eQSL EXPRESS とその機能についてのみお手伝いできます。ログ、QSO、eQSL、バンド、モード、DX、アプリのツールについて質問してください。',
+    ko: 'LogBook eQSL EXPRESS 및 해당 기능에 대해서만 도와드릴 수 있습니다. 로그북, QSO, eQSL, 밴드, 모드, DX 또는 앱 도구에 대해 질문해 주세요.',
+    el: 'Μπορώ να βοηθήσω μόνο με το LogBook eQSL EXPRESS και τις λειτουργίες του. Ρωτήστε για το ημερολόγιο, τα QSO, το eQSL, τις μπάντες, τις λειτουργίες ή τα εργαλεία της εφαρμογής.',
+    sv: 'Jag kan bara hjälpa till med LogBook eQSL EXPRESS och dess funktioner. Fråga om loggboken, QSO, eQSL, band, moder, DX eller appens verktyg.',
+    no: 'Jeg kan bare hjelpe med LogBook eQSL EXPRESS og funksjonene. Spør om loggboken, QSO, eQSL, bånd, modi, DX eller appens verktøy.',
+    da: 'Jeg kan kun hjælpe med LogBook eQSL EXPRESS og dets funktioner. Spørg om logbogen, QSO, eQSL, bånd, tilstande, DX eller appens værktøjer.',
+    fi: 'Voin auttaa vain LogBook eQSL EXPRESS -sovelluksessa ja sen toiminnoissa. Kysy lokista, QSO-yhteyksistä, eQSL:stä, bandeista, moodeista, DX:stä tai sovelluksen työkaluista.',
+    cs: 'Mohu pomáhat pouze s aplikací LogBook eQSL EXPRESS a jejími funkcemi. Ptejte se na deník, QSO, eQSL, pásma, režimy, DX nebo nástroje aplikace.',
+    ro: 'Pot ajuta doar cu LogBook eQSL EXPRESS și funcțiile sale. Întreabă despre jurnal, QSO, eQSL, benzi, moduri, DX sau instrumentele aplicației.',
+    hu: 'Csak a LogBook eQSL EXPRESS alkalmazással és annak funkcióival kapcsolatban tudok segíteni. Kérdezz a naplóról, QSO-ról, eQSL-ről, sávokról, módokról, DX-ről vagy az alkalmazás eszközeiről.',
+    uk: 'Я можу допомагати лише з LogBook eQSL EXPRESS та його функціями. Запитуйте про журнал, QSO, eQSL, діапазони, режими, DX або інструменти застосунку.',
+    he: 'אני יכולה לעזור רק בנושאי LogBook eQSL EXPRESS והתכונות שלו. אפשר לשאול על היומן, QSO, eQSL, תחומים, מצבים וכלי האפליקציה.',
+    id: 'Saya hanya dapat membantu tentang LogBook eQSL EXPRESS dan fitur-fiturnya. Tanyakan tentang logbook, QSO, eQSL, band, mode, DX, atau alat aplikasi.',
+    th: 'ฉันช่วยได้เฉพาะเรื่อง LogBook eQSL EXPRESS และฟังก์ชันต่าง ๆ ถามเกี่ยวกับสมุดบันทึก QSO, eQSL, ย่านความถี่ โหมด DX หรือเครื่องมือของแอปได้',
+    hi: 'मैं केवल LogBook eQSL EXPRESS और इसकी सुविधाओं में मदद कर सकती हूँ। लॉगबुक, QSO, eQSL, बैंड, मोड, DX या ऐप टूल के बारे में पूछें।'
+  };
+  const key = String(language || 'es').toLowerCase().split(/[-_]/)[0];
+  return replies[key] || replies.es;
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -138,6 +182,13 @@ export default async function handler(req: any, res: any) {
 
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) return res.status(400).json({ error: 'Escribí una consulta para el asistente.' });
+
+    // Filtrar consultas ajenas a LogBook antes de cualquier llamada al modelo: no consumen créditos de IA.
+    const conversationHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-4) : [];
+    if (!isLogBookRelated(message, conversationHistory)) {
+      if (mode === 'reformulate') return res.status(400).json({ error: outOfScopeReply(language) });
+      return res.status(200).json({ answer: outOfScopeReply(language) });
+    }
 
     if (mode === 'reformulate') {
       if (message.length <= MAX_QUESTION_CHARS) return res.status(200).json({ question: message });
