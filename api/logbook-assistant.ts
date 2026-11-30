@@ -115,6 +115,11 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
     }
 
+    const normalizedFaqQuestion = message.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\\s+/g, ' ').trim();
+    if (/(?:como|donde|de que manera)\\s+(?:puedo\\s+)?(?:cargo|cargar|registro|registrar|anoto|anotar)\\s+(?:un\\s+)?qso|(?:cargar|registrar)\\s+(?:un\\s+)?qso/.test(normalizedFaqQuestion)) {
+      return res.status(200).json({ answer: 'Abrí LIBRO DE GUARDIA y completá indicativo/SD, fecha y hora, banda o frecuencia, modo y RST enviado/recibido (59 por defecto). Revisá UTC o local y pulsá CARGAR QSO. En 11 m usá solo tu sección 11 m.' });
+    }
+
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-4).map((item: any) => ({
       role: item?.role === 'assistant' ? 'assistant' : 'user',
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
@@ -140,8 +145,11 @@ export default async function handler(req: any, res: any) {
       temperature: 0.25,
       max_tokens: 180,
     });
-    const answer = shortText(String(data?.result?.response || ''), MAX_ANSWER_CHARS);
-    if (!answer) return res.status(502).json({ error: 'El asistente no pudo preparar una respuesta.' });
+    const rawAnswer = data?.result?.response ?? data?.result?.generated_text ?? data?.result?.text ?? data?.response ?? data?.generated_text ?? '';
+    const answer = shortText(typeof rawAnswer === 'string' ? rawAnswer : String(rawAnswer?.text || rawAnswer?.content || ''), MAX_ANSWER_CHARS);
+    if (!answer) {
+      return res.status(200).json({ answer: 'No recibí texto utilizable del servicio de IA. Tu consulta no se perdió: probá de nuevo en unos minutos o consultá administración si continúa.' });
+    }
     return res.status(200).json({ answer });
   } catch (error: any) {
     if (error?.status === 403 || error?.status === 429) {
