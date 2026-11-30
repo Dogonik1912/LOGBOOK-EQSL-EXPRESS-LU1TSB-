@@ -22,7 +22,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSettings,
 }) => {
   const [installPrompt, setInstallPrompt] = useState<any>(null);
-  type AppUpdateState = 'checking' | 'current' | 'pending' | 'ready' | 'offline' | 'error';
+  type AppUpdateState = 'checking' | 'current' | 'pending' | 'offline' | 'error';
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateState>(() => typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'checking');
   const [appUpdateBusy, setAppUpdateBusy] = useState(false);
   const updateRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
@@ -68,7 +68,12 @@ export const Header: React.FC<HeaderProps> = ({
         window.location.reload();
         return;
       }
-      if (hadController) setAppUpdateState('ready');
+      if (hadController) {
+        // Cuando el nuevo worker toma el control, recargar directamente para
+        // abrir la versión recién instalada sin un segundo botón de Aplicar.
+        window.location.reload();
+        return;
+      }
       hadController = true;
     };
     const handleOffline = () => setAppUpdateState('offline');
@@ -762,7 +767,6 @@ export const Header: React.FC<HeaderProps> = ({
       const currentSignature = getAssetSignature(document);
 
       if (latestSignature && currentSignature && latestSignature !== currentSignature) {
-        setAppUpdateState('ready');
         window.location.reload();
         return;
       }
@@ -1017,18 +1021,17 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => void handleAppUpdate()}
             disabled={appUpdateBusy || (appUpdateState === 'checking' && !updateRegistrationRef.current)}
-            aria-label={appUpdateState === 'pending' ? 'Hay una actualización pendiente. Pulsá para instalarla' : appUpdateState === 'ready' ? 'Actualización lista. Pulsá para recargar' : appUpdateState === 'offline' ? 'Sin conexión para comprobar actualizaciones' : appUpdateState === 'error' ? 'No se pudo comprobar la actualización' : appUpdateState === 'checking' ? 'Comprobando actualizaciones' : 'LogBook está actualizado. Comprobar de nuevo'}
+            aria-label={appUpdateState === 'pending' ? 'Hay una actualización pendiente. Pulsá para instalarla' : appUpdateState === 'offline' ? 'Sin conexión para comprobar actualizaciones' : appUpdateState === 'error' ? 'No se pudo comprobar la actualización' : appUpdateState === 'checking' ? 'Comprobando actualizaciones' : 'LogBook está actualizado. Comprobar de nuevo'}
             className={'inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] sm:text-xs font-bold transition-colors ' +
               (appUpdateState === 'pending' ? 'lb-update-pending border-red-300 bg-red-600 text-white hover:bg-red-500' :
-              appUpdateState === 'ready' ? 'border-cyan-300 bg-cyan-700 text-white hover:bg-cyan-600' :
               appUpdateState === 'checking' ? 'border-amber-400 bg-amber-500 text-slate-950' :
               appUpdateState === 'offline' ? 'border-slate-600 bg-slate-700 text-slate-300' :
               appUpdateState === 'error' ? 'border-amber-500 bg-slate-800 text-amber-300' :
               'border-emerald-400 bg-emerald-700 text-white hover:bg-emerald-600')}
-            title={appUpdateState === 'pending' ? 'Hay una nueva versión. Tocá para instalarla y recargar.' : appUpdateState === 'ready' ? 'Actualización preparada. Tocá para recargar.' : appUpdateState === 'checking' ? 'Comprobando actualizaciones…' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'No se pudo comprobar. Tocá para reintentar.' : 'LogBook está al día. Tocá para comprobar.'}
+            title={appUpdateState === 'pending' ? 'Nueva versión disponible. Pulsá para actualizar.' : appUpdateState === 'checking' ? 'Comprobando actualizaciones…' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'No se pudo comprobar. Pulsá para reintentar.' : 'LogBook está al día.'}
           >
             <RefreshCw className={'h-4 w-4 ' + (appUpdateBusy || appUpdateState === 'checking' ? 'animate-spin' : '')} />
-            <span className="hidden sm:inline">{appUpdateState === 'pending' ? 'Nueva versión' : appUpdateState === 'ready' ? 'Aplicar' : appUpdateState === 'checking' ? 'Comprobando' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'Reintentar' : 'Al día'}</span>
+            <span className="hidden sm:inline">{appUpdateState === 'pending' ? 'Nueva versión' : appUpdateState === 'checking' ? 'Comprobando' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'Reintentar' : 'Al día'}</span>
           </button>
           <button
             type="button"
