@@ -1,13 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Mic, MicOff, Send, X, Loader2 } from 'lucide-react';
+import { supabase } from '../services/supabaseClient';
 
-type ChatMessage = { role: 'user' | 'assistant'; text: string };
+type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; createdAt: string };
+type AssistantLearning = { id: string; question: string; answer: string; section: string; savedAt: string };
 const MAX_QUESTION_CHARS = 300;
 
 export function LogBookAssistant({ section }: { section: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('logbook_assistant_messages') || '[]');
+      return Array.isArray(saved) ? saved.filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string').slice(-40).map(item => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: item.text, createdAt: String(item.createdAt || new Date().toISOString()) })) : [];
+    } catch { return []; }
+  });
+  const [learnings, setLearnings] = useState<AssistantLearning[]>([]);
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [notice, setNotice] = useState('');
@@ -15,6 +23,81 @@ export function LogBookAssistant({ section }: { section: string }) {
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const language = typeof window !== 'undefined' ? (localStorage.getItem('app_language') || navigator.language || 'es') : 'es';
+
+  const getValidatedIdentity = () => ({
+    callsign: (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase(),
+    token: (localStorage.getItem('community_chat_identity_token') || '').trim(),
+  });
+
+  const saveLocalAssistantCopy = (nextMessages: ChatMessage[], nextLearnings: AssistantLearning[]) => {
+    try {
+      localStorage.setItem('logbook_assistant_messages', JSON.stringify(nextMessages.slice(-40)));
+      localStorage.setItem('logbook_assistant_learnings', JSON.stringify(nextLearnings.slice(-6)));
+    } catch { /* La copia remota sigue siendo la fuente compartida entre dispositivos. */ }
+  };
+
+  const loadSharedAssistantMemory = async () => {
+    if (!supabase || !navigator.onLine) return;
+    const identity = getValidatedIdentity();
+    if (!identity.callsign || !identity.token) return;
+    try {
+      const { data, error } = await supabase.rpc('logbook_assistant_memory_get', {
+        p_callsign: identity.callsign,
+        p_token: identity.token,
+      });
+      if (error || !data?.ok) return;
+      const sharedMessages = Array.isArray(data.messages) ? data.messages
+        .filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string')
+        .slice(-40)
+        .map((item: any) => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: String(item.text), createdAt: String(item.createdAt || new Date().toISOString()) })) as ChatMessage[] : [];
+      const sharedLearnings = Array.isArray(data.learnings) ? data.learnings
+        .filter((item: any) => item && typeof item.question === 'string' && typeof item.answer === 'string')
+        .slice(-6) as AssistantLearning[] : [];
+      setMessages(sharedMessages);
+      setLearnings(sharedLearnings);
+      saveLocalAssistantCopy(sharedMessages, sharedLearnings);
+    } catch (error) {
+      console.warn('No se pudo sincronizar ahora la memoria de Mónica:', error);
+    }
+  };
+
+  const saveSharedAssistantMemory = async (nextMessages: ChatMessage[], nextLearnings: AssistantLearning[]) => {
+    saveLocalAssistantCopy(nextMessages, nextLearnings);
+    if (!supabase || !navigator.onLine) return false;
+    const identity = getValidatedIdentity();
+    if (!identity.callsign || !identity.token) return false;
+    try {
+      const { data, error } = await supabase.rpc('logbook_assistant_memory_save', {
+        p_callsign: identity.callsign,
+        p_token: identity.token,
+        p_messages: nextMessages.slice(-40),
+        p_learnings: nextLearnings.slice(-6),
+      });
+      if (error || !data?.ok) {
+        console.warn('No se pudo guardar la memoria compartida de Mónica:', error || data?.reason);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.warn('No se pudo guardar la memoria compartida de Mónica:', error);
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const sync = async () => { if (active) await loadSharedAssistantMemory(); };
+    const handleVisibility = () => { if (document.visibilityState === 'visible') void sync(); };
+    void sync();
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [open]);
 
   useEffect(() => () => {
     const recorder = recorderRef.current;
@@ -78,8 +161,10 @@ export function LogBookAssistant({ section }: { section: string }) {
     if (question.length > MAX_QUESTION_CHARS) { await prepareShortQuestion(question); return; }
     setInput('');
     setNotice('');
-    const next = [...messages, { role: 'user' as const, text: question }];
+    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: 'user', text: question, createdAt: new Date().toISOString() };
+    const next = [...messages, userMessage].slice(-40);
     setMessages(next);
+    saveLocalAssistantCopy(next, learnings);
     setBusy(true);
     try {
       const asksWeather = /\b(tiempo|clima|pron[oó]stico|temperatura|humedad|lluvia|tormenta|viento|sensaci[oó]n t[eé]rmica)\b/i.test(question);
@@ -102,23 +187,32 @@ export function LogBookAssistant({ section }: { section: string }) {
         speak(weatherAnswer);
         return;
       }
-      let learnedContext = '';
-      try { learnedContext = localStorage.getItem('logbook_assistant_learnings') || ''; } catch { /* storage unavailable */ }
+      const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-4), learnedContext: learnedContext.slice(-1800) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-4).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
       const answer = String(data.answer || '').trim();
       if (!answer) throw new Error('El asistente no devolvió una respuesta.');
-      setMessages(current => [...current, { role: 'assistant', text: answer }]);
-      try {
-        const stored = JSON.parse(localStorage.getItem('logbook_assistant_learnings') || '[]');
-        const learnings = Array.isArray(stored) ? stored : [];
-        learnings.push({ question, answer, section, savedAt: new Date().toISOString() });
-        localStorage.setItem('logbook_assistant_learnings', JSON.stringify(learnings.slice(-6)));
-      } catch { /* learning history is optional when local storage is unavailable */ }
+      const assistantMessage: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', text: answer, createdAt: new Date().toISOString() };
+      const completedMessages = [...next, assistantMessage].slice(-40);
+      const previousAssistant = [...messages].reverse().find(item => item.role === 'assistant');
+      const previousAssistantAskedResolution = Boolean(previousAssistant && /\bse resolvio tu duda\b/i.test(previousAssistant.text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
+      const acknowledgement = /^(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|ok(?:ay)?|vale|dale|perfecto|claro|gracias|muchas gracias)(?:\s+gracias)?[ 😊👍❤️.!]*$/i.test(question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+      let updatedLearnings = learnings;
+      if (previousAssistantAskedResolution && acknowledgement) {
+        const previousAssistantIndex = messages.lastIndexOf(previousAssistant);
+        const resolvedQuestion = [...messages.slice(0, previousAssistantIndex)].reverse().find(item => item.role === 'user');
+        if (resolvedQuestion) {
+          const learned: AssistantLearning = { id: crypto.randomUUID(), question: resolvedQuestion.text, answer: previousAssistant.text, section, savedAt: new Date().toISOString() };
+          updatedLearnings = [...learnings.filter(item => item.question !== learned.question), learned].slice(-6);
+        }
+      }
+      setMessages(completedMessages);
+      setLearnings(updatedLearnings);
+      void saveSharedAssistantMemory(completedMessages, updatedLearnings);
       speak(answer);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo conectar con el asistente.');
