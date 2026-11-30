@@ -73,8 +73,10 @@ export const Header: React.FC<HeaderProps> = ({
     };
     const handleOffline = () => setAppUpdateState('offline');
     const handleOnline = () => setAppUpdateState(registration?.waiting ? 'pending' : 'current');
+    let assetCheckInFlight = false;
     const checkPublishedAssets = async () => {
-      if (!navigator.onLine || disposed) return;
+      if (!navigator.onLine || disposed || document.visibilityState !== 'visible' || assetCheckInFlight) return;
+      assetCheckInFlight = true;
       try {
         const response = await fetch(`/index.html?lb_update_check=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) return;
@@ -92,6 +94,8 @@ export const Header: React.FC<HeaderProps> = ({
         if (latest && current && latest !== current) setAppUpdateState('pending');
       } catch {
         // A temporary check failure must not interrupt the current session.
+      } finally {
+        assetCheckInFlight = false;
       }
     };
     const handleVisibility = () => {
@@ -103,7 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibility);
     void checkPublishedAssets();
-    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 30 * 1000);
+    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 60 * 1000);
     navigator.serviceWorker.ready.then((readyRegistration) => {
       if (disposed) return;
       registration = readyRegistration;

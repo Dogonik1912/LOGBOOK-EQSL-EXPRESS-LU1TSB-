@@ -285,6 +285,7 @@ export const CommunityChat: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (chatCollapsed) return;
     const client = supabase;
     if (!client) {
       setMessages([]);
@@ -307,7 +308,7 @@ export const CommunityChat: React.FC = () => {
     window.addEventListener('logbook-app-resumed', refreshAfterResume);
     // Poll as a fallback so messages still appear on other devices if Realtime
     // publication/subscription is unavailable in the Supabase project.
-    const pollId = window.setInterval(() => { void loadMessages(); }, 5000);
+    const pollId = window.setInterval(() => { if (!document.hidden) void loadMessages(); }, 15000);
     const channel = client
       .channel('logbook-community-messages')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_messages' }, (payload) => {
@@ -329,7 +330,7 @@ export const CommunityChat: React.FC = () => {
       window.removeEventListener('logbook-app-resumed', refreshAfterResume);
       void supabase?.removeChannel(channel);
     };
-  }, []);
+  }, [chatCollapsed]);
 
 
   // Keep the newest community message visible; older messages move upward in the scroll area.
@@ -343,7 +344,7 @@ export const CommunityChat: React.FC = () => {
   // Presence provides a shared online roster without adding a registration flow.
   useEffect(() => {
     const client = supabase;
-    if (!client || !(activeCallsign || callsign).trim() || !identityToken) {
+    if (!client || chatCollapsed || !(activeCallsign || callsign).trim() || !identityToken) {
       setOnlineUsers([]);
       window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: 0 } }));
       return;
@@ -414,13 +415,13 @@ export const CommunityChat: React.FC = () => {
         })();
       }
     };
-  }, [activeCallsign, callsign, identityToken, activeRoom]);
+  }, [activeCallsign, callsign, identityToken, activeRoom, chatCollapsed]);
 
   // Load shared profile photos for the callsigns visible in the community chat.
   const profileCallsignKey = Array.from(new Set(messages.map((message) => message.callsign.trim().toUpperCase()).filter(Boolean))).join('|');
   useEffect(() => {
     const client = supabase;
-    if (!client || !profileCallsignKey) {
+    if (!client || !profileCallsignKey || chatCollapsed) {
       setProfilePhotos({});
       return;
     }
@@ -436,7 +437,7 @@ export const CommunityChat: React.FC = () => {
       setProfilePhotos(next);
     };
     void loadProfilePhotos();
-    const refreshId = window.setInterval(() => { void loadProfilePhotos(); }, 30000);
+    const refreshId = window.setInterval(() => { if (!document.hidden) void loadProfilePhotos(); }, 60000);
     const refreshOnProfileChange = () => { void loadProfilePhotos(); };
     window.addEventListener('user-profile-updated', refreshOnProfileChange);
     return () => {
@@ -444,7 +445,7 @@ export const CommunityChat: React.FC = () => {
       window.clearInterval(refreshId);
       window.removeEventListener('user-profile-updated', refreshOnProfileChange);
     };
-  }, [profileCallsignKey]);
+  }, [profileCallsignKey, chatCollapsed]);
 
   // Translate messages only for display; the original text remains stored in Supabase.
   // The selected app language is per-device, so each visitor sees their own translation.

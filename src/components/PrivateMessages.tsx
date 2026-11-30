@@ -126,8 +126,16 @@ export const PrivateMessages: React.FC = () => {
       setDeviceSyncNotifications(Array.isArray(data) ? data.filter((item:any) => item && item.id && item.code && item.expires_at) : []);
     };
     void loadDeviceSyncInbox();
-    const poll = window.setInterval(() => { void loadDeviceSyncInbox(); }, 15000);
-    return () => { active = false; window.clearInterval(poll); };
+    const refreshWhenVisible = () => { if (!document.hidden) void loadDeviceSyncInbox(); };
+    const poll = window.setInterval(refreshWhenVisible, 60000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('logbook-app-resumed', refreshWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.removeEventListener('logbook-app-resumed', refreshWhenVisible);
+    };
   }, [identityToken]);
 
   const refreshConversations = useCallback(async () => {
@@ -237,7 +245,7 @@ export const PrivateMessages: React.FC = () => {
 
   useEffect(() => {
     const client = supabase;
-    if (!client || !photoCallsigns) {
+    if (!client || !photoCallsigns || !isOpen) {
       setProfilePhotos({});
       return;
     }
@@ -254,7 +262,7 @@ export const PrivateMessages: React.FC = () => {
       setProfilePhotos(next);
     };
     void loadPhotos();
-    const poll = window.setInterval(() => { void loadPhotos(); }, 30000);
+    const poll = window.setInterval(() => { if (!document.hidden) void loadPhotos(); }, 60000);
     const refresh = () => { void loadPhotos(); };
     window.addEventListener('user-profile-updated', refresh);
     return () => {
@@ -262,7 +270,7 @@ export const PrivateMessages: React.FC = () => {
       window.clearInterval(poll);
       window.removeEventListener('user-profile-updated', refresh);
     };
-  }, [photoCallsigns]);
+  }, [photoCallsigns, isOpen]);
 
   useEffect(() => {
     let active = true;
@@ -350,11 +358,19 @@ export const PrivateMessages: React.FC = () => {
       return;
     }
     void refreshConversations();
-    const poll = window.setInterval(() => {
+    const refreshWhenVisible = () => {
+      if (document.hidden) return;
       void refreshConversations();
       if (isOpen && activeRecipient) void refreshMessages(activeRecipient);
-    }, 15000);
-    return () => window.clearInterval(poll);
+    };
+    const poll = window.setInterval(refreshWhenVisible, isOpen ? 15000 : 60000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('logbook-app-resumed', refreshWhenVisible);
+    return () => {
+      window.clearInterval(poll);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.removeEventListener('logbook-app-resumed', refreshWhenVisible);
+    };
   }, [isOpen, callsign, activeRecipient, refreshConversations, refreshMessages]);
 
   useEffect(() => {

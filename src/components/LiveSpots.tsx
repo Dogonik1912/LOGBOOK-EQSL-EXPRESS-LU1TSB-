@@ -339,6 +339,7 @@ export const LiveSpots: React.FC = () => {
   }, [adminCallsign, identityToken]);
 
   useEffect(() => {
+    if (!isExpanded) return;
     void loadSpots();
     void loadGridLocators();
     const client = supabase;
@@ -349,11 +350,12 @@ export const LiveSpots: React.FC = () => {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'live_qso_spot_weekly_winners' }, () => { void loadWeeklyWinnerAndVotes(); })
       .subscribe();
     return () => { void client.removeChannel(channel); };
-  }, []);
+  }, [isExpanded]);
 
   useEffect(() => {
+    if (!isExpanded) return;
     void loadWeeklyWinnerAndVotes();
-  }, [adminCallsign, identityToken]);
+  }, [adminCallsign, identityToken, isExpanded]);
 
   const deleteSpot = async (spot: Spot) => {
     if (!supabase || !isAdmin || !identityToken || !adminCallsign) return;
