@@ -52,6 +52,19 @@ const RCDXSPAIN_EVENT: RadioEvent = {
 
 const RCDXSPAIN_SHARE_ID = '4f3b2a1c-7d8e-4a91-9b62-5c3d8e1f0a74';
 
+const RCQSL_EVENT_ID = 'rcqsl-worldwide-11m-permanent';
+const RCQSL_SHARE_ID = '7c6e4d2a-9f31-4b85-a062-3e7d1c9a5f40';
+const RCQSL_EVENT: RadioEvent = {
+  id: RCQSL_EVENT_ID,
+  title: 'Romeo Charlie DX Group · RCQSL oficial',
+  description: 'Página oficial internacional de Romeo Charlie: activaciones DX, estaciones especiales, concursos, trofeos, diplomas, noticias y reglamentos del grupo en 11 metros.',
+  event_scope: 'national', event_kind: 'event', station_type: '11m',
+  country_code: null, country_name: null, organizer: 'Romeo Charlie DX Group',
+  start_at: null, end_at: null,
+  rules_url: 'https://www.rcqsl.com/', source_url: 'https://www.rcqsl.com/',
+  source_name: 'RCQSL · página oficial Romeo Charlie', image_url: null, verified: true, is_auto: false,
+};
+
 const ZONA_TANGO_ID = 'zona-tango-permanent';
 const ZONA_TANGO_SHARE_ID = '8d0d9c5a-5b3d-4b2e-9f61-5a4b8f6c2d10';
 const ZONA_TANGO_EVENT: RadioEvent = {
@@ -329,7 +342,7 @@ export const EventsAndContests: React.FC = () => {
       const response = await fetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-callsign': selectedCall },
-        body: JSON.stringify({ action: 'share', id: item.id === ZONA_TANGO_ID ? ZONA_TANGO_SHARE_ID : item.id === RCDXSPAIN_EVENT.id ? RCDXSPAIN_SHARE_ID : item.id }),
+        body: JSON.stringify({ action: 'share', id: item.id === ZONA_TANGO_ID ? ZONA_TANGO_SHARE_ID : item.id === RCDXSPAIN_EVENT.id ? RCDXSPAIN_SHARE_ID : item.id === RCQSL_EVENT_ID ? RCQSL_SHARE_ID : item.id }),
         cache: 'no-store',
       });
       const payload = await readApiPayload(response, 'No se pudo preparar el enlace de la publicación en este momento.');
@@ -396,14 +409,15 @@ export const EventsAndContests: React.FC = () => {
   // Esto evita que el país heredado de la identidad HAM oculte la ficha RCDX Spain.
   // Fuente permanente anclada: siempre visible al consultar Eventos nacionales de 11 metros.
   // La ficha identifica España y conserva el enlace directo a la web oficial RCDX Spain.
-  const showRCDXSpain = selectedType === '11m'
-    && category === 'national'
-    && selectedKind === 'event';
+  const isNational11mEvents = selectedType === '11m' && category === 'national' && selectedKind === 'event';
+  const isSpain11mEvents = (selectedCountry || effectiveHomeCountry) === 'ES';
+  const showRCDXSpain = isNational11mEvents && isSpain11mEvents;
   const displayEvents = [
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
+    ...(isNational11mEvents ? [RCQSL_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
     ...(priorityEvent ? [priorityEvent] : []),
-    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== RCDXSPAIN_EVENT.id),
+    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== RCDXSPAIN_EVENT.id && item.id !== RCQSL_EVENT_ID),
   ];
   const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(displayEvents.length / PAGE_SIZE));
