@@ -3,6 +3,7 @@ import { Activity, AudioLines, Check, Copy, Gauge, Mic, MicOff, Radio, Trash2, X
 import { getInitialAppLanguage } from '../services/appLanguage';
 import { CWAudioDecoder, type CWStats } from '../services/cwAudioDecoder';
 import { MorseTextTrainer } from './MorseTextTrainer';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type AudioSession = { stream: MediaStream; context: AudioContext; source: MediaStreamAudioSourceNode; processor: ScriptProcessorNode; silentGain: GainNode; decoder: CWAudioDecoder };
 
@@ -105,9 +106,23 @@ export function MorseDecoder() {
   const closePanel=()=>{if(active)stop();setOpen(false);};
 
   return <section className="my-4" data-no-translate>
-    <button type="button" aria-expanded={open} onClick={toggleOpen} className="mb-2 flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-emerald-400 bg-emerald-600 px-4 py-2.5 text-left font-bold text-white shadow-md shadow-emerald-950/20 transition-colors hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300">
-      <Radio className="h-5 w-5"/><span>Decodificador Morse (CW)</span><span className="ml-auto text-xs font-semibold">{open?'−':'+'}</span>
-    </button>
+    <div className="mb-2 flex items-center gap-2">
+      <InfoHelpButton
+        title="Decodificador Morse (CW)"
+        summary="El decodificador escucha la señal de telegrafía CW captada por el micrófono del teléfono y muestra el código recibido y su conversión a texto. El procesamiento se realiza en el propio dispositivo."
+        steps={[
+          "Colocá el teléfono cerca del altavoz de la radio, con un volumen moderado y sin tapar el micrófono.",
+          "Abrí el decodificador y pulsá Activar micrófono; aceptá el permiso cuando el navegador lo solicite.",
+          "Ajustá el tono objetivo y el ancho de filtro para centrar la señal CW. Si hace falta, modificá el umbral de ruido.",
+          "Dejá la velocidad automática activada o desactivala para elegir manualmente los WPM.",
+          "Leé el texto decodificado, copiá el resultado si lo necesitás y pulsá Detener recepción al terminar."
+        ]}
+        purpose="Facilitar la recepción y lectura de transmisiones en código Morse sin tener que transcribir cada carácter manualmente."
+      />
+      <button type="button" aria-expanded={open} onClick={toggleOpen} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl border border-emerald-400 bg-emerald-600 px-4 py-2.5 text-left font-bold text-white shadow-md shadow-emerald-950/20 transition-colors hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300">
+        <Radio className="h-5 w-5"/><span>Decodificador Morse (CW)</span><span className="ml-auto text-xs font-semibold">{open?'−':'+'}</span>
+      </button>
+    </div>
     {open&&<div className="rounded-2xl border border-cyan-300 bg-white p-4 shadow-sm">
       <div className="mb-4 flex items-center gap-3">
         <div className="rounded-xl bg-cyan-100 p-2 text-cyan-800"><AudioLines className="h-5 w-5"/></div>
