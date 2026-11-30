@@ -4,6 +4,9 @@ import { supabase } from '../services/supabaseClient';
 import { parseDistanceShareImage } from '../services/distanceShare';
 import { DistanceShareMessage } from './DistanceShareMessage';
 import { InfoHelpButton } from './InfoHelpButton';
+import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
+
+const profileFlag = (callsign: string) => flagForCallsign(callsign, undefined, is11MeterStationIdentifier(callsign));
 
 type PrivateMessage = {
   id: string;
@@ -604,7 +607,7 @@ export const PrivateMessages: React.FC = () => {
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-violet-300 bg-violet-100">
                               {profilePhotos[conversation.other_callsign]
                                 ? <img src={profilePhotos[conversation.other_callsign]} alt={`Foto de ${conversation.other_callsign}`} className="h-full w-full object-cover" />
-                                : <span className="font-mono text-[10px] font-bold text-violet-900">{conversation.other_callsign.slice(0, 3)}</span>}
+                                : <span className="text-xl leading-none" role="img" aria-label={`Bandera de ${conversation.other_callsign}`}>{profileFlag(conversation.other_callsign)}</span>}
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className={'flex items-center justify-between gap-2 rounded-md px-1.5 py-1 font-mono text-sm font-black tracking-wide ' + (activeRecipient === conversation.other_callsign ? 'bg-violet-700 text-white' : 'bg-slate-950 text-amber-300')}><button type="button" onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('open-user-profile', { detail: { callsign: conversation.other_callsign } })); }} className="min-w-0 truncate text-left underline decoration-dotted underline-offset-2 hover:text-cyan-300" aria-label={`Ver perfil de ${conversation.other_callsign}`}>{conversation.other_callsign}</button>{conversation.unread_count > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white">{conversation.unread_count}</span>}</span>
@@ -637,7 +640,7 @@ export const PrivateMessages: React.FC = () => {
                 const photo = profilePhotos[sender];
                 return <article key={message.id} className={'flex max-w-[100%] items-start gap-2 ' + (mine ? 'ml-auto flex-row-reverse' : 'mr-auto flex-row')}>
                   <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-user-profile', { detail: { callsign: sender } }))} aria-label={`Ver perfil de ${sender}`} title={`Ver perfil de ${sender}`} className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-violet-300 bg-slate-100 hover:ring-2 hover:ring-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400">
-                    {photo ? <img src={photo} alt={`Foto de ${sender}`} className="h-full w-full object-cover" /> : <span className="font-mono text-[10px] font-bold text-slate-500">{sender.slice(0, 3)}</span>}
+                    {photo ? <img src={photo} alt={`Foto de ${sender}`} className="h-full w-full object-cover" /> : <span className="text-xl leading-none" role="img" aria-label={`Bandera de ${sender}`}>{profileFlag(sender)}</span>}
                   </button>
                   {moderationRole === 'admin' && sender !== callsign && <button type="button" onClick={() => { setProfileTarget(sender); setProfileNotice(''); }} className="mt-1 rounded-md p-1 text-rose-300 hover:bg-rose-950" aria-label={`Opciones de bloqueo para ${sender}`} title="Opciones de administración"><ShieldAlert className="h-4 w-4" /></button>}
                   <div className={'min-w-0 max-w-[85%] rounded-xl px-3 py-2 ' + (mine ? 'bg-violet-800 text-white' : 'bg-slate-800 text-slate-100')}>
@@ -674,7 +677,7 @@ export const PrivateMessages: React.FC = () => {
           </div>
           <div className="mt-4 flex flex-col items-center gap-3">
             <div className="h-24 w-24 overflow-hidden rounded-full border-2 border-violet-300 bg-slate-800">
-              {profilePhotos[profileTarget] ? <img src={profilePhotos[profileTarget]} alt={`Foto de perfil de ${profileTarget}`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center font-mono text-xl font-black">{profileTarget.slice(0,3)}</div>}
+              {profilePhotos[profileTarget] ? <img src={profilePhotos[profileTarget]} alt={`Foto de perfil de ${profileTarget}`} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-5xl leading-none" role="img" aria-label={`Bandera de ${profileTarget}`}>{profileFlag(profileTarget)}</div>}
             </div>
             <p className="font-mono text-xl font-black tracking-wider">{profileTarget}</p>
           </div>
