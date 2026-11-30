@@ -332,6 +332,9 @@ function parseRomeoCharlieContests(html) {
     if (!range) continue;
     const title = m[1].replace(/^\W+/, '').trim();
     if (!title || /QRZ|Station|Dates|Status/i.test(title)) continue;
+    const normalizedTitle = title.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const countryCode = /\\b(french|france|tour de france|francais)\\b/.test(normalizedTitle) ? 'FR' : /\\b(spanish|spain|espanol|espana)\\b/.test(normalizedTitle) ? 'ES' : null;
+    const countryName = countryCode === 'FR' ? 'Francia' : countryCode === 'ES' ? 'España' : 'Internacional';
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0,90);
     rows.push(make11mEvent({
       id: 'romeo-charlie-contest:' + slug + ':' + range.start_at.slice(0,10),
@@ -341,6 +344,9 @@ function parseRomeoCharlieContests(html) {
       sourceUrl: RC_CONTESTS_URL,
       sourceName: 'Romeo Charlie · concursos y trofeos oficiales',
       eventKind: 'contest',
+      eventScope: countryCode ? 'national' : 'international',
+      countryCode,
+      countryName,
       startAt: range.start_at,
       endAt: range.end_at,
     }));
