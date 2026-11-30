@@ -306,13 +306,13 @@ export function MorseTextTrainer({language='es',activeCallsign=''}:Props) {
           </div>
           {pendingNext&&<p className="text-center text-xs font-medium text-cyan-800" role="status">{es?'Preparando el siguiente ejercicio…':'Preparing the next exercise…'}</p>}
         </div>
-        <div className="rounded-lg bg-white p-3">
+        <div className="rounded-lg bg-slate-800 p-3 text-white">
           <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-600"><span>{es?'Dominio de este grupo':'Group mastery'}</span><span>{[...currentGroup].filter(letter=>isMastered(progress.stats,letter)).length}/{currentGroup.length}</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{width:(100*[...currentGroup].filter(letter=>isMastered(progress.stats,letter)).length/currentGroup.length)+'%'}}/></div>
           <p className="mt-2 text-[11px] text-slate-500">{es?'Cada letra requiere al menos 5 aciertos y un 80 % de precisión. Las letras que cuestan más aparecen con mayor frecuencia.':'Each character needs at least 5 correct answers and 80% accuracy. Characters you find harder appear more often.'}</p>
         </div>
       </>}
-      {courseComplete&&<div className="space-y-3 rounded-xl border border-emerald-200 bg-white p-3">
+      {courseComplete&&<div className="space-y-3 rounded-xl border border-emerald-700 bg-slate-800 p-3 text-white">
         <p className="font-bold text-emerald-800">{es?'¡Has completado el alfabeto y los números Morse!':'You have completed the Morse alphabet and numbers!'}</p>
         <p className="text-sm text-slate-700">{es?'Ahora practica con tu propia señal distintiva. Escucha cada carácter dentro de una secuencia real.':'Now practise with your own callsign. Hear each character inside a real sequence.'}</p>
         <div className="rounded-lg bg-slate-950 p-3 text-center"><div className="font-mono text-xl font-bold text-amber-300">{identity||'—'}</div><div className="mt-2 break-words font-mono text-base tracking-wider text-emerald-300">{identity?encode(identity):'—'}</div></div>
@@ -324,7 +324,7 @@ export function MorseTextTrainer({language='es',activeCallsign=''}:Props) {
           <button type="button" onClick={()=>void playMessage(callMessage)} className="mt-2 w-full rounded-lg bg-cyan-700 px-4 py-3 font-bold text-white">{es?'▶ Escuchar llamada completa':'▶ Listen to full call'}</button>
         </div>
       </div>}
-      {result&&<p role="status" className="rounded-lg bg-white p-2 text-sm font-bold text-slate-800">{result}</p>}
+      {result&&<p role="status" className="rounded-lg bg-slate-800 p-2 text-sm font-bold text-white">{result}</p>}
       <div className="flex items-center justify-between border-t border-cyan-200 pt-2"><span className="text-[10px] text-slate-500">{identity?((es?'Identidad: ':'Identity: ')+identity):(es?'Sin identidad seleccionada':'No identity selected')}</span><button type="button" onClick={resetCourse} className="text-[10px] font-semibold text-slate-500 underline">{es?'Reiniciar curso':'Reset course'}</button></div>
     </div>}
     <div className="mt-3 flex items-center justify-between gap-3 border-t border-cyan-200 pt-3 text-xs font-semibold text-slate-600"><span>{es?'Velocidad de escucha':'Listening speed'}: {wpm} WPM</span><input aria-label={es?'Velocidad de escucha':'Listening speed'} type="range" min="5" max="25" value={wpm} onChange={e=>setWpm(Number(e.target.value))} className="w-32 accent-cyan-700"/></div>
