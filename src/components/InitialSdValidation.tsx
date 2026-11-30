@@ -1,6 +1,21 @@
 import React, { useEffect, useState } from 'react';
+import { LocateFixed } from 'lucide-react';
+import { isValidMaidenheadLocator } from '../services/dxDistance';
 import { supabase } from '../services/supabaseClient';
 import { getLocalizedWelcome, getRecipientLanguage } from '../services/appLanguage';
+
+
+function gridPointToMaidenhead(latitude: number, longitude: number): string | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+  const lon = Math.min(179.999999, Math.max(-180, longitude)) + 180;
+  const lat = Math.min(89.999999, Math.max(-90, latitude)) + 90;
+  const fieldLon = Math.floor(lon / 20), fieldLat = Math.floor(lat / 10);
+  const remainderLon = lon - fieldLon * 20, remainderLat = lat - fieldLat * 10;
+  const squareLon = Math.floor(remainderLon / 2), squareLat = Math.floor(remainderLat);
+  const subLon = Math.min(23, Math.floor(((remainderLon - squareLon * 2) / 2) * 24));
+  const subLat = Math.min(23, Math.floor((remainderLat - squareLat) * 24));
+  return String.fromCharCode(65 + fieldLon, 65 + fieldLat) + String(squareLon) + String(squareLat) + String.fromCharCode(65 + subLon, 65 + subLat).toUpperCase();
+}
 
 const IDENTITY_DB_NAME = 'logbook-identity-backup';
 const IDENTITY_STORE_NAME = 'identity';
@@ -138,6 +153,14 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   const [required, setRequired] = useState(false);
   const [assistantStep, setAssistantStep] = useState<'intro' | 'register'>('intro');
   const [installAssistant, setInstallAssistant] = useState(false);
+  const [profileAssistant, setProfileAssistant] = useState(false);
+  const [profileThenInstall, setProfileThenInstall] = useState(false);
+  const [profileGrid, setProfileGrid] = useState('');
+  const [profileQra, setProfileQra] = useState('');
+  const [profileGpsBusy, setProfileGpsBusy] = useState(false);
+  const [profileSaveBusy, setProfileSaveBusy] = useState(false);
+  const [profileQraBusy, setProfileQraBusy] = useState(false);
+  const [profileError, setProfileError] = useState('');
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const [callsign, setCallsign] = useState('');
   const [busy, setBusy] = useState(false);
@@ -208,6 +231,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           if (active) {
             setCallsign(fastCall);
             if (installPending) setInstallAssistant(true);
+            else if (!isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
+            setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
             setReady(true);
           }
           return;
@@ -292,6 +317,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
             if (active) {
               setCallsign(canonicalCall);
               if (localStorage.getItem('logbook_install_assistant_pending') === '1') setInstallAssistant(true);
+              else if (!isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
+              setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
               setReady(true);
             }
             return;
@@ -469,12 +496,58 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       const holderName = (localStorage.getItem('radio_license_holder_name') || '').trim();
       try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El paso de instalación también puede omitirse. */ }
       setCallsign(clean);
-      setWelcome({ callsign: clean, name: holderName, language: getRecipientLanguage(undefined, clean) });
+      setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
+      setProfileThenInstall(true);
+      setProfileAssistant(true);
       setRequired(false);
-      setInstallAssistant(true);
     } finally {
       setBusy(false);
     }
+  };
+
+
+  const detectProfileGrid = () => {
+    if (!navigator.geolocation) { setProfileError('Este dispositivo no ofrece GPS. Podés usar las otras opciones para obtener tu Grid Locator.'); return; }
+    setProfileGpsBusy(true); setProfileError('');
+    navigator.geolocation.getCurrentPosition((position) => {
+      const locator = gridPointToMaidenhead(position.coords.latitude, position.coords.longitude);
+      if (locator) setProfileGrid(locator);
+      else setProfileError('No se pudo calcular el Grid Locator con esa ubicación.');
+      setProfileGpsBusy(false);
+    }, (reason) => {
+      setProfileError(reason.code === reason.PERMISSION_DENIED ? 'No se concedió permiso de GPS. Permití la ubicación o usá las otras opciones de la aplicación.' : 'No se pudo obtener la ubicación. Activá el GPS o usá las otras opciones de la aplicación.');
+      setProfileGpsBusy(false);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  };
+
+  const saveProfileAndContinue = async () => {
+    const normalized = profileGrid.trim().toUpperCase();
+    if (!isValidMaidenheadLocator(normalized)) { setProfileError('Necesitamos guardar un Grid Locator válido para continuar. Usá el GPS o alguna de las alternativas de LogBook.'); return; }
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    const activeCall = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || callsign).trim().toUpperCase();
+    if (!supabase || !token || !activeCall) { setProfileError('No se pudo verificar tu identidad para guardar el Grid Locator. Comprobá la conexión e intentá nuevamente.'); return; }
+    setProfileSaveBusy(true); setProfileError('');
+    try {
+      const { data, error: saveError } = await supabase.rpc('save_live_spot_grid_locator', { p_callsign: activeCall, p_token: token, p_grid_locator: normalized });
+      if (saveError || !data?.ok) throw new Error('No se pudo guardar el Grid Locator en tu perfil. Revisá la conexión e intentá otra vez.');
+      localStorage.setItem('user_grid_locator', normalized);
+      window.dispatchEvent(new Event('user-profile-updated'));
+      if (profileQra.trim()) {
+        setProfileQraBusy(true);
+        const { data: qraData, error: qraError } = await supabase.rpc('save_community_profile_qra_operator', { p_callsign: activeCall, p_token: token, p_qra_operator: profileQra.trim().replace(/\\s+/g, ' ') });
+        if (qraError || !qraData?.ok) throw new Error('El Grid Locator quedó guardado, pero no se pudo guardar el nombre de operador. Podés completarlo más tarde en Perfil del usuario.');
+      }
+      setProfileAssistant(false);
+      if (profileThenInstall) {
+        try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El acceso a la app no depende de este indicador. */ }
+        setInstallAssistant(true);
+      } else {
+        const holderName = (localStorage.getItem('radio_license_holder_name') || profileQra || '').trim();
+        setWelcome({ callsign: activeCall, name: holderName, language: getRecipientLanguage(undefined, activeCall) });
+      }
+    } catch (reason) {
+      setProfileError(reason instanceof Error ? reason.message : 'No se pudo guardar el perfil. Intentá nuevamente.');
+    } finally { setProfileSaveBusy(false); setProfileQraBusy(false); }
   };
 
   if (!ready) return (
@@ -522,6 +595,29 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       </section>
     </div>
   );
+
+  if (profileAssistant && !required) return (
+    <div className="fixed inset-0 z-[10005] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-4" role="dialog" aria-modal="true" aria-labelledby="profile-assistant-title">
+      <section className="my-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-amber-400 bg-slate-900 p-5 text-white shadow-2xl">
+        <p className="text-center text-xs font-black uppercase tracking-widest text-amber-300">Asistente de perfil · {callsign}</p>
+        <h2 id="profile-assistant-title" className="mt-2 text-center text-xl font-black">Completemos tus datos de operador</h2>
+        <p className="mt-3 text-sm leading-relaxed text-slate-200">El Grid Locator es obligatorio para que las distancias y tu ubicación de estación sean precisas. La forma más sencilla es detectarlo con el GPS de tu dispositivo.</p>
+        <button type="button" onClick={detectProfileGrid} disabled={profileGpsBusy} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-black text-white disabled:opacity-60"><LocateFixed size={19}/>{profileGpsBusy ? 'Obteniendo ubicación GPS…' : 'DETECTAR GRID LOCATOR CON GPS'}</button>
+        <label htmlFor="assistant-grid" className="mt-4 block text-sm font-bold text-amber-200">Tu Grid Locator</label>
+        <input id="assistant-grid" value={profileGrid} onChange={(event) => setProfileGrid(event.target.value.toUpperCase().replace(/\\s+/g, ''))} maxLength={10} placeholder="Se completará con el GPS · Ej. IN83ka" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3 font-mono text-lg font-bold text-amber-200" />
+        <p className="mt-2 text-xs leading-relaxed text-slate-300">También podés conseguir tu Grid Locator desde Ajustes → Perfil del usuario: buscar una localidad o dirección, elegir tu punto en el mapa o introducir coordenadas manualmente.</p>
+        <div className="mt-4 rounded-xl border border-sky-500/30 bg-slate-800 p-3">
+          <label htmlFor="assistant-qra" className="block text-sm font-bold text-sky-200">Nombre de operador (QRA) · opcional</label>
+          <input id="assistant-qra" value={profileQra} onChange={(event) => setProfileQra(event.target.value)} maxLength={80} placeholder="Tu nombre de operador" autoComplete="name" className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white" />
+          <p className="mt-1 text-xs text-slate-400">La foto de perfil también podés añadirla más adelante desde Perfil del usuario.</p>
+        </div>
+        {profileError && <p role="alert" className="mt-3 rounded-lg border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-200">{profileError}</p>}
+        <button type="button" onClick={() => void saveProfileAndContinue()} disabled={profileSaveBusy || !isValidMaidenheadLocator(profileGrid)} className="mt-4 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">{profileSaveBusy ? 'Guardando tus datos…' : 'GUARDAR GRID Y CONTINUAR'}</button>
+        <p className="mt-3 text-center text-xs text-slate-400">No podrás finalizar el asistente sin guardar un Grid Locator válido.</p>
+      </section>
+    </div>
+  );
+
   if (installAssistant) {
     const ua = navigator.userAgent;
     const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
@@ -553,7 +649,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       </div>
     );
   }
-  if (!required) return <>{identityNotice && <div className="fixed left-3 right-3 top-3 z-[10002] mx-auto max-w-xl rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-slate-900 shadow-xl" role="status"><strong className="block">Aviso de verificación de identidad</strong><p className="mt-1">{identityNotice}</p><a className="mt-2 inline-block font-bold text-sky-800 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a></div>}{welcome && (() => { const message = getLocalizedWelcome(welcome.language); return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><section className="w-full max-w-md rounded-2xl border border-sky-300 bg-white p-6 text-center text-slate-900 shadow-2xl"><p className="text-xl font-black text-sky-800">{welcome.callsign}{welcome.name ? ` · ${welcome.name}` : ''}</p><h2 id="welcome-title" className="mt-3 text-xl font-bold">{message.title}</h2><p className="mt-4 text-base leading-relaxed">{message.body}</p><p className="mt-3 text-sm leading-relaxed text-slate-600">Ahora podés recorrer libremente las herramientas de LogBook. Si tenés alguna duda, consultá al Asistente Virtual que estará disponible para ayudarte.</p><button type="button" autoFocus onClick={() => setWelcome(null)} className="mt-5 min-h-12 w-full rounded-xl bg-sky-700 px-4 py-3 text-base font-black text-white shadow-lg focus:outline-none focus:ring-4 focus:ring-sky-300">{message.close}</button></section></div>; })()} {children}</>;
+  if (!required) return <>{identityNotice && <div className="fixed left-3 right-3 top-3 z-[10002] mx-auto max-w-xl rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-slate-900 shadow-xl" role="status"><strong className="block">Aviso de verificación de identidad</strong><p className="mt-1">{identityNotice}</p><a className="mt-2 inline-block font-bold text-sky-800 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a></div>}{welcome && (() => { const message = getLocalizedWelcome(welcome.language); return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><section className="w-full max-w-md rounded-2xl border border-sky-300 bg-white p-6 text-center text-slate-900 shadow-2xl"><p className="text-xl font-black text-sky-800">{welcome.callsign}{welcome.name ? ` · ${welcome.name}` : ''}</p><h2 id="welcome-title" className="mt-3 text-xl font-bold">{message.title}</h2><p className="mt-4 text-base leading-relaxed">{message.body}</p><p className="mt-3 text-sm leading-relaxed text-slate-600">Gracias por completar tus datos. Te deseamos que disfrutes de LogBook eQSL EXPRESS. Si te gusta la aplicación, tenés la opción de compartirla con tus colegas. ¡Un cordial 73 y bienvenido!</p><p className="mt-2 text-xs leading-relaxed text-slate-500">Para cualquier duda, próximamente podrás consultar al Asistente Virtual.</p><button type="button" autoFocus onClick={() => setWelcome(null)} className="mt-5 min-h-12 w-full rounded-xl bg-sky-700 px-4 py-3 text-base font-black text-white shadow-lg focus:outline-none focus:ring-4 focus:ring-sky-300">{message.close}</button></section></div>; })()} {children}</>;
 
   if (assistantStep === 'intro' && !recoveryMode) return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-labelledby="registration-welcome-title">
