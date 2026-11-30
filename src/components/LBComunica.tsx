@@ -1953,7 +1953,7 @@ export const LBComunica: React.FC = () => {
                   {roomTxAdmin&&<div className="order-1 md:col-span-2 flex w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-emerald-100">
                     <label className="flex flex-wrap items-center justify-center gap-2 text-[10px] font-black tracking-wide">
                       TIEMPO MÁXIMO POR TURNO
-                      <select aria-label="Tiempo máximo de transmisión" disabled={roomTxSaving||isTalking||isQueued||pttPending} value={String(roomTxLimitSeconds)} onChange={e=>void saveRoomTxLimit(Number(e.target.value))} className="rounded-md border border-emerald-300/40 bg-slate-950 px-2 py-1.5 text-xs font-bold text-white">
+                      <select aria-label="Tiempo máximo de transmisión" disabled={roomTxSaving||isQueued||pttPending} value={String(roomTxLimitSeconds)} onChange={e=>void saveRoomTxLimit(Number(e.target.value))} className="rounded-md border border-emerald-300/40 bg-slate-950 px-2 py-1.5 text-xs font-bold text-white">
                         {[30,60,90,120,150,180].map(seconds=><option key={seconds} value={seconds}>{seconds<60?seconds+' segundos':seconds%60===0?(seconds/60)+' minuto'+(seconds===60?'':'s'):(Math.floor(seconds/60)+' min 30 s')}</option>)}
                       </select>
                     </label>
