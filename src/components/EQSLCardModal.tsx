@@ -138,14 +138,19 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   const [signatureEnabled, setSignatureEnabled] = useState(() => localStorage.getItem('eqsl_signature_enabled') !== 'false');
   const [signatureText, setSignatureText] = useState(() => getFirma().slice(0, 30));
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
-  useEffect(() => { if (isOpen) setShareLanguage('auto'); }, [isOpen, qso?.callsign]);
+  useEffect(() => {
+    if (!isOpen) return;
+    setShareLanguage('auto');
+    const automaticSignature = qso?.stationCallsign ? `73 cordiales de ${qso.stationCallsign}` : getFirma();
+    setSignatureText((localStorage.getItem('eqsl_signature_text') || automaticSignature).slice(0, 30));
+  }, [isOpen, qso?.callsign, qso?.stationCallsign]);
 
   const myCallsign = getUserCallsign();
   // Distinguir los QSOs de banda ciudadana para mostrar la señal de estación CB.
   const isCBQSO = /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso?.band || ''));
   const cardSenderCallsign = isCBQSO
     ? (qso?.stationCallsign || localStorage.getItem('cb_station_callsign') || '11 METROS')
-    : myCallsign;
+    : (qso?.stationCallsign || myCallsign);
   const myName = localStorage.getItem('user_name')?.trim() || '';
   const myQth = localStorage.getItem('user_qth') || 'Argentina';
   const myGrid = localStorage.getItem('user_grid') || 'GF05te';
