@@ -237,7 +237,7 @@ export default async function handler(req: any, res: any) {
     const confirmsResolution = /^(?:(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|resuelto|solucionado|ya esta|ya quedo|quedo resuelto|quedo solucionado|ok(?:ay)?)(?:\\s+gracias)?|vale|dale|perfecto|claro|gracias|muchas gracias)[ 😊👍❤️.!]*$/.test(normalizedMessage);
     const explicitlySaysResolved = /\\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\\b/.test(normalizedMessage);
     if (explicitlySaysResolved || (assistantAskedIfResolved && confirmsResolution)) {
-      return res.status(200).json({ answer: 'No solo cuenta lo perdido, sino también cuenta lo aprendido 😊' });
+      return res.status(200).json({ answer: '«No solo cuenta lo perdido, sino también cuenta lo aprendido» 😊' });
     }
 
     const fieldContext = String(req.body?.fieldContext || '').slice(0, 180);
