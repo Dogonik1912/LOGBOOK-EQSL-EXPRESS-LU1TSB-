@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Bot, Mic, MicOff, Send, Volume2, VolumeX, X, Loader2 } from 'lucide-react';
 
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
+const MAX_QUESTION_CHARS = 300;
 
 function LogBookAssistant({ section }: { section: string }) {
   const [open, setOpen] = useState(false);
@@ -39,9 +40,31 @@ function LogBookAssistant({ section }: { section: string }) {
     window.speechSynthesis.speak(utterance);
   };
 
+  const prepareShortQuestion = async (value: string) => {
+    setBusy(true);
+    setNotice('Acortando la pregunta para respetar el límite de 300 caracteres…');
+    try {
+      const response = await fetch('/api/logbook-assistant', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'reformulate', section, language, message: value }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo reformular la pregunta.');
+      const question = String(data.question || '').trim().slice(0, MAX_QUESTION_CHARS);
+      if (!question) throw new Error('No se pudo preparar una pregunta más breve.');
+      setInput(question);
+      setNotice('La pregunta fue reformulada a 300 caracteres o menos. Revisala y pulsá Enviar para confirmarla.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'No se pudo reformular la pregunta.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const sendText = async (value: string, fromTranscription = false) => {
     const question = value.trim();
     if (!question || (busy && !fromTranscription)) return;
+    if (question.length > MAX_QUESTION_CHARS) { await prepareShortQuestion(question); return; }
     setInput('');
     setNotice('');
     const next = [...messages, { role: 'user' as const, text: question }];
@@ -50,7 +73,7 @@ function LogBookAssistant({ section }: { section: string }) {
     try {
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-8) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-4) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
@@ -142,7 +165,7 @@ function LogBookAssistant({ section }: { section: string }) {
           {notice && <p role="status" className="border-t border-amber-800/60 bg-amber-950/50 px-4 py-2 text-xs text-amber-200">{notice}</p>}
           <form onSubmit={event => { event.preventDefault(); void sendText(input); }} className="flex items-end gap-2 border-t border-slate-700 bg-slate-900 p-3">
             <button type="button" disabled={busy} onClick={() => void toggleRecording()} aria-label={recording ? 'Finalizar grabación' : 'Grabar consulta'} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${recording ? 'bg-red-700 text-white' : 'bg-slate-700 text-cyan-100'} disabled:opacity-50`}>{recording ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
-            <textarea value={input} onChange={event => setInput(event.target.value)} rows={2} placeholder="Escribí tu consulta…" className="max-h-28 min-h-11 flex-1 resize-y rounded-xl border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none" />
+            <div className="min-w-0 flex-1"><textarea value={input} onChange={event => setInput(event.target.value)} rows={2} placeholder="Escribí tu consulta…" className="max-h-28 min-h-11 w-full resize-y rounded-xl border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none" /><p className={'mt-1 text-right text-[10px] ' + (input.length > MAX_QUESTION_CHARS ? 'text-amber-300' : 'text-slate-500')}>{input.length}/300 caracteres</p></div>
             <button type="submit" disabled={busy || !input.trim()} aria-label="Enviar consulta" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-700 text-white hover:bg-cyan-600 disabled:opacity-40"><Send className="h-5 w-5" /></button>
           </form>
         </section>

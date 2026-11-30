@@ -1,6 +1,10 @@
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
-const ALLOWED_MODES = new Set(['chat', 'transcribe']);
-const SYSTEM_RULES = `Sos el asistente de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Adaptá la explicación al apartado actual y al nivel técnico que muestre la persona. Sé claro, amable, práctico y conciso.
+const MAX_QUESTION_CHARS = 300;
+const MAX_ANSWER_CHARS = 300;
+const MODEL = '@cf/zai-org/glm-4.7-flash';
+const ASR_MODEL = '@cf/openai/whisper';
+const ALLOWED_MODES = new Set(['chat', 'transcribe', 'reformulate']);
+const SYSTEM_RULES = `Sos el asistente de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Adaptá la explicación al apartado actual y al nivel técnico que muestre la persona. Sé claro, amable, práctico y conciso. La respuesta final debe tener como máximo 300 caracteres.
 
 Conocimiento funcional: LogBook sirve a radioaficionados (bandas y modos de radioafición) y operadores de 11 metros/27 MHz (indicativos SD/CB). Son categorías separadas: no mezcles sus libros, contactos ni eQSL. El Libro de Guardia registra QSO; eQSL envía y recibe tarjetas; Grid Locator mejora la precisión de distancias; Distancias calcula recorridos entre ubicaciones; Propagación/DX muestra condiciones y actividad; Chat y Mensajes permiten comunicación entre usuarios; LB COMUNICACION es comunicación de voz en salas separadas HAM/11m; Eventos y Concursos muestra actividades; Patentes genera tarjetas gráficas; Morse permite trabajar con código Morse; SDR permite abrir receptores remotos; Directorio permite localizar usuarios.
 
@@ -12,6 +16,29 @@ function getClientKey(req: any) {
 }
 const recentRequests = new Map<string, number[]>();
 
+async function callCloudflare(accountId: string, token: string, model: string, body: unknown, contentType = 'application/json') {
+  const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/run/' + model, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': contentType },
+    body: contentType === 'application/json' ? JSON.stringify(body) : body as BodyInit,
+  });
+  const data = await response.json().catch(() => ({} as any));
+  if (!response.ok || data?.success === false) {
+    const error: any = new Error('Cloudflare Workers AI request failed');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function shortText(value: string, max: number) {
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const clipped = clean.slice(0, max + 1);
+  const boundary = clipped.lastIndexOf(' ');
+  return (boundary > Math.floor(max * 0.7) ? clipped.slice(0, boundary) : clipped.slice(0, max)).trim();
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -19,13 +46,17 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Método no permitido.' });
   }
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: 'El asistente está instalado, pero falta configurar la clave privada GEMINI_API_KEY en Vercel.' });
+
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!accountId || !token) {
+    return res.status(503).json({ error: 'Falta configurar la conexión privada con Cloudflare Workers AI en Vercel.' });
+  }
 
   const now = Date.now();
   const client = getClientKey(req);
   const recent = (recentRequests.get(client) || []).filter((time: number) => now - time < 60_000);
-  if (recent.length >= 12) return res.status(429).json({ error: 'Se alcanzó el límite temporal de consultas. Esperá un minuto y volvé a intentarlo.' });
+  if (recent.length >= 6) return res.status(429).json({ error: 'Alcanzaste el límite temporal. Esperá un minuto y volvé a intentarlo.' });
   recent.push(now);
   recentRequests.set(client, recent);
   if (recentRequests.size > 5000) recentRequests.clear();
@@ -39,43 +70,63 @@ export default async function handler(req: any, res: any) {
     if (mode === 'transcribe') {
       const audioBase64 = String(req.body?.audioBase64 || '');
       const mimeType = String(req.body?.mimeType || 'audio/webm').split(';')[0];
-      if (!audioBase64 || !/^audio\/(webm|ogg|mp4|mpeg|wav)$/.test(mimeType)) return res.status(400).json({ error: 'Formato de audio no compatible.' });
+      if (!audioBase64 || !/^audio\/(webm|ogg|mp4|mpeg|wav)$/.test(mimeType)) {
+        return res.status(400).json({ error: 'Formato de audio no compatible.' });
+      }
       const audio = Buffer.from(audioBase64, 'base64');
-      if (!audio.length || audio.length > MAX_AUDIO_BYTES) return res.status(413).json({ error: 'El audio supera el tamaño permitido.' });
-      const prompt = 'Transcribí literalmente el audio en el idioma que se habla. Detectá automáticamente el idioma. Conservá indicativos de radio, letras, números, frecuencias y términos técnicos. Devolvé solamente la transcripción, sin comentarios.';
-      const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: audio.toString('base64') } }] }] }),
-      });
-      if (!upstream.ok) return res.status(502).json({ error: 'El servicio de reconocimiento de voz no está disponible en este momento.' });
-      const data = await upstream.json();
-      const transcript = (data.candidates?.[0]?.content?.parts || []).map((part: any) => part.text || '').join('').trim();
+      if (!audio.length || audio.length > MAX_AUDIO_BYTES) {
+        return res.status(413).json({ error: 'El audio supera el tamaño permitido.' });
+      }
+      const data = await callCloudflare(accountId, token, ASR_MODEL, audio, mimeType);
+      const transcript = String(data?.result?.text || data?.result?.transcription_info?.text || data?.text || '').trim();
       if (!transcript) return res.status(422).json({ error: 'No se pudo reconocer el audio.' });
-      return res.status(200).json({ transcript });
+      return res.status(200).json({ transcript: transcript.slice(0, 1500) });
     }
 
-    const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 3000) : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) return res.status(400).json({ error: 'Escribí una consulta para el asistente.' });
-    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-8).map((item: any) => ({
-      role: item?.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(item?.text || '').slice(0, 2500) }],
-    })) : [];
+
+    if (mode === 'reformulate') {
+      if (message.length <= MAX_QUESTION_CHARS) return res.status(200).json({ question: message });
+      const reformulation = await callCloudflare(accountId, token, MODEL, {
+        messages: [
+          { role: 'system', content: 'Reformulá la pregunta del usuario en el mismo idioma, conservando su intención y los datos importantes. Devolvé únicamente la pregunta reformulada, con un máximo absoluto de 300 caracteres. No respondas la pregunta.' },
+          { role: 'user', content: message.slice(0, 3000) },
+        ],
+        temperature: 0.1,
+        max_tokens: 110,
+      });
+      const question = shortText(String(reformulation?.result?.response || '').replace(/^["'“”]+|["'“”]+$/g, ''), MAX_QUESTION_CHARS);
+      if (!question) return res.status(502).json({ error: 'No se pudo resumir la pregunta. Acortala un poco e intentá otra vez.' });
+      return res.status(200).json({ question });
+    }
+
+    if (message.length > MAX_QUESTION_CHARS) {
+      return res.status(400).json({ error: 'La pregunta supera el máximo de 300 caracteres. Reformulala antes de enviarla.' });
+    }
+
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-4).map((item: any) => ({
+      role: item?.role === 'assistant' ? 'assistant' : 'user',
+      content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
+    })).filter((item: any) => item.content) : [];
     const fieldContext = String(req.body?.fieldContext || '').slice(0, 180);
-    const prompt = 'Idioma preferido del usuario: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '.\n\nConsulta: ' + message;
-    const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: SYSTEM_RULES }] },
-        contents: [...history, { role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.35, maxOutputTokens: 900 },
-      }),
+    const prompt = 'Idioma preferido: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '. Consulta: ' + message;
+    const data = await callCloudflare(accountId, token, MODEL, {
+      messages: [
+        { role: 'system', content: SYSTEM_RULES },
+        ...history,
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.25,
+      max_tokens: 180,
     });
-    if (!upstream.ok) return res.status(502).json({ error: 'El servicio de inteligencia artificial no respondió. Probá nuevamente más tarde.' });
-    const data = await upstream.json();
-    const answer = (data.candidates?.[0]?.content?.parts || []).map((part: any) => part.text || '').join('').trim();
+    const answer = shortText(String(data?.result?.response || ''), MAX_ANSWER_CHARS);
     if (!answer) return res.status(502).json({ error: 'El asistente no pudo preparar una respuesta.' });
     return res.status(200).json({ answer });
-  } catch {
-    return res.status(502).json({ error: 'No se pudo conectar con el servicio del asistente.' });
+  } catch (error: any) {
+    if (error?.status === 403 || error?.status === 429) {
+      return res.status(503).json({ error: 'El servicio gratuito de IA alcanzó su límite o no tiene capacidad disponible. No se realizará ningún cargo; probá nuevamente cuando se restablezca la cuota.' });
+    }
+    return res.status(502).json({ error: 'No se pudo conectar con Cloudflare Workers AI. Revisaremos la conexión y la disponibilidad del modelo.' });
   }
 }
