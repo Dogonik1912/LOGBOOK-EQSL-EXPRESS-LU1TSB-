@@ -1951,7 +1951,7 @@ export const LBComunica: React.FC = () => {
           purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas y un historial de las transmisiones."
         />
         <button type="button" onClick={()=>openRoom()}
-          className="lb-main-section-toggle flex min-w-0 flex-1 flex-col items-center justify-center text-center text-xs font-semibold sm:text-sm"
+          className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-label="LB COMUNICACION, pulsa y habla">
           <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
         </button>
