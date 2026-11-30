@@ -515,11 +515,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           aria-expanded={isExpanded}
           className="lb-main-section-toggle flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
         >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="lb-main-section-icon rounded-xl p-2"><Radio className="w-5 h-5" /></span>
-            <span className="min-w-0 text-base font-bold tracking-wide">ARCHIVO DE LOG ({qsos.length})</span>
-          </span>
-          <span className="text-xl leading-none" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
+          <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">ARCHIVO DE LOG ({qsos.length})</span><span className="lb-main-section-chevron text-xl leading-none" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
         </button>
       </div>
       {isExpanded && (

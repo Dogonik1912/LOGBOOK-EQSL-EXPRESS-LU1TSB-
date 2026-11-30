@@ -121,7 +121,7 @@ export function MorseDecoder() {
         highlight="¿Querés aprender telegrafía o mejorar tu recepción? Te invitamos a realizar el curso de Morse y seguir practicando CW."
       />
       <button type="button" aria-expanded={open} onClick={toggleOpen} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl border border-emerald-400 bg-emerald-600 px-4 py-2.5 text-left font-bold text-white shadow-md shadow-emerald-950/20 transition-colors hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300">
-        <Radio className="h-5 w-5"/><span>Decodificador Morse (CW)</span><span className="ml-auto text-xs font-semibold">{open?'−':'+'}</span>
+        <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">DECODIFICADOR MORSE (CW)</span><span className="lb-main-section-chevron text-xs font-semibold">{open?'−':'+'}</span>
       </button>
     </div>
     {open&&<div className="rounded-2xl border border-cyan-300 bg-white p-4 shadow-sm">

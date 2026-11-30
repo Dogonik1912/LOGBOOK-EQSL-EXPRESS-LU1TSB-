@@ -215,9 +215,7 @@ export function SDRSmart() {
         purpose="Explorar señales recibidas por estaciones SDR remotas, comparar la actividad de distintas bandas y conocer receptores disponibles en el mundo."
       />
       <button type="button" onClick={() => { setOpen(value => { const next = !value; if (next && receivers.length === 0 && !loading) void loadDirectory(); return next; }); }} aria-expanded={open} className="lb-main-section-toggle flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left text-white">
-        <span className="lb-main-section-icon rounded-xl p-2"><Radio className="h-6 w-6" /></span>
-        <span className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm sm:text-base">SDR LOGBOOK eQSL EXPRESS</strong></span>
-        <Waves className="h-5 w-5 text-cyan-200" />
+        <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">SDR</span>
       </button>
     </div>
     {open && <div className="space-y-4 p-3 sm:p-5">

@@ -407,8 +407,9 @@ export const LiveSpots: React.FC = () => {
         purpose="Te ayuda a conocer la actividad radial que otros usuarios están compartiendo y a consultar los contactos y distancias publicados."
       />
       <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pr-1 text-left text-white hover:bg-slate-800/80">
-        <span className="flex min-w-0 items-center gap-2"><Radio className="h-5 w-5 shrink-0 text-cyan-300" /><span className="whitespace-nowrap text-sm font-bold sm:text-base">Spot en vivo</span><span className="text-[10px] text-slate-400">({showAllActivity ? allSpots.length : filteredSpots.length})</span></span>
-        <span className="flex shrink-0 items-center gap-2"><span className="flex items-center gap-1 text-[10px]">{connected ? <><Wifi className="h-4 w-4 text-emerald-300" /> En vivo</> : <><WifiOff className="h-4 w-4 text-amber-300" /> Conectando</>}</span><ChevronDown className={`h-4 w-4 text-cyan-200 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></span>
+        <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">SPOT EN VIVO</span>
+        <span className="lb-main-section-meta">({showAllActivity ? allSpots.length : filteredSpots.length}) · {connected ? <><Wifi className="h-4 w-4" /> En vivo</> : <><WifiOff className="h-4 w-4" /> Conectando</>}</span>
+        <ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
       </button>
     </div>
     {isExpanded && <div>

@@ -746,9 +746,8 @@ export const CommunityChat: React.FC = () => {
             purpose="Facilita el intercambio de información y la comunicación entre operadores de distintos países sin que el idioma sea una barrera."
           />
           <button type="button" onClick={toggleCommunityChat} aria-expanded={!chatCollapsed} className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left">
-            <MessageCircle className="h-5 w-5 shrink-0" />
-            <span className="flex-1 text-left">CHAT EXPRESS</span>
-            {chatCollapsed ? <ChevronDown className="h-5 w-5 shrink-0" /> : <ChevronUp className="h-5 w-5 shrink-0" />}
+            <span className="lb-main-section-icon"><MessageCircle /></span><span className="lb-main-section-title">CHAT EXPRESS</span>
+            {chatCollapsed ? <ChevronDown className="lb-main-section-chevron" /> : <ChevronUp className="lb-main-section-chevron" />}
           </button>
       </div>
       {!chatCollapsed && <>

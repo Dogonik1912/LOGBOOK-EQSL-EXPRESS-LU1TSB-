@@ -116,12 +116,11 @@ export const UserDirectory: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="lb-main-section-toggle flex min-w-0 flex-1 items-center justify-center gap-2 text-center font-extrabold tracking-wide"
+          className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left font-extrabold tracking-wide"
           aria-expanded={open}
         >
-          <Users size={20} />
-          DIRECTORIO DE USUARIOS
-          {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          <span className="lb-main-section-icon"><Users /></span><span className="lb-main-section-title">DIRECTORIO DE USUARIOS</span>
+          {open ? <ChevronUp className="lb-main-section-chevron" /> : <ChevronDown className="lb-main-section-chevron" />}
         </button>
       </div>
 

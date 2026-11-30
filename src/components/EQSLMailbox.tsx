@@ -393,11 +393,9 @@ export const EQSLMailbox: React.FC = () => {
         purpose="Te permite intercambiar confirmaciones de contactos, conservar tus tarjetas y compartirlas con operadores de cualquier país."
       />
       <button type="button" onClick={toggle} aria-expanded={open} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left">
-        <span className="lb-main-section-icon relative shrink-0 rounded-lg p-2"><Inbox className="h-5 w-5" />
+        <span className="lb-main-section-icon relative"><Inbox />
           {pendingReplies > 0 && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-red-600 px-1 text-[10px] font-black text-white">{pendingReplies > 99 ? '99+' : pendingReplies}</span>}
-        </span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-amber-300">eQSL POST</span><span className="block text-[10px] leading-tight text-slate-300">Buzón de recibidas y respuestas</span></span>
-        <MailOpen className="h-4 w-4 shrink-0 text-amber-300" />
+        </span><span className="lb-main-section-title">EQSL POST</span>
       </button>
     </div>
     {open && <div className="mt-3 border-t border-slate-700 pt-3">

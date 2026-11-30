@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw, Radio } from 'lucide-react';
 import { countryForCallsign, flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { supabase } from '../services/supabaseClient';
 import { capitalPointForCountry } from '../services/dxDistance';
@@ -758,8 +758,7 @@ export const PropagationReport: React.FC = () => {
         />
         <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
           className="lb-main-section-toggle flex min-h-[64px] min-w-0 flex-1 items-center justify-between gap-3 text-left text-white transition hover:brightness-110">
-          <span className="flex min-w-0 flex-1 items-center"><span className="truncate text-sm font-black tracking-tight sm:text-base">CENTRO DE PROPAGACIÓN MUNDIAL</span></span>
-          <ChevronDown className={'h-5 w-5 shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} />
+          <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">CENTRO DE PROPAGACIÓN MUNDIAL</span><ChevronDown className={'lb-main-section-chevron transition-transform ' + (open ? 'rotate-180' : '')} />
         </button>
       </div>
       {showGuestInvitation && <aside className="mx-3 mt-3 rounded-2xl border border-cyan-300/30 bg-gradient-to-r from-cyan-950/90 via-blue-950/90 to-indigo-950/90 p-4 shadow-lg sm:mx-5">
