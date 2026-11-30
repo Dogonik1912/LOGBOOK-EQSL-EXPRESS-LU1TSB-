@@ -132,6 +132,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     return () => window.removeEventListener('community-active-identity-changed', onIdentityChanged);
   }, [callsign]);
   const [showCbStationCallsignPrompt, setShowCbStationCallsignPrompt] = useState(false);
+  const [hamStationCallsign, setHamStationCallsign] = useState('');
+  const [hasSavedHamStationCallsign, setHasSavedHamStationCallsign] = useState(false);
+  const [showHamStationCallsignPrompt, setShowHamStationCallsignPrompt] = useState(false);
 
   // Preload the already-linked 11m identity so the operator is not asked to type it again.
   useEffect(() => {
@@ -139,16 +142,25 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const syncLinked11mIdentity = async () => {
       const rootCallsign = getRegisteredStationIdentity();
       const identityToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
-      if (!supabase || !identityToken || !isAmateurRadioCallsign(rootCallsign)) return;
+      if (!supabase || !identityToken) return;
       const { data, error } = await supabase.rpc('community_account_identities', { p_token: identityToken });
       if (!active || error || !Array.isArray(data)) return;
-      const linked = data.find((item: any) => item?.identity_type === '11m' && typeof item.callsign === 'string');
-      if (!linked) return;
-      const callsign11m = String(linked.callsign).trim().toUpperCase();
-      localStorage.setItem('cb_station_callsign', callsign11m);
-      setCbStationCallsign(callsign11m);
-      setHasSavedCbStationCallsign(true);
-      setShowCbStationCallsignPrompt(false);
+      const linked11m = data.find((item: any) => item?.identity_type === '11m' && typeof item.callsign === 'string');
+      if (linked11m) {
+        const callsign11m = String(linked11m.callsign).trim().toUpperCase();
+        localStorage.setItem('cb_station_callsign', callsign11m);
+        setCbStationCallsign(callsign11m);
+        setHasSavedCbStationCallsign(true);
+        setShowCbStationCallsignPrompt(false);
+      }
+      const linkedHam = data.find((item: any) => item?.identity_type === 'ham' && typeof item.callsign === 'string');
+      if (linkedHam) {
+        const callsignHam = String(linkedHam.callsign).trim().toUpperCase();
+        localStorage.setItem('ham_station_callsign', callsignHam);
+        setHamStationCallsign(callsignHam);
+        setHasSavedHamStationCallsign(true);
+        setShowHamStationCallsignPrompt(false);
+      }
     };
     void syncLinked11mIdentity();
     window.addEventListener('user-profile-updated', syncLinked11mIdentity);
@@ -320,10 +332,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const found = HAM_BANDS.find((b) => b.name === newBand);
     if (found) setFrequency(found.defaultFreq);
 
-    // El campo CB solo se pide a quien tiene una SD de radioafición y aún no
-    // guardó su identificación de 11 metros. Al cambiar de banda se oculta.
+    const rootCallsign = getRegisteredStationIdentity();
+    const rootIsHam = isAmateurRadioCallsign(rootCallsign);
+    const rootIs11m = is11MeterStationIdentifier(rootCallsign);
+
     if (newBand === '11 metros') {
-      // La referencia LLOTA queda guardada aunque el formulario oculte el selector en 11 metros.
       setLLOTAsearch('');
       const savedCB = getSavedCbStationCallsign();
       if (savedCB) {
@@ -331,14 +344,27 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         setHasSavedCbStationCallsign(true);
         localStorage.setItem('cb_station_callsign', savedCB);
         setShowCbStationCallsignPrompt(false);
+        localStorage.setItem('community_chat_active_callsign', savedCB);
+        window.dispatchEvent(new CustomEvent('community-active-identity-changed', { detail: { callsign: savedCB } }));
       } else {
         setCbStationCallsign('');
         setShowCbStationCallsignPrompt(true);
       }
+      setShowHamStationCallsignPrompt(false);
       setRstSent('59');
       setRstRcvd('59');
     } else {
       setShowCbStationCallsignPrompt(false);
+      if (rootIs11m && !hasSavedHamStationCallsign) {
+        setShowHamStationCallsignPrompt(true);
+      } else {
+        setShowHamStationCallsignPrompt(false);
+        const hamIdentity = hamStationCallsign || (rootIsHam ? rootCallsign : '');
+        if (hamIdentity) {
+          localStorage.setItem('community_chat_active_callsign', hamIdentity);
+          window.dispatchEvent(new CustomEvent('community-active-identity-changed', { detail: { callsign: hamIdentity } }));
+        }
+      }
     }
   };
 
@@ -483,6 +509,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setValidationError('');
     const cleanCall = callsign.trim().toUpperCase();
     const cleanCBStationCallsign = cbStationCallsign.trim().toUpperCase();
+    const cleanHamStationCallsign = hamStationCallsign.trim().toUpperCase();
+    const needsHamIdentity = band !== '11 metros' && is11MeterStationIdentifier(getRegisteredStationIdentity()) && !hasSavedHamStationCallsign;
+    const validHamIdentity = /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\/[A-Z0-9]{1,5})?$/.test(cleanHamStationCallsign);
     const validCall = band === '11 metros'
       ? /^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/.test(cleanCall)
       : isAmateurRadioCallsign(cleanCall);
@@ -498,6 +527,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
       band === '11 metros' && !cleanCBStationCallsign && !getSavedCbStationCallsign() ? 'tu señal distintiva de 11 metros' : '',
+      needsHamIdentity && !validHamIdentity ? 'tu indicativo de radioaficionado complementario' : '',
       !validStation11m ? 'una SD válida de 11 metros (división, letras y números)' : '',
       !validDate ? 'fecha válida' : '',
       !validTime ? (timeMode === 'UTC' ? 'hora válida en UTC' : 'hora local válida') : '',
@@ -510,6 +540,36 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       if (!validCall) callsignInputRef.current?.focus();
       if (band === '11 metros' && !cleanCBStationCallsign) document.getElementById('cb-station-callsign')?.focus();
       return;
+    }
+
+    if (needsHamIdentity) {
+      const primary11m = getRegisteredStationIdentity();
+      const identityToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
+      if (!supabase || !identityToken) {
+        setValidationError('No se pudo vincular tu indicativo de radioaficionado porque no hay conexión con el servidor. El QSO no se guardó.');
+        return;
+      }
+      const { data, error } = await supabase.rpc('link_community_account_identity', {
+        p_primary_callsign: primary11m,
+        p_token: identityToken,
+        p_secondary_callsign: cleanHamStationCallsign,
+      });
+      if (error || !data?.ok) {
+        const reason = String(data?.reason || '');
+        setValidationError(reason === 'taken'
+          ? 'Ese indicativo de radioaficionado ya está registrado por otra cuenta.'
+          : reason === 'ham_identity_already_linked'
+            ? 'Esta cuenta ya tiene otro indicativo de radioaficionado vinculado.'
+            : 'No se pudo validar y vincular tu indicativo de radioaficionado. No se guardó el QSO.');
+        return;
+      }
+      localStorage.setItem('ham_station_callsign', cleanHamStationCallsign);
+      localStorage.setItem('community_chat_active_callsign', cleanHamStationCallsign);
+      setHamStationCallsign(cleanHamStationCallsign);
+      setHasSavedHamStationCallsign(true);
+      setShowHamStationCallsignPrompt(false);
+      window.dispatchEvent(new CustomEvent('community-active-identity-changed', { detail: { callsign: cleanHamStationCallsign } }));
+      window.dispatchEvent(new Event('user-profile-updated'));
     }
 
     if (band === '11 metros') {
@@ -765,6 +825,28 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             </button>
           ))}
         </div>
+
+        {band !== '11 metros' && showHamStationCallsignPrompt && !hasSavedHamStationCallsign && (
+          <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-3">
+            <label htmlFor="ham-station-callsign" className="block text-xs font-bold text-cyan-300 uppercase tracking-wider mb-1">
+              Mi indicativo de radioaficionado *
+            </label>
+            <input
+              id="ham-station-callsign"
+              type="text"
+              value={hamStationCallsign}
+              onChange={(e) => setHamStationCallsign(e.target.value.toUpperCase())}
+              placeholder="Ej. LU1TSB, EA8ABC"
+              autoComplete="off"
+              required
+              maxLength={24}
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+            />
+            <p className="mt-1 text-xs text-slate-400">
+              Como te registraste con una identidad de 11 metros, indicá tu señal de radioaficionado. Se vinculará una sola vez a tu cuenta y aparecerá automáticamente en tus QSO y eQSL HAM.
+            </p>
+          </div>
+        )}
 
         {band === '11 metros' && showCbStationCallsignPrompt && !hasSavedCbStationCallsign && (
           <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3">
