@@ -1937,7 +1937,7 @@ export const LBComunica: React.FC = () => {
 
   return (
     <>
-      <div className="lb-main-section-row mb-2">
+      <div className="lb-main-section-row lb-communication-launcher">
         <InfoHelpButton
           title="LB COMUNICACION"
           summary="LB COMUNICACION te permite hablar en directo con otros operadores de LogBook mediante salas de voz separadas para Radioaficionados y 11 Metros."
