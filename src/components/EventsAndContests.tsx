@@ -30,6 +30,26 @@ type RadioEvent = {
   is_auto: boolean;
 };
 
+const RCDXSPAIN_EVENT: RadioEvent = {
+  id: 'rcdxspain-spain-11m-permanent',
+  title: 'RCDX Spain · Grupo internacional DX en 11 metros',
+  description: 'Información del grupo Romeo Charlie en España, sus divisiones, miembros y vías para conocer sus actividades DX en la banda de 11 metros. La web oficial publica información de sus miembros y explica cómo solicitar la incorporación al grupo.',
+  event_scope: 'national',
+  event_kind: 'event',
+  station_type: '11m',
+  country_code: 'ES',
+  country_name: 'España',
+  organizer: 'RCDX Spain',
+  start_at: null,
+  end_at: null,
+  rules_url: 'https://www.rcdxspain.es/comosermiembro.htm',
+  source_url: 'https://www.rcdxspain.es/',
+  source_name: 'RCDX Spain · Web oficial',
+  image_url: null,
+  verified: true,
+  is_auto: false,
+};
+
 const ZONA_TANGO_ID = 'zona-tango-permanent';
 const ZONA_TANGO_SHARE_ID = '8d0d9c5a-5b3d-4b2e-9f61-5a4b8f6c2d10';
 const ZONA_TANGO_EVENT: RadioEvent = {
@@ -370,12 +390,20 @@ export const EventsAndContests: React.FC = () => {
     && category === 'national'
     && selectedKind === 'event'
     && (selectedCountry || effectiveHomeCountry) === 'AR';
+  const showRCDXSpain = selectedType === '11m'
+    && category === 'national'
+    && selectedKind === 'event'
+    && (selectedCountry || effectiveHomeCountry) === 'ES';
+  const showZonaTango = selectedType === 'ham'
+    && category === 'national'
+    && selectedKind === 'event'
+    && (selectedCountry || effectiveHomeCountry) === 'AR';
   const displayEvents = [
+    ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
     ...(priorityEvent ? [priorityEvent] : []),
-    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID),
-  ];
-  const PAGE_SIZE = 10;
+    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== RCDXSPAIN_EVENT.id),
+  ];  const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(displayEvents.length / PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedEvents = displayEvents.slice((safeCurrentPage - 1) * PAGE_SIZE, safeCurrentPage * PAGE_SIZE);
