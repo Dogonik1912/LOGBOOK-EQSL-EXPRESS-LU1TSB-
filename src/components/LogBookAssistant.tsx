@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Bot, Mic, MicOff, Send, Volume2, VolumeX, X, Loader2 } from 'lucide-react';
+import { Bot, Mic, MicOff, Send, Volume2, X, Loader2 } from 'lucide-react';
 
 type ChatMessage = { role: 'user' | 'assistant'; text: string };
 const MAX_QUESTION_CHARS = 300;
 
-function LogBookAssistant({ section }: { section: string }) {
+export function LogBookAssistant({ section }: { section: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -19,10 +18,15 @@ function LogBookAssistant({ section }: { section: string }) {
   const language = typeof window !== 'undefined' ? (localStorage.getItem('app_language') || navigator.language || 'es') : 'es';
 
   useEffect(() => () => {
-    try { recorderRef.current?.stop(); } catch { /* already stopped */ }
+    const recorder = recorderRef.current;
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* already stopped */ }
+    }
     streamRef.current?.getTracks().forEach(track => track.stop());
-    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
-  }, []);
+    if (open && typeof window !== 'undefined') window.speechSynthesis?.cancel();
+  }, [open]);
 
   const getFieldContext = () => {
     const active = document.activeElement as HTMLElement | null;
@@ -104,7 +108,7 @@ function LogBookAssistant({ section }: { section: string }) {
 
   const transcribeAudio = async (blob: Blob) => {
     if (!blob.size) { setNotice('No se recibió audio. Probá otra vez.'); return; }
-    if (blob.size > 6 * 1024 * 1024) { setNotice('El audio es demasiado largo. Hablá en mensajes más breves.'); return; }
+    if (blob.size > 3 * 1024 * 1024) { setNotice('El audio supera el límite de 3 MB. Hablá en mensajes más breves.'); return; }
     setBusy(true);
     setNotice('Transcribiendo audio…');
     try {
@@ -188,49 +192,4 @@ function LogBookAssistant({ section }: { section: string }) {
       </div>}
     </>
   );
-}
-
-export function AssistantMounts() {
-  const [mounts, setMounts] = useState<Array<{ host: HTMLElement; section: string }>>([]);
-  useEffect(() => {
-    const scan = () => {
-      const next: Array<{ host: HTMLElement; section: string }> = [];
-      document.querySelectorAll<HTMLElement>('.lb-main-section-toggle[aria-expanded="true"]').forEach(toggle => {
-        const toggleTitle = (toggle.innerText || toggle.textContent || '').replace(/\\s+/g, ' ').trim();
-        // Los paneles principales Libro de Guardia y Archivo de log son DIV,
-        // no SECTION: buscarlos por su contenedor real evita perder el montaje.
-        // El Calculador abre un diálogo independiente fuera de su contenedor.
-        const panel = /CALCULADOR DE DISTANCIA/i.test(toggleTitle)
-          ? document.querySelector<HTMLElement>('[role="dialog"][aria-label="Calculador de distancia"]')
-          : toggle.closest<HTMLElement>('.lb-main-section-shell') || toggle.closest<HTMLElement>('section');
-        if (!panel) return;
-        const rows = panel.querySelectorAll<HTMLElement>('.lb-panel-close-row');
-        const row = rows[rows.length - 1];
-        if (!row) return;
-        const closeButton = row.querySelector<HTMLElement>('.lb-panel-close');
-        if (!closeButton) return;
-        let host = row.querySelector<HTMLElement>(':scope > .lb-assistant-host');
-        if (!host) {
-          host = document.createElement('div');
-          host.className = 'lb-assistant-host shrink-0 flex min-w-0 items-center';
-          host.dataset.assistantHost = 'true';
-        }
-        row.classList.add('flex', 'items-center', 'justify-end', 'gap-2');
-        if (host.parentElement !== row || host.nextElementSibling !== closeButton) {
-          row.insertBefore(host, closeButton);
-        }
-        const section = (toggle.innerText || toggle.textContent || 'LogBook').replace(/\\s+/g, ' ').trim().slice(0, 90);
-        if (!next.some(item => item.host === host)) next.push({ host, section });
-      });
-      document.querySelectorAll<HTMLElement>('.lb-assistant-host').forEach(host => {
-        if (!next.some(item => item.host === host)) host.remove();
-      });
-      setMounts(current => current.length === next.length && current.every((item, index) => item.host === next[index]?.host && item.section === next[index]?.section) ? current : next);
-    };
-    scan();
-    const observer = new MutationObserver(scan);
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded', 'class'] });
-    return () => observer.disconnect();
-  }, []);
-  return <>{mounts.map((mount, index) => createPortal(<LogBookAssistant section={mount.section} />, mount.host, String(index)))}</>;
 }
