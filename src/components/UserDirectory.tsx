@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, CheckCircle2, Mail, MessageCircle, RefreshCw, Search, Users, UserRound } from 'lucide-react';
 import { countryForCallsign, flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
+import { InfoHelpButton } from './InfoHelpButton';
 
 type DirectoryCategory = 'ham' | '11m';
 type DirectoryUser = { callsign: string; has_grid_locator?: boolean };
@@ -99,16 +100,30 @@ export const UserDirectory: React.FC = () => {
 
   return (
     <section className="w-full px-3 sm:px-6 lg:px-8 pb-5" aria-label="Directorio de usuarios">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full min-h-[56px] items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-800 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-violet-900"
-        aria-expanded={open}
-      >
-        <Users size={20} />
-        DIRECTORIO DE USUARIOS
-        {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-      </button>
+      <div className="flex items-center gap-2">
+        <InfoHelpButton
+          title="Directorio de usuarios"
+          summary="Encontrá operadores registrados en LogBook eQSL EXPRESS y consultá su país, indicativo o SD y si tienen Grid Locator informado."
+          steps={[
+            "Abrí el directorio y elegí Radioaficionados o 11 metros según la identidad que quieras consultar.",
+            "Escribí un indicativo, SD o país en el buscador para filtrar los resultados.",
+            "Revisá la bandera y los datos disponibles de cada operador.",
+            "Cuando haya opciones de contacto disponibles, utilizalas para comunicarte con ese usuario.",
+            "Actualizá el directorio si querés volver a consultar los registros."
+          ]}
+          purpose="Facilitar el encuentro entre operadores de la comunidad, respetando la separación entre radioaficionados y 11 metros."
+        />
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="flex min-w-0 flex-1 min-h-[56px] items-center justify-center gap-2 rounded-xl border border-violet-300 bg-violet-800 px-4 py-3 text-center font-extrabold tracking-wide text-white shadow-md hover:bg-violet-900"
+          aria-expanded={open}
+        >
+          <Users size={20} />
+          DIRECTORIO DE USUARIOS
+          {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+        </button>
+      </div>
 
       {open && (
         <div className="mt-3 rounded-2xl border border-violet-200 bg-white p-3 shadow-lg sm:p-4">
