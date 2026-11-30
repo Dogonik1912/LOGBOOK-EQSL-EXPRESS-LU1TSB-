@@ -118,3 +118,16 @@
   transition: background-color 160ms ease;
 }
 .lb-disclosure-close:hover { background: #171717; }
+
+/* Aviso destacado de actualización disponible, sin alterar el tamaño del botón. */
+@keyframes lb-update-alert-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.9), 0 0 8px rgba(239, 68, 68, 0.75); filter: brightness(1); }
+  50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.28), 0 0 22px rgba(239, 68, 68, 1); filter: brightness(1.3); }
+}
+.lb-update-pending {
+  animation: lb-update-alert-pulse 850ms ease-in-out infinite !important;
+  border-width: 2px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-update-pending { animation: none !important; outline: 3px solid rgba(239, 68, 68, 0.8); }
+}
