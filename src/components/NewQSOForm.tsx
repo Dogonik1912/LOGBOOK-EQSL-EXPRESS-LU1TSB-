@@ -9,7 +9,6 @@ import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences
 import { supabase } from '../services/supabaseClient';
 import { is11MeterStationIdentifier } from '../services/callsignCountry';
 import { 
-import { InfoHelpButton } from './InfoHelpButton';
   PlusCircle, 
   Search, 
   Radio, 
@@ -22,6 +21,7 @@ import { InfoHelpButton } from './InfoHelpButton';
   RefreshCw,
   ChevronDown
 } from 'lucide-react';
+import { InfoHelpButton } from './InfoHelpButton';
 
 interface NewQSOFormProps {
   onAddQSO: (qso: QSO, openEQSL?: boolean, publishSpot?: boolean, allowDuplicate?: boolean) => void;
