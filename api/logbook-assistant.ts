@@ -71,7 +71,7 @@ export default async function handler(req: any, res: any) {
     });
     if (!upstream.ok) return res.status(502).json({ error: 'El servicio de inteligencia artificial no respondió. Probá nuevamente más tarde.' });
     const data = await upstream.json();
-    const answer = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('').trim();
+    const answer = (data.candidates?.[0]?.content?.parts || []).map((part: any) => part.text || '').join('').trim();
     if (!answer) return res.status(502).json({ error: 'El asistente no pudo preparar una respuesta.' });
     return res.status(200).json({ answer });
   } catch {
