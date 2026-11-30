@@ -205,7 +205,10 @@ export function LogBookAssistant({ section }: { section: string }) {
         const weatherAnswer = String(weatherData.answer || '').trim();
         if (!weatherAnswer) throw new Error('No recibí datos meteorológicos.');
         setNotice('');
-        setMessages(current => [...current, { role: 'assistant', text: weatherAnswer }]);
+        const weatherMessage: ChatMessage = { id: crypto.randomUUID(), role: 'assistant', text: weatherAnswer, createdAt: new Date().toISOString() };
+        const weatherMessages = [...next, weatherMessage].slice(-40);
+        setMessages(weatherMessages);
+        void saveSharedAssistantMemory(weatherMessages, learnings);
         speak(weatherAnswer);
         return;
       }
