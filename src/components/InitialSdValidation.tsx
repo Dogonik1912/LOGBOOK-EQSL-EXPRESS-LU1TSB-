@@ -317,7 +317,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
             if (active) {
               setCallsign(canonicalCall);
               if (localStorage.getItem('logbook_install_assistant_pending') === '1') setInstallAssistant(true);
-              else if (!isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
+              else if (navigator.onLine && !isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
               setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
               setReady(true);
             }
