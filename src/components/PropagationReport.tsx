@@ -742,7 +742,7 @@ export const PropagationReport: React.FC = () => {
   };
 
   return (
-    <section lang={uiLanguage} className="lb-main-section-shell relative mx-auto my-4 w-full max-w-6xl overflow-hidden rounded-[26px] border border-slate-700/70 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] text-white shadow-[0_24px_80px_rgba(2,8,23,0.48)]">
+    <section lang={uiLanguage} className="lb-main-section-shell relative w-full overflow-hidden rounded-[26px] border border-slate-700/70 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] text-white shadow-[0_24px_80px_rgba(2,8,23,0.48)]">
       <div className="lb-main-section-row">
         <InfoHelpButton
           title="Centro mundial de propagación"
@@ -758,7 +758,7 @@ export const PropagationReport: React.FC = () => {
         />
         <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
           className="lb-main-section-toggle flex min-h-[64px] min-w-0 flex-1 items-center justify-between gap-3 text-left text-white transition hover:brightness-110">
-          <span className="flex min-w-0 flex-col gap-0"><span className="truncate text-[9px] font-black uppercase tracking-[0.18em]">LogBook eQSL EXPRESS · DX CENTER</span><span className="truncate text-base font-black tracking-tight">CENTRO MUNDIAL DE PROPAGACIÓN</span><span className="truncate text-[10px] font-medium">Actividad solar · recepción DX · panorama global</span></span>
+          <span className="flex min-w-0 flex-1 items-center"><span className="truncate text-sm font-black tracking-tight sm:text-base">CENTRO MUNDIAL DE PROPAGACIÓN</span></span>
           <ChevronDown className={'h-5 w-5 shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} />
         </button>
       </div>

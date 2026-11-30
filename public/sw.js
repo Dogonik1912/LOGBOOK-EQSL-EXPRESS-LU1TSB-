@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lb-eqsl-express-shell-v15';
+const CACHE_NAME = 'lb-eqsl-express-shell-v16';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/logbook-header.svg'];
 
 self.addEventListener('message', (event) => {

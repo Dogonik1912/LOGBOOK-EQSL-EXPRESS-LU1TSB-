@@ -730,9 +730,9 @@ export const CommunityChat: React.FC = () => {
   };
 
   return (
-    <section ref={chatSectionRef} id="community-chat" className={`mb-6 scroll-mt-2 overflow-hidden rounded-2xl border border-sky-900/70 shadow-xl ${darkChat ? 'bg-slate-950 text-slate-100' : 'bg-white text-slate-900'}`} aria-label="Chat de la comunidad">
-      <div className="flex items-center justify-between gap-3 bg-slate-900 px-4 py-3 text-white sm:px-5">
-        <div className="flex min-w-0 items-center gap-2">
+    <section ref={chatSectionRef} id="community-chat" className="lb-main-section-shell mb-6 scroll-mt-2 min-w-0 overflow-visible" aria-label="Chat de la comunidad">
+      <div className="lb-main-section-row">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <InfoHelpButton
             title="CHAT eQSL EXPRESS"
             highlight="Puedes escribir en tu idioma: los mensajes se traducen automáticamente al idioma seleccionado por cada usuario."
@@ -746,16 +746,17 @@ export const CommunityChat: React.FC = () => {
             ]}
             purpose="Facilita el intercambio de información y la comunicación entre operadores de distintos países sin que el idioma sea una barrera."
           />
-          <div className="rounded-xl bg-sky-500/15 p-2 text-sky-300"><MessageCircle className="h-5 w-5" /></div>
-          <div className="min-w-0">
-            <h2 className="font-bold leading-tight">CHAT eQSL EXPRESS · {activeRoom === 'ham' ? 'RADIOAFICIÓN' : '11 METROS'}</h2>
-            <p className="mt-1 text-xs font-semibold leading-snug text-sky-200">ESCRIBE EN TU IDIOMA · TRADUCCIÓN AUTOMÁTICA</p>
-            <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300" aria-live="polite"><span className="h-2 w-2 rounded-full bg-emerald-400" />{visibleOnlineUsers.length} {visibleOnlineUsers.length === 1 ? 'usuario en línea' : 'usuarios en línea'}</span>
-          </div>
+          <button type="button" onClick={toggleCommunityChat} aria-expanded={!chatCollapsed} className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left">
+            <MessageCircle className="h-5 w-5 shrink-0" />
+            <span className="flex-1 text-left">CHAT EXPRESS</span>
+            {chatCollapsed ? <ChevronDown className="h-5 w-5 shrink-0" /> : <ChevronUp className="h-5 w-5 shrink-0" />}
+          </button>
         </div>
-        <div className="flex items-center gap-1"><button type="button" onClick={toggleChatTheme} className="rounded-lg p-2 text-slate-300 hover:bg-slate-800" aria-label={darkChat ? "Cambiar a fondo claro" : "Cambiar a fondo oscuro"} title={darkChat ? "Fondo claro" : "Fondo oscuro"}>{darkChat ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button><button type="button" onClick={toggleCommunityChat} className="rounded-lg p-2 text-slate-100 hover:bg-slate-800" aria-label={chatCollapsed ? "Desplegar chat comunitario" : "Replegar chat comunitario"} title={chatCollapsed ? "Desplegar chat" : "Replegar chat"} aria-expanded={!chatCollapsed}>{chatCollapsed ? <ChevronDown className="h-5 w-5" /> : <ChevronUp className="h-5 w-5" />}</button></div>
-      </div>
       {!chatCollapsed && <>
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200">
+        <span className="inline-flex items-center gap-1.5 text-emerald-300" aria-live="polite"><span className="h-2 w-2 rounded-full bg-emerald-400" />{visibleOnlineUsers.length} {visibleOnlineUsers.length === 1 ? 'usuario en línea' : 'usuarios en línea'}</span>
+        <button type="button" onClick={toggleChatTheme} className="rounded-lg p-2 text-slate-300 hover:bg-slate-800" aria-label={darkChat ? "Cambiar a fondo claro" : "Cambiar a fondo oscuro"} title={darkChat ? "Fondo claro" : "Fondo oscuro"}>{darkChat ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</button>
+      </div>
       {isAdmin && <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:px-5">
         <button type="button" onClick={() => setAdminPanelOpen((open) => !open)} className="font-bold underline underline-offset-2">Herramientas del administrador LU1TSB {adminPanelOpen ? '−' : '+'}</button>
         {adminPanelOpen && <div className="mt-3 space-y-3">

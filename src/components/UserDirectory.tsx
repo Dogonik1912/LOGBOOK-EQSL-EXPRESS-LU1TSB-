@@ -99,7 +99,7 @@ export const UserDirectory: React.FC = () => {
   };
 
   return (
-    <section className="lb-main-section-shell w-full px-3 sm:px-6 lg:px-8 pb-5" aria-label="Directorio de usuarios">
+    <section className="lb-main-section-shell w-full pb-5" aria-label="Directorio de usuarios">
       <div className="lb-main-section-row">
         <InfoHelpButton
           title="Directorio de usuarios"

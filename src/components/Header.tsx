@@ -26,6 +26,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateState>(() => typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'checking');
   const [appUpdateBusy, setAppUpdateBusy] = useState(false);
   const updateRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const reloadAfterControllerChangeRef = useRef(false);
+  const activateWhenInstalledRef = useRef(false);
   const [compassHeading, setCompassHeading] = useState<number | null>(null);
   const [compassOpen, setCompassOpen] = useState(false);
   const isFixedDevice = typeof navigator !== 'undefined' && !/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
@@ -48,12 +50,24 @@ export const Header: React.FC<HeaderProps> = ({
       if (!registration?.installing) return;
       setAppUpdateState('checking');
       registration.installing.addEventListener('statechange', () => {
-        if (registration?.waiting || (registration?.installing?.state === 'installed' && navigator.serviceWorker.controller)) {
-          setAppUpdateState('pending');
+        if (registration?.waiting || registration?.installing?.state === 'installed') {
+          if (activateWhenInstalledRef.current && registration.waiting) {
+            reloadAfterControllerChangeRef.current = true;
+            registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
+            activateWhenInstalledRef.current = false;
+            setAppUpdateState('checking');
+          } else {
+            setAppUpdateState('pending');
+          }
         }
       });
     };
     const handleControllerChange = () => {
+      if (reloadAfterControllerChangeRef.current) {
+        reloadAfterControllerChangeRef.current = false;
+        window.location.reload();
+        return;
+      }
       if (hadController) setAppUpdateState('ready');
       hadController = true;
     };
@@ -685,44 +699,53 @@ export const Header: React.FC<HeaderProps> = ({
     if (appUpdateBusy) return;
     if (!navigator.onLine) {
       setAppUpdateState('offline');
-      window.alert('No hay conexión a Internet. Volvé a intentarlo cuando tengas conexión.');
+      return;
+    }
+    if (!('serviceWorker' in navigator)) {
+      setAppUpdateState('error');
       return;
     }
     if (appUpdateState === 'ready') {
-      const confirmed = window.confirm('La nueva versión ya está preparada. Antes de recargar, terminá cualquier transmisión activa y guardá los datos que estés editando. ¿Querés actualizar LogBook ahora?');
-      if (confirmed) window.location.reload();
+      window.location.reload();
       return;
     }
 
     setAppUpdateBusy(true);
+    setAppUpdateState('checking');
     try {
-      let registration = updateRegistrationRef.current;
-      if (!registration) {
-        registration = await navigator.serviceWorker.ready;
-        updateRegistrationRef.current = registration;
-      }
-      if (registration.waiting) {
+      const registration = updateRegistrationRef.current || await navigator.serviceWorker.ready;
+      updateRegistrationRef.current = registration;
+      const activateWaitingWorker = () => {
+        if (!registration.waiting) return false;
+        reloadAfterControllerChangeRef.current = true;
         registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
-        setAppUpdateState('checking');
-        return;
+        return true;
+      };
+
+      if (activateWaitingWorker()) return;
+
+      let timeoutId = 0;
+      try {
+        await Promise.race([
+          registration.update(),
+          new Promise<never>((_, reject) => {
+            timeoutId = window.setTimeout(() => reject(new Error('update-timeout')), 10000);
+          })
+        ]);
+      } finally {
+        if (timeoutId) window.clearTimeout(timeoutId);
       }
 
-      setAppUpdateState('checking');
-      await registration.update();
-      if (registration.waiting) {
+      if (activateWaitingWorker()) return;
+      if (registration.installing) {
+        activateWhenInstalledRef.current = true;
         setAppUpdateState('pending');
         return;
       }
-      if (registration.installing) {
-        window.alert('Se encontró una actualización y se está descargando. El botón te avisará cuando esté lista para aplicar.');
-        return;
-      }
       setAppUpdateState('current');
-      window.alert('LogBook ya está actualizado. Estás usando la versión más reciente disponible.');
     } catch (error) {
       console.warn('No se pudo comprobar la actualización de LogBook:', error);
       setAppUpdateState(navigator.onLine ? 'error' : 'offline');
-      window.alert('No se pudo comprobar la actualización ahora. Probá nuevamente dentro de unos instantes.');
     } finally {
       setAppUpdateBusy(false);
     }
@@ -937,7 +960,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => void handleAppUpdate()}
             disabled={appUpdateBusy || (appUpdateState === 'checking' && !updateRegistrationRef.current)}
-            aria-label={appUpdateState === 'pending' ? 'Hay una actualización pendiente. Pulsá para prepararla' : appUpdateState === 'ready' ? 'Actualización lista. Pulsá para recargar' : appUpdateState === 'offline' ? 'Sin conexión para comprobar actualizaciones' : appUpdateState === 'error' ? 'No se pudo comprobar la actualización' : appUpdateState === 'checking' ? 'Comprobando actualizaciones' : 'LogBook está actualizado. Comprobar de nuevo'}
+            aria-label={appUpdateState === 'pending' ? 'Hay una actualización pendiente. Pulsá para instalarla' : appUpdateState === 'ready' ? 'Actualización lista. Pulsá para recargar' : appUpdateState === 'offline' ? 'Sin conexión para comprobar actualizaciones' : appUpdateState === 'error' ? 'No se pudo comprobar la actualización' : appUpdateState === 'checking' ? 'Comprobando actualizaciones' : 'LogBook está actualizado. Comprobar de nuevo'}
             className={'inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] sm:text-xs font-bold transition-colors ' +
               (appUpdateState === 'pending' ? 'animate-pulse border-red-400 bg-red-600 text-white hover:bg-red-500' :
               appUpdateState === 'ready' ? 'border-cyan-300 bg-cyan-700 text-white hover:bg-cyan-600' :
@@ -945,7 +968,7 @@ export const Header: React.FC<HeaderProps> = ({
               appUpdateState === 'offline' ? 'border-slate-600 bg-slate-700 text-slate-300' :
               appUpdateState === 'error' ? 'border-amber-500 bg-slate-800 text-amber-300' :
               'border-emerald-400 bg-emerald-700 text-white hover:bg-emerald-600')}
-            title={appUpdateState === 'pending' ? 'Hay una nueva versión de LogBook. Pulsá para prepararla.' : appUpdateState === 'ready' ? 'Actualización preparada. Pulsá para recargar LogBook.' : appUpdateState === 'checking' ? 'Comprobando si hay una nueva versión…' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'No se pudo comprobar. Pulsá para reintentar.' : 'LogBook está al día. Pulsá para comprobar.'}
+            title={appUpdateState === 'pending' ? 'Hay una nueva versión. Tocá para instalarla y recargar.' : appUpdateState === 'ready' ? 'Actualización preparada. Tocá para recargar.' : appUpdateState === 'checking' ? 'Comprobando actualizaciones…' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'No se pudo comprobar. Tocá para reintentar.' : 'LogBook está al día. Tocá para comprobar.'}
           >
             <RefreshCw className={'h-4 w-4 ' + (appUpdateBusy || appUpdateState === 'checking' ? 'animate-spin' : '')} />
             <span className="hidden sm:inline">{appUpdateState === 'pending' ? 'Nueva versión' : appUpdateState === 'ready' ? 'Aplicar' : appUpdateState === 'checking' ? 'Comprobando' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'Reintentar' : 'Al día'}</span>

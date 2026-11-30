@@ -298,7 +298,7 @@ export const PatentGenerator:React.FC=()=>{
  const returnHome=()=>{setOpen(false);setPreview(null);window.location.assign(APP_URL);};
  const download=()=>{if(!canvas.current)return;const a=document.createElement('a');a.download='patente-radio-'+call.toLowerCase()+'.png';a.href=canvas.current.toDataURL('image/png');a.click();window.setTimeout(returnHome,900);};
  const share=async()=>{if(!canvas.current){alert('Primero generá la patente.');return;}try{const language=shareLanguage==='auto'?getInitialAppLanguage():shareLanguage;const imageDataUrl=canvas.current.toDataURL('image/png');const response=await fetch('/api/patent-share',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imageDataUrl})});const raw=await response.text();let result:any;try{result=JSON.parse(raw);}catch{throw new Error(`El servidor de patentes respondió de forma inesperada (HTTP ${response.status}). Probá nuevamente en unos minutos.`);}if(!response.ok||!result.id)throw new Error(result.error||'No se pudo preparar el enlace de la patente.');const patentUrl=APP_URL+'?patent='+encodeURIComponent(result.id);const shareText=buildPatentShareText(language,patentUrl);window.location.assign('https://wa.me/?text='+encodeURIComponent(shareText));}catch(e){if(e instanceof DOMException&&e.name==='AbortError')return;alert(e instanceof Error?e.message:'No se pudo compartir la patente. Volvé a intentarlo.');}};
- return <section className="lb-main-section-shell w-full px-3 sm:px-6 lg:px-8 pb-5">
+ return <section className="lb-main-section-shell w-full pb-5">
   <div className="lb-main-section-row">
    <InfoHelpButton
     title="Generador de patentes"

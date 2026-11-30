@@ -564,12 +564,11 @@ function MainApp() {
           onImportADIF={handleImportADIF}
           onOpenReply={handleOpenReplyForQSO}
         />
+        {/* Los últimos apartados usan el mismo contenedor y alineación que el resto. */}
+        <PropagationReport />
+        <PatentGenerator />
+        <UserDirectory />
       </main>
-
-      {/* Informe de propagación al final del contenido, antes del pie de página. */}
-      <PropagationReport />
-      <PatentGenerator />
-      <UserDirectory />
       <UserPublicProfile />
 
       {/* Pie de página al final de la aplicación. */}

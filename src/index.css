@@ -13,7 +13,7 @@
   min-height: 64px !important;
   max-height: 64px !important;
   align-items: center !important;
-  justify-content: space-between;
+  justify-content: flex-start !important;
   gap: 12px !important;
   padding: 8px 14px !important;
   border: 1px solid #b8860b !important;
@@ -85,6 +85,13 @@
 }
 .lb-main-section-toggle > span {
   min-width: 0;
+}
+.lb-main-section-toggle > span:first-of-type {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.lb-main-section-toggle > span:last-child {
+  flex-shrink: 0;
 }
 .lb-main-section-toggle strong,
 .lb-main-section-toggle span {
