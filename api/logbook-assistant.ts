@@ -123,7 +123,7 @@ export default async function handler(req: any, res: any) {
     const confirmsResolution = /^(?:s[ií]|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|as[ií]\\s+es|resuelto|solucionado|ya\\s+est[aá]|claro|gracias|muchas\\s+gracias)[.!\\s😊👍❤️]*$/i.test(message);
     const assistantAskedIfResolved = /(?:se\\s+resolvi[oó]|resolv[ií]\\s+tu\\s+duda|qued[oó]\\s+resuelta|te\\s+sirvi[oó]|pude\\s+ayudarte|qued[oó]\\s+claro|te\\s+qued[oó]\\s+claro)/i.test(lastAssistantMessage);
     if (confirmsResolution && assistantAskedIfResolved) {
-      return res.status(200).json({ answer: 'No solo cuenta lo perdido sino también lo aprendido😊' });
+      return res.status(200).json({ answer: 'No solo cuenta lo perdido, también cuenta lo aprendido😊' });
     }
 
     const fieldContext = String(req.body?.fieldContext || '').slice(0, 180);
