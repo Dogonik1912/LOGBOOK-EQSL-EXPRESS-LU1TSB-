@@ -107,10 +107,10 @@ export default async function handler(req: any, res: any) {
 
     // Respuestas deterministas: no dependen del modelo ni consumen cuota de IA.
     const asksNameOrigin =
-      /\\b(?:por\\s+qu[eé]|porque|cu[aá]l\\s+es\\s+la\\s+raz[oó]n|cu[aá]l\\s+es\\s+el\\s+motivo|c[oó]mo\\s+es\\s+que)\\b.{0,90}\\b(?:te\\s+llam[aá]s|te\\s+llamas|te\\s+pusieron|elegiste\\s+(?:ese\\s+)?nombre|se\\s+llama|tu\\s+nombre|m[oó]nica)\\b/i.test(message) ||
-      /\\b(?:qui[eé]n|quien)\\b.{0,55}\\b(?:te\\s+llam[oó]|te\\s+puso\\s+el\\s+nombre|eligi[oó]\\s+tu\\s+nombre)\\b/i.test(message) ||
-      /\\b(?:de\\s+d[oó]nde\\s+(?:sale|viene|surge)|origen|historia)\\b.{0,65}\\b(?:nombre|m[oó]nica)\\b/i.test(message) ||
-      /\\b(?:nombre|m[oó]nica)\\b.{0,65}\\b(?:por\\s+qu[eé]|origen|motivo|raz[oó]n)\\b/i.test(message);
+      /\b(?:por\s+qu[eé]|porque|cu[aá]l\s+es\s+la\s+raz[oó]n|cu[aá]l\s+es\s+el\s+motivo|c[oó]mo\s+es\s+que)\b.{0,90}\b(?:te\s+llam[aá]s|te\s+llamas|te\s+pusieron|elegiste\s+(?:ese\s+)?nombre|se\s+llama|tu\s+nombre|m[oó]nica)\b/i.test(message) ||
+      /\b(?:qui[eé]n|quien)\b.{0,55}\b(?:te\s+llam[oó]|te\s+puso\s+el\s+nombre|eligi[oó]\s+tu\s+nombre)\b/i.test(message) ||
+      /\b(?:de\s+d[oó]nde\s+(?:sale|viene|surge)|origen|historia)\b.{0,65}\b(?:nombre|m[oó]nica)\b/i.test(message) ||
+      /\b(?:nombre|m[oó]nica)\b.{0,65}\b(?:por\s+qu[eé]|origen|motivo|raz[oó]n)\b/i.test(message);
     if (asksNameOrigin) {
       return res.status(200).json({ answer: 'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.' });
     }
@@ -120,10 +120,10 @@ export default async function handler(req: any, res: any) {
       content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
     })).filter((item: any) => item.content) : [];
     const lastAssistantMessage = [...history].reverse().find((item: any) => item.role === 'assistant')?.content || '';
-    const normalizedMessage = message.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\\s+/g, ' ').trim();
+    const normalizedMessage = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
     const confirmsResolution = /^(?:si|ok(?:ay)?|vale|dale|perfecto|correcto|exacto|asi es|resuelto|solucionado|ya esta|claro|gracias|muchas gracias)[ 😊👍❤️]*$/.test(normalizedMessage);
-    const explicitlySaysResolved = /\\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|resolviste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\\b/.test(normalizedMessage);
-    const assistantAskedIfResolved = /(?:se\\s+resolvi[oó]|resolv[ií]\\s+tu\\s+duda|qued[oó]\\s+resuelta|te\\s+sirvi[oó]|pude\\s+ayudarte|qued[oó]\\s+claro|te\\s+qued[oó]\\s+claro)/i.test(lastAssistantMessage);
+    const explicitlySaysResolved = /\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|resolviste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\b/.test(normalizedMessage);
+    const assistantAskedIfResolved = /(?:se\s+resolvi[oó]|resolv[ií]\s+tu\s+duda|qued[oó]\s+resuelta|te\s+sirvi[oó]|pude\s+ayudarte|qued[oó]\s+claro|te\s+qued[oó]\s+claro)/i.test(lastAssistantMessage);
     if (explicitlySaysResolved || (confirmsResolution && assistantAskedIfResolved)) {
       return res.status(200).json({ answer: 'No solo cuenta lo perdido, también cuenta lo aprendido😊' });
     }
