@@ -697,7 +697,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         />
         <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-800/70 transition-colors">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="p-2 bg-amber-500/10 text-amber-400 rounded-xl"><Radio className="w-5 h-5" /></span>
+            <span className="lb-main-section-icon p-2 rounded-xl"><Radio className="w-5 h-5" /></span>
             <span className="min-w-0 text-left">
               <span className="block text-base font-bold text-white tracking-wide">LIBRO DE GUARDIA</span>
             </span>

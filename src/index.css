@@ -2,26 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Encabezados principales: negro y dorado, con medidas coherentes.
-   Solo se aplica a los botones que abren secciones principales. */
+/* Botones principales de secciones: geometría y acabado únicos.
+   Se neutralizan las utilidades antiguas del propio botón para evitar capas visuales. */
 .lb-main-section-toggle {
-  box-sizing: border-box;
-  min-height: 4rem !important;
-  padding: 0.625rem 0.75rem !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 64px !important;
+  min-height: 64px !important;
+  max-height: 64px !important;
+  flex: 1 1 0% !important;
+  align-items: center !important;
+  padding: 8px 12px !important;
   border: 1px solid #b8860b !important;
-  border-radius: 0.75rem !important;
-  background: #050505 !important;
+  border-radius: 12px !important;
+  background-color: #050505 !important;
   background-image: none !important;
   color: #d4af37 !important;
+  box-shadow: none !important;
   font-weight: 800 !important;
   text-transform: uppercase !important;
-  line-height: 1.25;
+  line-height: 1.2 !important;
+  overflow: hidden !important;
   transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
-.lb-main-section-toggle * { color: #d4af37 !important; }
-.lb-main-section-toggle:hover { background: #171717 !important; background-image: none !important; }
-.lb-main-section-toggle:focus-visible { outline: 2px solid #d4af37; outline-offset: 2px; }
-
+.lb-main-section-toggle * {
+  color: #d4af37 !important;
+}
+.lb-main-section-toggle > * {
+  min-width: 0;
+}
+.lb-main-section-toggle svg {
+  flex-shrink: 0;
+  color: #d4af37 !important;
+}
+.lb-main-section-toggle .lb-main-section-icon {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  border: 1px solid rgba(212, 175, 55, 0.35) !important;
+  border-radius: 10px !important;
+  background: #171717 !important;
+  color: #d4af37 !important;
+}
+.lb-main-section-toggle .bg-red-600 {
+  background-color: #dc2626 !important;
+  color: #fff !important;
+}
+.lb-main-section-toggle:hover {
+  background-color: #171717 !important;
+  background-image: none !important;
+}
+.lb-main-section-toggle:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+}
 /* Cierre de paneles: conserva el aspecto negro y dorado existente. */
 .lb-disclosure-close {
   min-height: 2.5rem;
