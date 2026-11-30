@@ -176,8 +176,9 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       localStorage.setItem('logbook_install_assistant_done', '1');
     } catch { /* La identidad ya quedó guardada; el asistente no debe bloquear el acceso. */ }
     setInstallAssistant(false);
+    const finalCallsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || callsign).trim().toUpperCase();
     const holderName = (localStorage.getItem('radio_license_holder_name') || '').trim();
-    setWelcome({ callsign, name: holderName, language: getRecipientLanguage(undefined, callsign) });
+    setWelcome({ callsign: finalCallsign, name: holderName, language: getRecipientLanguage(undefined, finalCallsign) });
   };
 
   const handleInstallNow = async () => {
@@ -288,7 +289,11 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           });
           if (!registrationError && registration?.ok) {
             await persistIdentity(canonicalCall, token);
-            if (active) { setCallsign(canonicalCall); setReady(true); }
+            if (active) {
+              setCallsign(canonicalCall);
+              if (localStorage.getItem('logbook_install_assistant_pending') === '1') setInstallAssistant(true);
+              setReady(true);
+            }
             return;
           }
 
