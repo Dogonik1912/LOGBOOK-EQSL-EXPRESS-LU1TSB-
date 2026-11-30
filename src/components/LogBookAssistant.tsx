@@ -15,7 +15,12 @@ export function LogBookAssistant({ section }: { section: string }) {
       return Array.isArray(saved) ? saved.filter(item => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string').slice(-40).map(item => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: item.text, createdAt: String(item.createdAt || new Date().toISOString()) })) : [];
     } catch { return []; }
   });
-  const [learnings, setLearnings] = useState<AssistantLearning[]>([]);
+  const [learnings, setLearnings] = useState<AssistantLearning[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('logbook_assistant_learnings') || '[]');
+      return Array.isArray(saved) ? saved.filter(item => item && typeof item.id === 'string' && typeof item.question === 'string' && typeof item.answer === 'string').slice(-6) : [];
+    } catch { return []; }
+  });
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [notice, setNotice] = useState('');
@@ -48,14 +53,21 @@ export function LogBookAssistant({ section }: { section: string }) {
       if (error || !data?.ok) return;
       const sharedMessages = Array.isArray(data.messages) ? data.messages
         .filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string')
-        .slice(-40)
         .map((item: any) => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: String(item.text), createdAt: String(item.createdAt || new Date().toISOString()) })) as ChatMessage[] : [];
+      const localMessages = (() => { try { const saved = JSON.parse(localStorage.getItem('logbook_assistant_messages') || '[]'); return Array.isArray(saved) ? saved.filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string').map((item: any) => ({ id: String(item.id || crypto.randomUUID()), role: item.role, text: String(item.text), createdAt: String(item.createdAt || new Date().toISOString()) })) as ChatMessage[] : []; } catch { return []; } })();
+      const mergedMessages = [...new Map([...sharedMessages, ...localMessages].map(item => [item.id, item])).values()]
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-40);
       const sharedLearnings = Array.isArray(data.learnings) ? data.learnings
-        .filter((item: any) => item && typeof item.question === 'string' && typeof item.answer === 'string')
-        .slice(-6) as AssistantLearning[] : [];
-      setMessages(sharedMessages);
-      setLearnings(sharedLearnings);
-      saveLocalAssistantCopy(sharedMessages, sharedLearnings);
+        .filter((item: any) => item && typeof item.id === 'string' && typeof item.question === 'string' && typeof item.answer === 'string') as AssistantLearning[] : [];
+      const localLearnings = (() => { try { const saved = JSON.parse(localStorage.getItem('logbook_assistant_learnings') || '[]'); return Array.isArray(saved) ? saved.filter((item: any) => item && typeof item.id === 'string' && typeof item.question === 'string' && typeof item.answer === 'string') as AssistantLearning[] : []; } catch { return []; } })();
+      const mergedLearnings = [...new Map([...sharedLearnings, ...localLearnings].map(item => [item.id, item])).values()]
+        .sort((a, b) => a.savedAt.localeCompare(b.savedAt)).slice(-6);
+      setMessages(mergedMessages);
+      setLearnings(mergedLearnings);
+      saveLocalAssistantCopy(mergedMessages, mergedLearnings);
+      if (mergedMessages.length > sharedMessages.length || mergedLearnings.length > sharedLearnings.length) {
+        void saveSharedAssistantMemory(mergedMessages, mergedLearnings);
+      }
     } catch (error) {
       console.warn('No se pudo sincronizar ahora la memoria de Mónica:', error);
     }
@@ -200,7 +212,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const completedMessages = [...next, assistantMessage].slice(-40);
       const previousAssistant = [...messages].reverse().find(item => item.role === 'assistant');
       const previousAssistantAskedResolution = Boolean(previousAssistant && /\bse resolvio tu duda\b/i.test(previousAssistant.text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
-      const acknowledgement = /^(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|ok(?:ay)?|vale|dale|perfecto|claro|gracias|muchas gracias)(?:\s+gracias)?[ 😊👍❤️.!]*$/i.test(question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+      const acknowledgement = /^(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|ok(?:ay)?|vale|dale|perfecto|claro|gracias|muchas gracias)(?:\s+gracias)?[ 😊👍❤️.!]*$/i.test(question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim());
       let updatedLearnings = learnings;
       if (previousAssistantAskedResolution && acknowledgement) {
         const previousAssistantIndex = messages.lastIndexOf(previousAssistant);
@@ -283,7 +295,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
-            <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p></div></div>
+            <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className="text-[10px] text-emerald-300">{supabase && getValidatedIdentity().callsign && getValidatedIdentity().token ? "Memoria sincronizada entre dispositivos" : "Memoria local hasta validar la identidad"}</p></div></div>
             <button type="button" onClick={() => { setOpen(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
