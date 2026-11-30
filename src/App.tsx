@@ -660,23 +660,24 @@ export default function App() {
     };
   }, []);
 
-  // Centrar el encabezado del apartado recién abierto, tanto en PC como en móvil.
-  // No se cambia el foco ni se fuerza el teclado: el operador conserva el control.
+  // Al abrir un apartado, llevar su encabezado al borde superior de la zona visible.
+  // Así la cabecera general deja de ocupar la pantalla y el contenido queda a mano.
+  // No se cambia el foco ni se fuerza el teclado; el operador conserva el control.
   useEffect(() => {
-    const centerOpenedSection = (event: MouseEvent) => {
+    const alignOpenedSectionToTop = (event: MouseEvent) => {
       const toggle = (event.target as Element | null)?.closest<HTMLElement>('.lb-main-section-toggle[aria-expanded]');
       if (!toggle) return;
       window.setTimeout(() => {
         if (!toggle.isConnected || toggle.getAttribute('aria-expanded') !== 'true') return;
-        toggle.scrollIntoView({
+        const top = window.scrollY + toggle.getBoundingClientRect().top - 12;
+        window.scrollTo({
+          top: Math.max(0, top),
           behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-          block: 'center',
-          inline: 'nearest',
         });
-      }, 160);
+      }, 180);
     };
-    document.addEventListener('click', centerOpenedSection, true);
-    return () => document.removeEventListener('click', centerOpenedSection, true);
+    document.addEventListener('click', alignOpenedSectionToTop, true);
+    return () => document.removeEventListener('click', alignOpenedSectionToTop, true);
   }, []);
 
   useEffect(() => startAutomaticUiTranslation(), []);
