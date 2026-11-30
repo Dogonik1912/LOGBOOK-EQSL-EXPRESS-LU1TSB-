@@ -390,10 +390,12 @@ export const EventsAndContests: React.FC = () => {
     && category === 'national'
     && selectedKind === 'event'
     && (selectedCountry || effectiveHomeCountry) === 'AR';
+  // Mostrar la fuente española si España está seleccionada o corresponde a la identidad 11m activa.
+  // Esto evita que el país heredado de la identidad HAM oculte la ficha RCDX Spain.
   const showRCDXSpain = selectedType === '11m'
     && category === 'national'
     && selectedKind === 'event'
-    && (selectedCountry || effectiveHomeCountry) === 'ES';
+    && (selectedCountry === 'ES' || effectiveHomeCountry === 'ES');
   const displayEvents = [
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
@@ -486,7 +488,7 @@ export const EventsAndContests: React.FC = () => {
         {!homeCountry && category === 'national' && <p className="rounded-lg border border-amber-200/30 bg-amber-200/10 px-3 py-2 text-xs text-amber-100">No pudimos asociar automáticamente un país a esta identificación. Elegí el país que querés consultar.</p>}
         {loading ? <div className="py-8 text-center text-sm text-indigo-100">Consultando eventos y concursos…</div>
           : <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-            {events.length === 0 && <div className="rounded-xl border border-dashed border-white/20 bg-black/15 px-4 py-5 text-center lg:col-span-2">
+            {displayEvents.length === 0 && <div className="rounded-xl border border-dashed border-white/20 bg-black/15 px-4 py-5 text-center lg:col-span-2">
               <Globe2 className="mx-auto mb-2 h-7 w-7 text-indigo-200/70" />
               <p className="font-bold">Todavía no hay {selectedKind === 'event' ? 'eventos' : 'concursos'} confirmados para esta selección.</p>
               <p className="mt-1 text-xs text-indigo-100/65">Probá otro país o la agenda internacional. Las novedades se incorporan con las próximas actualizaciones automáticas.</p>
@@ -509,7 +511,12 @@ export const EventsAndContests: React.FC = () => {
                   <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-white/10 pt-2 text-[11px] font-bold">
                     {item.id === ZONA_TANGO_ID
                       ? <a href="https://zonatango.wordpress.com/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Ingresar a Zona Tango <ExternalLink className="h-3 w-3" /></a>
-                      : (item.rules_url || item.source_url) && <a href={item.rules_url || item.source_url || '#'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Bases / información oficial <ExternalLink className="h-3 w-3" /></a>}
+                      : item.id === RCDXSPAIN_EVENT.id
+                        ? <>
+                            <a href={item.source_url || 'https://www.rcdxspain.es/'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Visitar web oficial RCDX Spain <ExternalLink className="h-3 w-3" /></a>
+                            {item.rules_url && <a href={item.rules_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Cómo ser miembro <ExternalLink className="h-3 w-3" /></a>}
+                          </>
+                        : (item.rules_url || item.source_url) && <a href={item.rules_url || item.source_url || '#'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Bases / información oficial <ExternalLink className="h-3 w-3" /></a>}
                     <button type="button" onClick={() => void shareEvent(item)} className="inline-flex items-center gap-1 text-emerald-200"><Share2 className="h-3 w-3" /> Compartir</button>
                     {isAdmin && item.id !== ZONA_TANGO_ID && <button type="button" onClick={() => void deleteEvent(item.id)} className="inline-flex items-center gap-1 text-rose-200"><Trash2 className="h-3 w-3" /> Borrar</button>}
                   </div>
