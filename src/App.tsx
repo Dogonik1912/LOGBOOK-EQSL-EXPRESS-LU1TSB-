@@ -17,6 +17,7 @@ import { InitialSdValidation } from './components/InitialSdValidation';
 import { UserPublicProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
+import { LogBookAssistant } from './components/LogBookAssistant';
 
 
 
@@ -518,6 +519,7 @@ function MainApp() {
 
       {/* Contenido Principal */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <div className="mb-3 flex justify-end"><LogBookAssistant section="Inicio" /></div>
         <div className="mb-3 grid grid-cols-2 gap-2">
           <details className="group relative min-w-0">
             <summary className="inline-flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
