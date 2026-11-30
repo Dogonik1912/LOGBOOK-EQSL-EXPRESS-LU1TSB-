@@ -231,7 +231,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           if (active) {
             setCallsign(fastCall);
             if (installPending) setInstallAssistant(true);
-            else if (!isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
+            else if (navigator.onLine && !isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
             setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
             setReady(true);
           }
@@ -436,6 +436,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setRecoveryCode('');
       setRecoveryMode(false);
       setRequired(false);
+      if (navigator.onLine && !isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
     } catch (recoveryFailure) {
       console.error('Error al persistir la recuperación del dispositivo:', recoveryFailure);
       setError('No se pudo confirmar y guardar la identidad en este dispositivo. Volvé a intentar; se conservará el mismo identificador para no duplicar el registro.');
@@ -534,8 +535,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       window.dispatchEvent(new Event('user-profile-updated'));
       if (profileQra.trim()) {
         setProfileQraBusy(true);
-        const { data: qraData, error: qraError } = await supabase.rpc('save_community_profile_qra_operator', { p_callsign: activeCall, p_token: token, p_qra_operator: profileQra.trim().replace(/\\s+/g, ' ') });
-        if (qraError || !qraData?.ok) throw new Error('El Grid Locator quedó guardado, pero no se pudo guardar el nombre de operador. Podés completarlo más tarde en Perfil del usuario.');
+        const { data: qraData, error: qraError } = await supabase.rpc('save_community_profile_qra_operator', { p_callsign: activeCall, p_token: token, p_qra_operator: profileQra.trim().replace(/\s+/g, ' ') });
+        if (qraError || (!qraData?.ok && qraData?.reason !== 'already_set')) throw new Error('El Grid Locator quedó guardado, pero no se pudo guardar el nombre de operador. Podés completarlo más tarde en Perfil del usuario.');
       }
       setProfileAssistant(false);
       if (profileThenInstall) {
@@ -604,7 +605,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         <p className="mt-3 text-sm leading-relaxed text-slate-200">El Grid Locator es obligatorio para que las distancias y tu ubicación de estación sean precisas. La forma más sencilla es detectarlo con el GPS de tu dispositivo.</p>
         <button type="button" onClick={detectProfileGrid} disabled={profileGpsBusy} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-black text-white disabled:opacity-60"><LocateFixed size={19}/>{profileGpsBusy ? 'Obteniendo ubicación GPS…' : 'DETECTAR GRID LOCATOR CON GPS'}</button>
         <label htmlFor="assistant-grid" className="mt-4 block text-sm font-bold text-amber-200">Tu Grid Locator</label>
-        <input id="assistant-grid" value={profileGrid} onChange={(event) => setProfileGrid(event.target.value.toUpperCase().replace(/\\s+/g, ''))} maxLength={10} placeholder="Se completará con el GPS · Ej. IN83ka" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3 font-mono text-lg font-bold text-amber-200" />
+        <input id="assistant-grid" value={profileGrid} onChange={(event) => setProfileGrid(event.target.value.toUpperCase().replace(/\s+/g, ''))} maxLength={10} placeholder="Se completará con el GPS · Ej. IN83ka" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3 font-mono text-lg font-bold text-amber-200" />
         <p className="mt-2 text-xs leading-relaxed text-slate-300">También podés conseguir tu Grid Locator desde Ajustes → Perfil del usuario: buscar una localidad o dirección, elegir tu punto en el mapa o introducir coordenadas manualmente.</p>
         <div className="mt-4 rounded-xl border border-sky-500/30 bg-slate-800 p-3">
           <label htmlFor="assistant-qra" className="block text-sm font-bold text-sky-200">Nombre de operador (QRA) · opcional</label>
