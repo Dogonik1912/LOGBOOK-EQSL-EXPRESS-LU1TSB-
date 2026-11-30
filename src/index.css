@@ -191,14 +191,53 @@
   color: #facc15 !important;
 }
 
-/* Las superficies claras dentro de paneles oscuros usan texto negro; se excluyen chips y botones con color propio. */
-:where(
-  .bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100,
-  .bg-zinc-50, .bg-zinc-100, .bg-neutral-50, .bg-neutral-100,
-  .bg-violet-50, .bg-violet-100, .bg-emerald-50, .bg-rose-50,
-  .bg-amber-50, .bg-sky-50, .bg-cyan-50
+/* Cualquier superficie clara de la aplicación debe usar texto oscuro.
+   Esta regla supera colores amarillos heredados y clases text-yellow.
+   Se excluyen botones y sus contenidos para conservar sus colores propios. */
+:is(
+  .bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200,
+  .bg-gray-50, .bg-gray-100, .bg-gray-200,
+  .bg-zinc-50, .bg-zinc-100, .bg-zinc-200,
+  .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+  .bg-stone-50, .bg-stone-100, .bg-stone-200,
+  .bg-violet-50, .bg-violet-100, .bg-purple-50, .bg-purple-100,
+  .bg-indigo-50, .bg-indigo-100, .bg-blue-50, .bg-blue-100,
+  .bg-sky-50, .bg-sky-100, .bg-cyan-50, .bg-cyan-100,
+  .bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100,
+  .bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100,
+  .bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100,
+  .bg-orange-50, .bg-orange-100, .bg-teal-50, .bg-teal-100,
+  .bg-pink-50, .bg-pink-100, .bg-fuchsia-50, .bg-fuchsia-100
+):not(button):not(button *) {
+  color: #111827 !important;
+}
+:is(
+  .bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200,
+  .bg-gray-50, .bg-gray-100, .bg-gray-200,
+  .bg-zinc-50, .bg-zinc-100, .bg-zinc-200,
+  .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+  .bg-stone-50, .bg-stone-100, .bg-stone-200,
+  .bg-violet-50, .bg-violet-100, .bg-purple-50, .bg-purple-100,
+  .bg-indigo-50, .bg-indigo-100, .bg-blue-50, .bg-blue-100,
+  .bg-sky-50, .bg-sky-100, .bg-cyan-50, .bg-cyan-100,
+  .bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100,
+  .bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100,
+  .bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100,
+  .bg-orange-50, .bg-orange-100, .bg-teal-50, .bg-teal-100,
+  .bg-pink-50, .bg-pink-100, .bg-fuchsia-50, .bg-fuchsia-100
 ) :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not([class*="bg-"]):not(button):not(button *) {
   color: #111827 !important;
+}
+:is(input, select, textarea).bg-white,
+:is(input, select, textarea).bg-slate-50,
+:is(input, select, textarea).bg-slate-100,
+:is(input, select, textarea).bg-gray-50,
+:is(input, select, textarea).bg-gray-100 {
+  color: #111827 !important;
+}
+:is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100) :is(input, textarea)::placeholder {
+  color: #4b5563 !important;
+  opacity: 1 !important;
 }
 
 /* Mantener los mensajes de error en rojo, sin confundirlos con instrucciones. */
@@ -265,15 +304,4 @@
   box-shadow: 0 0 0 1px #facc15 !important;
 }
 
-/* Superficies blancas: texto negro únicamente dentro de los elementos blancos.
-   No altera botones ni etiquetas/badges con fondo propio de otro color. */
-.bg-white {
-  color: #111827;
-}
-.bg-white :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not([class*="bg-"]):not(button):not(button *) {
-  color: #111827 !important;
-}
-:is(input, select, textarea).bg-white {
-  color: #111827 !important;
-}
 
