@@ -162,7 +162,7 @@ export function LogBookAssistant({ section }: { section: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Abrir asistencia de LogBook" title="Asistencia"
+      <button type="button" onClick={() => { setOpen(true); speak("Hola, soy Mónica, ¿en qué puedo ayudarte?"); }} aria-label="Abrir asistencia de LogBook" title="Asistencia"
         className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cyan-300/60 bg-slate-800 px-3 py-2 text-xs font-bold text-cyan-100 shadow-sm hover:bg-slate-700">
         <Bot className="h-4 w-4" /> <span>ASISTENCIA</span>
       </button>
@@ -174,7 +174,7 @@ export function LogBookAssistant({ section }: { section: string }) {
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
-            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica, ¿en qué puedo ayudarte? Puedo orientarte en LogBook y aprovechar lo aprendido al resolver consultas anteriores. No puedo cambiar la configuración ni realizar tareas administrativas.</p>}
+            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica, ¿en qué puedo ayudarte?</p>}
             {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
             {busy && <p className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 className="h-4 w-4 animate-spin" /> Procesando consulta…</p>}
           </div>
