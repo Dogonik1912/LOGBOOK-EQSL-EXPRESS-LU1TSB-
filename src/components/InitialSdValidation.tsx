@@ -136,6 +136,9 @@ const persistIdentity = async (callsign: string, token: string) => {
 export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [ready, setReady] = useState(false);
   const [required, setRequired] = useState(false);
+  const [assistantStep, setAssistantStep] = useState<'intro' | 'register'>('intro');
+  const [installAssistant, setInstallAssistant] = useState(false);
+  const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const [callsign, setCallsign] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -151,6 +154,45 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   const [welcome, setWelcome] = useState<{ callsign: string; name: string; language: ReturnType<typeof getRecipientLanguage> } | null>(null);
 
   useEffect(() => {
+    const captureInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPromptEvent(event as any);
+    };
+    const installed = () => {
+      setInstallPromptEvent(null);
+      if (localStorage.getItem('logbook_install_assistant_pending') === '1') finishInstallAssistant();
+    };
+    window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+    window.addEventListener('appinstalled', installed);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
+      window.removeEventListener('appinstalled', installed);
+    };
+  }, []);
+
+  const finishInstallAssistant = () => {
+    try {
+      localStorage.removeItem('logbook_install_assistant_pending');
+      localStorage.setItem('logbook_install_assistant_done', '1');
+    } catch { /* La identidad ya quedó guardada; el asistente no debe bloquear el acceso. */ }
+    setInstallAssistant(false);
+    const holderName = (localStorage.getItem('radio_license_holder_name') || '').trim();
+    setWelcome({ callsign, name: holderName, language: getRecipientLanguage(undefined, callsign) });
+  };
+
+  const handleInstallNow = async () => {
+    if (!installPromptEvent) return;
+    try {
+      await installPromptEvent.prompt();
+      const choice = await installPromptEvent.userChoice;
+      setInstallPromptEvent(null);
+      if (choice?.outcome === 'accepted') finishInstallAssistant();
+    } catch (installError) {
+      console.warn('No se pudo abrir el diálogo de instalación:', installError);
+    }
+  };
+
+  useEffect(() => {
     let active = true;
     const initialize = async () => {
       // Fast path: a device already validated keeps its local session and opens
@@ -160,9 +202,11 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         const fastCall = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
         const fastToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
         const alreadyValidated = localStorage.getItem('logbook_sd_validated') === '1';
+        const installPending = localStorage.getItem('logbook_install_assistant_pending') === '1';
         if (alreadyValidated && fastCall && fastToken) {
           if (active) {
             setCallsign(fastCall);
+            if (installPending) setInstallAssistant(true);
             setReady(true);
           }
           return;
@@ -418,8 +462,11 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       // The official Argentine license-holder lookup is not connected yet.
       // Use a saved verified holder name only when one is already available; never invent it.
       const holderName = (localStorage.getItem('radio_license_holder_name') || '').trim();
+      try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El paso de instalación también puede omitirse. */ }
+      setCallsign(clean);
       setWelcome({ callsign: clean, name: holderName, language: getRecipientLanguage(undefined, clean) });
       setRequired(false);
+      setInstallAssistant(true);
     } finally {
       setBusy(false);
     }
@@ -470,7 +517,50 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       </section>
     </div>
   );
-  if (!required) return <>{identityNotice && <div className="fixed left-3 right-3 top-3 z-[10002] mx-auto max-w-xl rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-slate-900 shadow-xl" role="status"><strong className="block">Aviso de verificación de identidad</strong><p className="mt-1">{identityNotice}</p><a className="mt-2 inline-block font-bold text-sky-800 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a></div>}{welcome && (() => { const message = getLocalizedWelcome(welcome.language); return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><section className="w-full max-w-md rounded-2xl border border-sky-300 bg-white p-6 text-center text-slate-900 shadow-2xl"><p className="text-xl font-black text-sky-800">{welcome.callsign}{welcome.name ? ` · ${welcome.name}` : ''}</p><h2 id="welcome-title" className="mt-3 text-xl font-bold">{message.title}</h2><p className="mt-4 text-base leading-relaxed">{message.body}</p><button type="button" autoFocus onClick={() => setWelcome(null)} className="mt-5 min-h-12 w-full rounded-xl bg-sky-700 px-4 py-3 text-base font-black text-white shadow-lg focus:outline-none focus:ring-4 focus:ring-sky-300">{message.close}</button></section></div>; })()} {children}</>;
+  if (installAssistant) {
+    const ua = navigator.userAgent;
+    const isIOS = /iPad|iPhone|iPod/.test(ua) && !(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const isAndroid = /Android/i.test(ua);
+    const isMac = /Macintosh|Mac OS X/i.test(ua);
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    return (
+      <div className="fixed inset-0 z-[10004] flex items-center justify-center overflow-y-auto bg-slate-950/90 p-4" role="dialog" aria-modal="true" aria-labelledby="install-assistant-title">
+        <section className="my-auto w-full max-w-md rounded-2xl border border-amber-400 bg-slate-900 p-5 text-white shadow-2xl">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/60 bg-black text-xl font-black text-amber-300">LB</div>
+          <p className="text-center text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Registro completado</p>
+          <h2 id="install-assistant-title" className="mt-2 text-center text-xl font-black">Tené LogBook siempre a mano</h2>
+          <p className="mt-2 text-center text-sm text-slate-200">Tu señal {callsign} ya está validada. Ahora podés instalar LogBook o crear un acceso directo en la pantalla de inicio o en el escritorio.</p>
+          {isStandalone ? (
+            <div className="mt-4 rounded-xl border border-emerald-400/50 bg-emerald-950/50 p-3 text-sm text-emerald-100">LogBook ya está abierto como aplicación instalada en este dispositivo.</div>
+          ) : installPromptEvent ? (
+            <button type="button" onClick={() => { void handleInstallNow(); }} className="mt-5 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950">Instalar LogBook</button>
+          ) : (
+            <div className="mt-5 rounded-xl border border-sky-400/40 bg-slate-800 p-4">
+              <h3 className="font-bold text-sky-200">{isIOS ? 'En iPhone o iPad' : isAndroid ? 'En Android' : isMac ? 'En Mac' : 'En PC'}</h3>
+              {isIOS ? <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-slate-100"><li>Abrí LogBook con Safari.</li><li>Tocá el botón Compartir.</li><li>Elegí «Añadir a pantalla de inicio» y confirmá.</li></ol>
+                : isAndroid ? <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-slate-100"><li>Abrí el menú de Chrome (⋮).</li><li>Elegí «Instalar aplicación» o «Añadir a pantalla de inicio».</li><li>Confirmá para crear el acceso de LogBook.</li></ol>
+                : <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-slate-100"><li>En Chrome o Edge, abrí el menú del navegador o buscá el icono de instalación junto a la barra de direcciones.</li><li>Elegí «Instalar LogBook» o «Crear acceso directo».</li><li>Confirmá la instalación.</li></ol>}
+            </div>
+          )}
+          <button type="button" onClick={finishInstallAssistant} className="mt-4 min-h-12 w-full rounded-xl border border-amber-400 px-4 py-3 font-black text-amber-200">{isStandalone ? 'Entrar a LogBook' : 'Continuar sin instalar'}</button>
+          <p className="mt-3 text-center text-xs text-slate-400">La instalación es opcional. También podés usar LogBook directamente desde el navegador.</p>
+        </section>
+      </div>
+    );
+  }
+  if (!required) return <>{identityNotice && <div className="fixed left-3 right-3 top-3 z-[10002] mx-auto max-w-xl rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-slate-900 shadow-xl" role="status"><strong className="block">Aviso de verificación de identidad</strong><p className="mt-1">{identityNotice}</p><a className="mt-2 inline-block font-bold text-sky-800 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a></div>}{welcome && (() => { const message = getLocalizedWelcome(welcome.language); return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><section className="w-full max-w-md rounded-2xl border border-sky-300 bg-white p-6 text-center text-slate-900 shadow-2xl"><p className="text-xl font-black text-sky-800">{welcome.callsign}{welcome.name ? ` · ${welcome.name}` : ''}</p><h2 id="welcome-title" className="mt-3 text-xl font-bold">{message.title}</h2><p className="mt-4 text-base leading-relaxed">{message.body}</p><p className="mt-3 text-sm leading-relaxed text-slate-600">Ahora podés recorrer libremente las herramientas de LogBook. Si tenés alguna duda, consultá al Asistente Virtual que estará disponible para ayudarte.</p><button type="button" autoFocus onClick={() => setWelcome(null)} className="mt-5 min-h-12 w-full rounded-xl bg-sky-700 px-4 py-3 text-base font-black text-white shadow-lg focus:outline-none focus:ring-4 focus:ring-sky-300">{message.close}</button></section></div>; })()} {children}</>;
+
+  if (assistantStep === 'intro' && !recoveryMode) return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-labelledby="registration-welcome-title">
+      <section className="w-full max-w-md rounded-2xl border border-amber-400 bg-slate-900 p-6 text-white shadow-2xl">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/60 bg-black text-xl font-black text-amber-300">LB</div>
+        <h2 id="registration-welcome-title" className="text-center text-xl font-black">¡Bienvenido a LogBook eQSL EXPRESS!</h2>
+        <p className="mt-3 text-center text-sm leading-relaxed text-slate-200">Te acompañaremos para registrar tu señal distintiva y preparar un acceso directo o instalar la aplicación en tu dispositivo. Es muy sencillo y te llevará solo unos momentos.</p>
+        <button type="button" onClick={() => setAssistantStep('register')} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950">Comenzar registro</button>
+        <button type="button" onClick={() => { setAssistantStep('register'); setRecoveryMode(true); }} className="mt-3 w-full rounded-xl border border-emerald-400/60 px-4 py-3 text-sm font-bold text-emerald-200">Ya tengo un código de recuperación</button>
+      </section>
+    </div>
+  );
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-4" role="dialog" aria-modal="true" aria-labelledby="sd-validation-title">
