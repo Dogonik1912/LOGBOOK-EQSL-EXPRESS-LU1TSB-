@@ -179,3 +179,79 @@
 .lb-panel-close{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:.5rem!important;width:132px!important;min-width:132px!important;height:44px!important;min-height:44px!important;padding:0 .75rem!important;border:1px solid #f87171!important;border-radius:.65rem!important;background:#dc2626!important;color:#fff!important;font-size:.75rem!important;font-weight:800!important;line-height:1!important}
 .lb-panel-close:hover{background:#b91c1c!important}
 .lb-panel-close svg{width:16px!important;height:16px!important;color:#fff!important}
+
+/* Identidad cromática de los paneles oscuros: información en amarillo legible. */
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not(button):not(button *):not([role="alert"]) {
+  color: #facc15 !important;
+}
+
+/* Mantener los mensajes de error en rojo, sin confundirlos con instrucciones. */
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) [role="alert"] {
+  color: #f87171 !important;
+}
+
+/* Los campos obligatorios se identifican en rojo; el foco continúa en amarillo. */
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) label:has(+ input[required]),
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) label:has(+ select[required]),
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) label:has(+ textarea[required]),
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) label:has(+ .relative input[required]) {
+  color: #f87171 !important;
+}
+
+/* Borde rojo permanente para señalar qué controles son obligatorios. */
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) :is(input, select, textarea)[required] {
+  border-color: #ef4444 !important;
+}
+:where(
+  .bg-slate-950, .bg-slate-900, .bg-slate-800,
+  .bg-gray-950, .bg-gray-900, .bg-gray-800,
+  .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
+  .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
+  .bg-black
+) :is(input, select, textarea)[required]:focus {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 1px #facc15 !important;
+}
+
