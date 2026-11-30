@@ -394,16 +394,13 @@ export const EventsAndContests: React.FC = () => {
     && category === 'national'
     && selectedKind === 'event'
     && (selectedCountry || effectiveHomeCountry) === 'ES';
-  const showZonaTango = selectedType === 'ham'
-    && category === 'national'
-    && selectedKind === 'event'
-    && (selectedCountry || effectiveHomeCountry) === 'AR';
   const displayEvents = [
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
     ...(priorityEvent ? [priorityEvent] : []),
     ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== RCDXSPAIN_EVENT.id),
-  ];  const PAGE_SIZE = 10;
+  ];
+  const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(displayEvents.length / PAGE_SIZE));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedEvents = displayEvents.slice((safeCurrentPage - 1) * PAGE_SIZE, safeCurrentPage * PAGE_SIZE);
