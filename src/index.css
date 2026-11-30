@@ -187,8 +187,18 @@
   .bg-zinc-950, .bg-zinc-900, .bg-zinc-800,
   .bg-neutral-950, .bg-neutral-900, .bg-neutral-800,
   .bg-black
-) :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not(button):not(button *):not([role="alert"]) {
+) :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not([class*="bg-"]):not(button):not(button *):not([role="alert"]) {
   color: #facc15 !important;
+}
+
+/* Las superficies claras dentro de paneles oscuros usan texto negro; se excluyen chips y botones con color propio. */
+:where(
+  .bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-50, .bg-gray-100,
+  .bg-zinc-50, .bg-zinc-100, .bg-neutral-50, .bg-neutral-100,
+  .bg-violet-50, .bg-violet-100, .bg-emerald-50, .bg-rose-50,
+  .bg-amber-50, .bg-sky-50, .bg-cyan-50
+) :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not([class*="bg-"]):not(button):not(button *) {
+  color: #111827 !important;
 }
 
 /* Mantener los mensajes de error en rojo, sin confundirlos con instrucciones. */
