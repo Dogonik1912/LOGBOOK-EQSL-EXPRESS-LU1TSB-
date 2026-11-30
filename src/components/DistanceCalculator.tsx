@@ -8,6 +8,7 @@ import { openUserProfile } from './UserPublicProfile';
 import { loadLeaflet } from '../services/leaflet';
 import { DistanceShareModal } from './DistanceShareModal';
 import { InfoHelpButton } from './InfoHelpButton';
+import { LogBookAssistant } from './LogBookAssistant';
 
 type Point = { lat: number; lon: number };
 type Place = { name: string; lat: number; lon: number; type?: string };
@@ -554,7 +555,8 @@ export const DistanceCalculator: React.FC = () => {
           </div>
         </>}
         <RegisteredGridStations origin={origin} destination={selected} onOpenProfile={(callsign) => { setOpen(false); window.setTimeout(() => { openUserProfile(callsign); }, 80); }} />
-        <div className="lb-panel-close-row sticky bottom-0 z-20 -mx-4 mt-4 border-t border-slate-700 bg-slate-900/95 px-4 py-3 shadow-[0_-8px_20px_rgba(2,6,23,0.65)] backdrop-blur">
+        <div className="lb-panel-close-row sticky bottom-0 z-20 -mx-4 mt-4 flex items-center justify-end gap-2 border-t border-slate-700 bg-slate-900/95 px-4 py-3 shadow-[0_-8px_20px_rgba(2,6,23,0.65)] backdrop-blur">
+          <LogBookAssistant section="Calculador de distancia" />
           <button type="button" onClick={() => setOpen(false)} className="lb-panel-close">CERRAR</button>
         </div>
       </section>
