@@ -74,7 +74,7 @@ function isLogBookRelated(message: string, history: any[] = []): boolean {
   const appTerms = /\b(logbook|e\s?qsl|qso|indicativo|radioaficionad\w*|11\s?metros|11m|cb|banda[s]?|frecuencia[s]?|modo[s]?|rst|grid|locator|maidenhead|propagacion|dx|llota|concurso[s]?|evento[s]?|ptt|sala[s]?|morse|sdr|patente[s]?|directorio|perfil(?:es)?|chat comunitario|mensaje[s]? privado[s]?|libro de guardia|tarjeta[s]? eqsl|distancia[s]?|estacion(?:es)?|cuenta[s]?|registro|validacion|idioma[s]?|ajuste[s]?|configuracion|instalacion|qrz)\b/i;
   const current = normalize(message);
   const lastAssistantMessage = [...history].reverse().find((item) => item?.role === 'assistant');
-  const assistantAskedResolution = Boolean(lastAssistantMessage && /\\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\\b/i.test(normalize(String(lastAssistantMessage.text || ''))));
+  const assistantAskedResolution = Boolean(lastAssistantMessage && /\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\b/i.test(normalize(String(lastAssistantMessage.text || lastAssistantMessage.content || ''))));
   const acknowledgement = /^(?:(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|resuelto|solucionado|ya esta|ya quedo|quedo resuelto|quedo solucionado|ok(?:ay)?|vale|dale|perfecto|claro|gracias|muchas gracias)(?:\\s+gracias)?)[ 😊👍❤️.!]*$/i.test(current);
   // Una confirmación breve responde al turno anterior de Mónica: no debe clasificarse como tema ajeno.
   if (acknowledgement && assistantAskedResolution) return true;
@@ -85,7 +85,7 @@ function isLogBookRelated(message: string, history: any[] = []): boolean {
     if (item?.role !== 'user') return false;
     const previous = normalize(String(item?.text || ''));
     return appTerms.test(previous)
-      || /\\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\\b.{0,90}\\b(?:te llaman|te llamas|te dicen|te pusieron|tu nombre|monica)\\b/i.test(previous);
+      || /\b(?:por que|porque|cual es la razon|cual es el motivo|como es que)\\b.{0,90}\\b(?:te llaman|te llamas|te dicen|te pusieron|tu nombre|monica)\b/i.test(previous);
   });
   return priorLogBookContext && current.length <= 100;
 }
@@ -230,12 +230,12 @@ export default async function handler(req: any, res: any) {
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-4).map((item: any) => ({
       role: item?.role === 'assistant' ? 'assistant' : 'user',
-      content: String(item?.text || '').slice(0, MAX_ANSWER_CHARS),
+      content: String(item?.text || item?.content || '').slice(0, MAX_ANSWER_CHARS),
     })).filter((item: any) => item.content) : [];
     const lastAssistantTurn = [...history].reverse().find((item: any) => item.role === 'assistant');
-    const assistantAskedIfResolved = Boolean(lastAssistantTurn && /\\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\\b/i.test(String(lastAssistantTurn.content || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()));
+    const assistantAskedIfResolved = Boolean(lastAssistantTurn && /\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\b/i.test(String(lastAssistantTurn.content || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()));
     const confirmsResolution = /^(?:(?:si|claro que si|por supuesto|desde luego|efectivamente|correcto|exacto|asi es|totalmente|obviamente|sin duda|resuelto|solucionado|ya esta|ya quedo|quedo resuelto|quedo solucionado|ok(?:ay)?)(?:\\s+gracias)?|vale|dale|perfecto|claro|gracias|muchas gracias)[ 😊👍❤️.!]*$/.test(normalizedMessage);
-    const explicitlySaysResolved = /\\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\\b/.test(normalizedMessage);
+    const explicitlySaysResolved = /\b(?:me (?:resolviste|solucionaste|aclaraste)|(?:resolviste|solucionaste|aclaraste) (?:mi )?(?:problema|duda|consulta)|(?:ya )?(?:me )?(?:resolviste|solucionaste|aclaraste) (?:el )?(?:problema|tema)|(?:mi )?(?:problema|duda|consulta) (?:esta )?(?:resuelto|solucionado|aclarado)|ya esta resuelto|problema resuelto|duda resuelta)\b/.test(normalizedMessage);
     if (explicitlySaysResolved || (assistantAskedIfResolved && confirmsResolution)) {
       return res.status(200).json({ answer: '«No solo cuenta lo perdido, sino también cuenta lo aprendido» 😊' });
     }
