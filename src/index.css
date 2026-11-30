@@ -59,8 +59,8 @@
 .lb-main-section-toggle:hover { background: #171717 !important; }
 .lb-main-section-toggle:focus-visible { outline: 2px solid #d4af37; outline-offset: 2px; }
 /* Fila única para todos los accesos principales: ayuda a la izquierda y botón uniforme. */
-.lb-communication-launcher {
-  margin-bottom: 24px !important;
+.lb-main-section-row.lb-communication-launcher {
+  margin: 0 0 16px !important;
 }
 .lb-main-section-row {
   display: flex !important;
