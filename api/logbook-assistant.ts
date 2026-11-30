@@ -77,12 +77,6 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ error: 'Método no permitido.' });
   }
 
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const token = process.env.CLOUDFLARE_API_TOKEN;
-  if (!accountId || !token) {
-    return res.status(503).json({ error: 'Falta configurar la conexión privada con Cloudflare Workers AI en Vercel.' });
-  }
-
   const now = Date.now();
   const client = getClientKey(req);
   const recent = (recentRequests.get(client) || []).filter((time: number) => now - time < 60_000);
@@ -97,6 +91,35 @@ export default async function handler(req: any, res: any) {
   if (!ALLOWED_MODES.has(mode)) return res.status(400).json({ error: 'Solicitud no válida.' });
 
   try {
+    if (mode === 'weather') {
+      const latitude = Number(req.body?.latitude);
+      const longitude = Number(req.body?.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        return res.status(400).json({ error: 'No recibí una ubicación válida.' });
+      }
+      const params = new URLSearchParams({
+        latitude: String(latitude), longitude: String(longitude),
+        current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+        forecast_days: '2', timezone: 'auto'
+      });
+      const weatherResponse = await fetch('https://api.open-meteo.com/v1/forecast?' + params.toString());
+      if (!weatherResponse.ok) return res.status(502).json({ error: 'No se pudo consultar el pronóstico meteorológico gratuito.' });
+      const weather = await weatherResponse.json();
+      const current = weather?.current || {};
+      const daily = weather?.daily || {};
+      const code = Number(current.weather_code);
+      const descriptions: Record<number, string> = {0:'despejado',1:'mayormente despejado',2:'parcialmente nublado',3:'nublado',45:'niebla',48:'niebla con escarcha',51:'llovizna débil',53:'llovizna moderada',55:'llovizna intensa',61:'lluvia débil',63:'lluvia moderada',65:'lluvia intensa',71:'nieve débil',73:'nieve moderada',75:'nieve intensa',80:'chubascos débiles',81:'chubascos moderados',82:'chubascos fuertes',95:'tormenta',96:'tormenta con granizo débil',99:'tormenta con granizo fuerte'};
+      const answer = shortText('Ahora: ' + (descriptions[code] || 'condiciones variables') + ', ' + current.temperature_2m + ' °C (sensación ' + current.apparent_temperature + ' °C), humedad ' + current.relative_humidity_2m + ' %, viento ' + current.wind_speed_10m + ' km/h. Hoy: ' + daily.temperature_2m_min?.[0] + '–' + daily.temperature_2m_max?.[0] + ' °C; lluvia máx. ' + (daily.precipitation_probability_max?.[0] ?? 's/d') + ' %. Mañana: ' + daily.temperature_2m_min?.[1] + '–' + daily.temperature_2m_max?.[1] + ' °C.', MAX_ANSWER_CHARS);
+      return res.status(200).json({ answer });
+    }
+
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const token = process.env.CLOUDFLARE_API_TOKEN;
+    if (!accountId || !token) {
+      return res.status(503).json({ error: 'Falta configurar la conexión privada con Cloudflare Workers AI en Vercel.' });
+    }
+
     if (mode === 'transcribe') {
       const audioBase64 = String(req.body?.audioBase64 || '');
       const mimeType = String(req.body?.mimeType || 'audio/webm').split(';')[0];
