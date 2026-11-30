@@ -758,7 +758,7 @@ export const PropagationReport: React.FC = () => {
         />
         <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
           className="lb-main-section-toggle flex min-h-[64px] min-w-0 flex-1 items-center justify-between gap-3 text-left text-white transition hover:brightness-110">
-          <span className="flex min-w-0 flex-1 items-center"><span className="truncate text-sm font-black tracking-tight sm:text-base">CENTRO MUNDIAL DE PROPAGACIÓN</span></span>
+          <span className="flex min-w-0 flex-1 items-center"><span className="truncate text-sm font-black tracking-tight sm:text-base">CENTRO DE PROPAGACIÓN MUNDIAL</span></span>
           <ChevronDown className={'h-5 w-5 shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} />
         </button>
       </div>
