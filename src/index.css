@@ -255,3 +255,15 @@
   box-shadow: 0 0 0 1px #facc15 !important;
 }
 
+/* Superficies blancas: texto negro únicamente dentro de los elementos blancos.
+   No altera botones ni etiquetas/badges con fondo propio de otro color. */
+.bg-white {
+  color: #111827;
+}
+.bg-white :is(h1, h2, h3, h4, p, label, small, li, dt, dd, figcaption, span, strong, em):not([class*="bg-"]):not(button):not(button *) {
+  color: #111827 !important;
+}
+:is(input, select, textarea).bg-white {
+  color: #111827 !important;
+}
+
