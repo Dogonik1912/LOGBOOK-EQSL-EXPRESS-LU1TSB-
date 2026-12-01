@@ -33,6 +33,8 @@ interface ContestArchiveOption {
 interface ContestConfig {
   station: Record<ContestStationField, string>;
   qsoDefaults: { band: string; frequency: string; mode: string; timeMode: 'UTC' | 'LOCAL' };
+  bandMode: 'SINGLE' | 'MULTI';
+  selectedBands: string[];
   requiredStationFields: ContestStationField[];
   requiredQsoFields: string[];
   exchangeSentLabel: string;
@@ -225,6 +227,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         name: '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
       },
       qsoDefaults: { band, frequency, mode, timeMode },
+      bandMode: 'SINGLE', selectedBands: [band],
       requiredStationFields: ['callsign'],
       requiredQsoFields: [],
       exchangeSentLabel: 'Progresivo / intercambio enviado',
@@ -240,6 +243,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         ...defaults, ...saved,
         station: { ...defaults.station, ...(saved.station || {}) },
         qsoDefaults: { ...defaults.qsoDefaults, ...(saved.qsoDefaults || {}) },
+        bandMode: saved.bandMode === 'MULTI' ? 'MULTI' : 'SINGLE',
+        selectedBands: Array.isArray(saved.selectedBands) && saved.selectedBands.length ? saved.selectedBands.filter((value: string) => HAM_BANDS.some((item) => item.name === value)) : [band],
         progressive: { ...defaults.progressive, ...(saved.progressive || {}) },
         requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : defaults.requiredStationFields,
         requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : [],
@@ -298,13 +303,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (contestMode) return;
     const name = contestLogName.trim();
     if (!name) { setValidationError('Escribe un nombre para el log antes de activar el modo concurso.'); return; }
-    const identityField: ContestStationField = band === '11 metros' ? 'sd' : 'callsign';
-    const stationRequirements = contestConfig.requiredStationFields.filter((key) => !(band === '11 metros' && key === 'callsign'));
-    if (!stationRequirements.includes(identityField)) stationRequirements.push(identityField);
-    const missingStation = stationRequirements.filter((key) => !String(contestConfig.station[key] || '').trim());
-    if (missingStation.length) { setValidationError('Completá los datos propios obligatorios: ' + missingStation.join(', ') + '.'); return; }
-    const configuredBand = band, configuredFrequency = frequency, configuredMode = mode, configuredTimeMode = timeMode;
-    if (contestConfig.operatorMode === 'MULTI') { const ops=contestConfig.operators.slice(0,contestConfig.operatorCount); const invalid=ops.find((o)=>!o.name.trim() || !(band==='11 metros'?o.sd.trim():o.callsign.trim())); if(ops.length!==contestConfig.operatorCount || invalid){setValidationError('Completá nombre e identificación de cada operador multioperador antes de activar el concurso.');return;} }
+    const eligibleBands = contestConfig.bandMode === 'MULTI' ? contestConfig.selectedBands : [contestConfig.selectedBands[0] || band];
+    if (!eligibleBands.length) { setValidationError('Seleccioná al menos una banda para el concurso.'); return; }
+    const configuredBand = eligibleBands.includes(band) ? band : eligibleBands[0];
+    const configuredFrequency = configuredBand === band ? frequency : (HAM_BANDS.find((item) => item.name === configuredBand)?.defaultFreq || frequency);
+    const configuredMode = mode, configuredTimeMode = timeMode;
+    if (contestConfig.operatorMode === 'MULTI') { const ops=contestConfig.operators.slice(0,contestConfig.operatorCount); const invalid=ops.find((o)=>!(configuredBand==='11 metros'?o.sd.trim():o.callsign.trim())); if(ops.length!==contestConfig.operatorCount || invalid){setValidationError('Completá la identificación correspondiente de cada operador multioperador.');return;} }
     const configuredStationType = configuredBand === '11 metros' ? '11m' : 'ham';
     const id = contestLogId || `contest-${Date.now()}`;
     handleBandChange(configuredBand);
@@ -814,23 +818,19 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       return;
     }
     if (contestMode) {
-      const stationRequired = contestConfig.requiredStationFields.filter((key) => !(band === '11 metros' && key === 'callsign'));
-      const identityRequired: ContestStationField = band === '11 metros' ? 'sd' : 'callsign';
-      if (!stationRequired.includes(identityRequired)) stationRequired.push(identityRequired);
-      const missingStation = stationRequired.filter((key) => !String(contestConfig.station[key] || '').trim());
       const missingExchange = contestConfig.requiredQsoFields.filter((key) => {
         if (key === 'exchangeSent') return !String(progressiveSentValue || '').trim();
         if (key === 'exchangeReceived') return !String(exchangeReceived || '').trim();
         if (key === 'rstSent') return !String(rstSent || '').trim();
         if (key === 'rstRcvd') return !String(rstRcvd || '').trim();
-        if (key === 'grid') return !String(grid || contestConfig.station.grid || '').trim();
+        if (key === 'grid') return !String(grid || '').trim();
         return false;
       });
       const labels: Record<string,string>={province:'Provincia / estado / distrito',cqZone:'Zona CQ',ituZone:'Zona ITU',power:'Potencia',category:'Categoría',iotaReference:'Referencia IOTA',sotaReference:'Referencia SOTA'};
       const missingConfigured=contestConfig.requiredQsoFields.filter((key)=>!['exchangeSent','exchangeReceived','rstSent','rstRcvd','grid'].includes(key)).filter((key)=>!String(customQsoValues[key]||'').trim()).map((key)=>labels[key]||key);
       const missingCustom = contestConfig.customFields.filter((field) => field.required && !String(customQsoValues[field.id] || '').trim()).map((field) => field.label);
-      if (missingStation.length || missingExchange.length || missingConfigured.length || missingCustom.length) {
-        setValidationError('No se guardó el QSO. Completá los campos obligatorios: ' + [...missingStation, ...missingExchange, ...missingConfigured, ...missingCustom].join(', ') + '.');
+      if (missingExchange.length || missingConfigured.length || missingCustom.length) {
+        setValidationError('No se guardó el QSO. Completá los campos obligatorios: ' + [...missingExchange, ...missingConfigured, ...missingCustom].join(', ') + '.');
         return;
       }
     }
@@ -1090,7 +1090,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             onChange={(event) => handleBandChange(event.target.value)}
             className="min-w-0 max-w-[120px] cursor-pointer border-0 bg-transparent pr-4 text-xs font-bold text-white outline-none"
           >
-            {HAM_BANDS.map((b) => (
+            {HAM_BANDS.filter((b) => !contestMode || contestConfig.selectedBands.includes(b.name)).map((b) => (
               <option key={b.name} value={b.name} className="bg-slate-900 text-white">
                 {b.name === '11 metros' ? '11m' : b.name}
               </option>
@@ -1451,29 +1451,25 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>
                   </div>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Datos propios de la estación</h4>
-                    <p className="text-[10px] text-slate-400">Estos datos se guardan en la configuración y dentro del log finalizado. Marcá qué campos son obligatorios.</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {([
-                        ['callsign', 'Indicativo'],
-                        ['sd', 'SD / señal de 11 metros'],
-                        ['name', 'Nombre del operador'],
-                        ['location', 'Ubicación / QTH'],
-                        ['province', 'Provincia / distrito'],
-                        ['grid', 'Locator'],
-                        ['cqZone', 'Zona CQ'],
-                        ['ituZone', 'Zona ITU'],
-                        ['power', 'Potencia (W)'],
-                        ['category', 'Categoría'],
-                      ] as Array<[ContestStationField, string]>).map(([key, label]) => <div key={key} className="rounded-md border border-slate-800 p-2">
-                        <label className="mb-1 block text-[11px] text-slate-300">{label}{contestConfig.requiredStationFields.includes(key) ? ' *' : ''}</label>
-                        <input value={contestConfig.station[key] || ''} onChange={(e) => setContestConfig((current) => ({ ...current, station: { ...current.station, [key]: e.target.value } }))} className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" />
-                        <label className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-slate-400">
-                          <input type="checkbox" checked={contestConfig.requiredStationFields.includes(key)} onChange={(e) => setContestConfig((current) => ({ ...current, requiredStationFields: e.target.checked ? [...new Set([...current.requiredStationFields, key])] : current.requiredStationFields.filter((field) => field !== key) }))} />
-                          Obligatorio
-                        </label>
-                      </div>)}
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Modalidad de bandas</h4>
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-200">
+                      <label className="inline-flex items-center gap-2"><input type="radio" name="contest-band-mode" checked={contestConfig.bandMode === 'SINGLE'} onChange={() => setContestConfig(current => ({ ...current, bandMode: 'SINGLE', selectedBands: [band] }))} /> Monobanda</label>
+                      <label className="inline-flex items-center gap-2"><input type="radio" name="contest-band-mode" checked={contestConfig.bandMode === 'MULTI'} onChange={() => setContestConfig(current => ({ ...current, bandMode: 'MULTI', selectedBands: current.selectedBands.length ? current.selectedBands : [band] }))} /> Multibanda</label>
                     </div>
+                    {contestConfig.bandMode === 'SINGLE' && <label className="block text-[11px] text-slate-300">Banda del concurso
+                      <select value={contestConfig.selectedBands[0] || band} onChange={event => setContestConfig(current => ({ ...current, selectedBands: [event.target.value] }))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-2 text-xs text-white">
+                        {HAM_BANDS.filter(item => (band === '11 metros') === (item.name === '11 metros')).map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
+                      </select>
+                    </label>}
+                    {contestConfig.bandMode === 'MULTI' && <details className="rounded-md border border-slate-700 bg-slate-900 p-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-cyan-200">Seleccionar bandas ({contestConfig.selectedBands.length})</summary>
+                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {HAM_BANDS.filter(item => (band === '11 metros') === (item.name === '11 metros')).map(item => <label key={item.name} className="inline-flex items-center gap-2 text-xs text-slate-200">
+                          <input type="checkbox" checked={contestConfig.selectedBands.includes(item.name)} onChange={event => setContestConfig(current => ({ ...current, selectedBands: event.target.checked ? [...new Set([...current.selectedBands, item.name])] : current.selectedBands.filter(value => value !== item.name) }))} />
+                          {item.name}
+                        </label>)}
+                      </div>
+                    </details>}
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Operadores del concurso</h4>
@@ -1484,8 +1480,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>
                     {(contestConfig.operatorMode==='SINGLE'?contestConfig.operators.slice(0,1):contestConfig.operators.slice(0,contestConfig.operatorCount)).map((o,i)=><div key={o.id} className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-md border border-slate-800 p-2">
                       <label className="text-[10px] text-slate-400">Operador {i+1} · Nombre<input value={o.name} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,name:e.target.value}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
-                      <label className="text-[10px] text-slate-400">Indicativo<input value={o.callsign} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,callsign:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
-                      <label className="text-[10px] text-slate-400">SD / señal 11 metros<input value={o.sd} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,sd:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
+                       {band !== '11 metros' && <label className="text-[10px] text-slate-400">Indicativo<input value={o.callsign} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,callsign:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>}
+                       {band === '11 metros' && <label className="text-[10px] text-slate-400">SD / señal 11 metros<input value={o.sd} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,sd:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>}
                     </div>)}
                     {contestConfig.operatorMode==='MULTI'&&<label className="block text-[10px] text-slate-400">Operador del próximo QSO<select value={contestConfig.activeOperatorId} onChange={e=>setContestConfig(c=>({...c,activeOperatorId:e.target.value}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white">{contestConfig.operators.slice(0,contestConfig.operatorCount).map((o,i)=><option key={o.id} value={o.id}>{i+1}. {o.name||o.callsign||o.sd||'Operador sin identificar'}</option>)}</select></label>}
                   </section>
