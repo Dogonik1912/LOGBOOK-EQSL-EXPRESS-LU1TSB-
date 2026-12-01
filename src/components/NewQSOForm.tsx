@@ -56,10 +56,11 @@ interface NewQSOFormProps {
   onFinishLLOTA: (log: { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string }) => boolean;
   hasDuplicateQSO: (qso: QSO) => boolean;
   contestQsos: QSO[];
+  allQsos: QSO[];
   children?: React.ReactNode;
 }
 
-export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, contestLogs, onFinishLLOTA, hasDuplicateQSO, contestQsos, children }) => {
+export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, contestLogs, onFinishLLOTA, hasDuplicateQSO, contestQsos, allQsos, children }) => {
   const formatDateTime = (date: Date, utc: boolean) => ({
     date: `${utc ? date.getUTCFullYear() : date.getFullYear()}-${String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0')}-${String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0')}`,
     time: `${String(utc ? date.getUTCHours() : date.getHours()).padStart(2, '0')}:${String(utc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0')}`,
@@ -140,6 +141,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
   // Campos que se limpian al guardar (corresponsal, RST enviada, RST recibida, y detalles)
   const [callsign, setCallsign] = useState('');
+  const [previousContactsExpanded, setPreviousContactsExpanded] = useState(false);
   const getRegisteredStationIdentity = () =>
     (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
   const isAmateurRadioCallsign = (value: string) =>
@@ -289,6 +291,18 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (archived?.qsos?.length) setReopenedContestQsos(archived.qsos);
   }, [contestMode, contestLogId, contestLogs]);
   const normalizedContestCall = callsign.trim().toUpperCase();
+  const previousStationQSOs = normalizedContestCall
+    ? allQsos
+        .filter((item) => {
+          if (String(item.callsign || '').trim().toUpperCase() !== normalizedContestCall) return false;
+          const numericMHz = Number(String(item.frequency || '').replace(',', '.'));
+          const itemIs11m = item.band === '11 metros' || item.band === '11m' ||
+            (Number.isFinite(numericMHz) && numericMHz >= 26.965 && numericMHz <= 27.999);
+          return band === '11 metros' ? itemIs11m : !itemIs11m;
+        })
+        .sort((a, b) => (String(b.date || '') + String(b.time || '')).localeCompare(String(a.date || '') + String(a.time || '')))
+    : [];
+
   const contestDuplicate = normalizedContestCall ? contestEntries.find((item) => String(item.callsign || '').trim().toUpperCase() === normalizedContestCall && String(item.band || '').toUpperCase() === String(band).toUpperCase()) : undefined;
   const displayContestEntries = contestDuplicate ? [contestDuplicate, ...contestEntries.filter((item) => item.id !== contestDuplicate.id)] : contestEntries;
   useEffect(() => {
@@ -1173,6 +1187,46 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               {recipientRegistration === 'not_registered' && <p className="mt-1 text-[11px] font-semibold text-rose-400">Usuario no registrado en la app</p>}
               {recipientRegistration === 'checking' && <p className="mt-1 text-[10px] text-slate-400">Comprobando registro…</p>}
             </div>
+            {normalizedContestCall.length >= 3 && (
+              <div className="mt-2 rounded-lg border border-sky-500/30 bg-sky-950/20 p-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviousContactsExpanded((value) => !value)}
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                  aria-expanded={previousContactsExpanded}
+                >
+                  <span className="min-w-0 text-[11px] text-sky-200">
+                    **Antecedentes con {normalizedContestCall}**
+                    {previousStationQSOs.length > 0
+                      ? <span className="ml-1 text-slate-400">· {previousStationQSOs.length} contacto(s)</span>
+                      : <span className="ml-1 text-slate-400">· sin contactos anteriores en este log</span>}
+                    {previousStationQSOs.length > 0 && (
+                      <span className="mt-1 block text-[10px] text-slate-400">
+                        Último: {previousStationQSOs[0].date} · {previousStationQSOs[0].mode} · {previousStationQSOs[0].frequency} MHz ({previousStationQSOs[0].band}) · eQSL {previousStationQSOs[0].qslSent ? 'enviada' : 'no enviada'}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown className={`h-4 w-4 shrink-0 text-sky-300 transition-transform ${previousContactsExpanded ? 'rotate-180' : ''}`} />
+                </button>
+                {previousContactsExpanded && (
+                  <div className="mt-2 max-h-64 space-y-2 overflow-y-auto border-t border-sky-500/20 pt-2">
+                    {previousStationQSOs.length === 0 ? (
+                      <p className="text-[10px] text-slate-400">Todavía no hay contactos anteriores de esta estación en tu Libro de Guardia.</p>
+                    ) : previousStationQSOs.map((previousQso) => (
+                      <div key={previousQso.id} className="rounded-md bg-slate-900/70 p-2 text-[10px] text-slate-300">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <strong className="font-mono text-sky-200">{previousQso.date} · {previousQso.time} UTC</strong>
+                          <span>{previousQso.qslSent ? 'eQSL enviada' : 'eQSL no enviada'}{previousQso.qslRcvd ? ' · eQSL recibida' : ''}</span>
+                        </div>
+                        <div className="mt-1">{previousQso.mode} · {previousQso.band} · {previousQso.frequency} MHz · RST {previousQso.rstSent || '—'}/{previousQso.rstRcvd || '—'}</div>
+                        {(previousQso.country || previousQso.grid) && <div className="mt-1">{[previousQso.country, previousQso.grid].filter(Boolean).join(' · ')}</div>}
+                        {previousQso.notes?.trim() && <p className="mt-1 whitespace-pre-wrap text-amber-200">Comentario: {previousQso.notes}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* RST Enviada */}
