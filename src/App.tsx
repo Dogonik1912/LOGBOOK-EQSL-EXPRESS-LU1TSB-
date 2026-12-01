@@ -18,7 +18,7 @@ import { UserPublicProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
 import { LogBookAssistant } from './components/LogBookAssistant';
-import { fetchContestArchives, saveContestArchives, deleteContestArchive, ContestArchiveRecord } from './services/contestArchiveSync';
+import { fetchContestArchives, saveContestArchives, deleteContestArchive, type ContestArchiveRecord } from './services/contestArchiveSync';
 
 
 
