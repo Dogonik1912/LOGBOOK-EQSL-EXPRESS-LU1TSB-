@@ -231,11 +231,15 @@ function MainApp() {
     const onVisibilityChange = () => { if (!document.hidden) void syncContestArchives(); };
     const interval = window.setInterval(() => { if (!document.hidden) void syncContestArchives(); }, 30000);
     window.addEventListener('logbook-app-resumed', onResume);
+    window.addEventListener('user-profile-updated', onResume);
+    window.addEventListener('community-active-identity-changed', onResume);
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('logbook-app-resumed', onResume);
+      window.removeEventListener('user-profile-updated', onResume);
+      window.removeEventListener('community-active-identity-changed', onResume);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
