@@ -87,11 +87,14 @@ export const GridLocatorReminder: React.FC = () => {
         </div>
         <div className="min-w-0 flex-1">
           <h2 id="grid-locator-reminder-title" className="text-sm font-black uppercase tracking-wide text-amber-950 sm:text-base">
-            Mejorá la precisión de tus distancias DX
+            Completá tu Grid Locator
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-slate-800">
-            El Grid Locator no es necesario para entrar ni para usar LogBook. Cuando quieras, podés obtenerlo automáticamente con el GPS desde tu perfil; así las distancias de tus QSO serán más precisas.
+            Tu Grid Locator permite calcular correctamente las distancias de tus QSO. Podés obtenerlo desde tu perfil con GPS, mapa, localidad o coordenadas. Si tenés problemas, escribinos a lu1tsb.4rc978@gmail.com.
           </p>
+          <a href="mailto:lu1tsb.4rc978@gmail.com?subject=Ayuda%20con%20Grid%20Locator%20en%20LogBook" className="mt-2 inline-block break-all text-xs font-bold text-sky-800 underline">
+            Contacto: lu1tsb.4rc978@gmail.com
+          </a>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('open-user-settings-grid'))}
