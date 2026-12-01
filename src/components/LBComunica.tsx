@@ -442,6 +442,8 @@ const RadioKnob: React.FC<{label:string;value:number;onChange:(v:number)=>void}>
 export const LBComunica: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+  // El control nativo solo existe dentro del APK Android; no mostrarlo en PC ni en la PWA.
+  const isAndroidNativeApp = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && typeof (window as any).LogBookApp?.startBackgroundAudio === 'function';
   const sessionActive = isOpen || backgroundEnabled;
 
   const [activeCallsign, setActiveCallsign] = useState(readCallsign);
@@ -1942,7 +1944,7 @@ export const LBComunica: React.FC = () => {
           <section className={'flex h-[100dvh] max-h-[100dvh] min-h-0 w-full max-w-7xl sm:h-[94dvh] sm:max-h-[94dvh] flex-col overflow-hidden rounded-none border border-emerald-400/40 shadow-2xl sm:rounded-2xl '+(panelLight?'bg-slate-100 text-slate-900':'bg-slate-950 text-white')}>
             <header className={'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4 sm:py-3 '+(panelLight?'border-slate-300':'border-white/10')}>
               <div className="min-w-0 flex-1"><h2 id="lb-comunica-title" className="truncate text-base font-bold tracking-wide">LB COMUNICACION</h2><p className={'text-xs font-semibold '+(isElevenMeters&&panelLight?'text-emerald-700':'text-emerald-300')}>Sala {roomTitle}</p></div>
-              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button><button type="button" aria-pressed={backgroundEnabled} onClick={toggleAndroidBackground} className={'rounded-lg border px-2 py-2 text-[10px] font-bold '+(backgroundEnabled?'border-emerald-300 bg-emerald-800 text-white':'border-sky-300/40 bg-sky-950/60 text-sky-100')}>{backgroundEnabled?'RX dentro de LogBook ✓':'RX dentro de LogBook'}</button><button type="button" onClick={closeRoom} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Salir de la sala"><X className="h-5 w-5"/></button></div>
+              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button>{isAndroidNativeApp && <button type="button" aria-pressed={backgroundEnabled} onClick={toggleAndroidBackground} className={'rounded-lg border px-2 py-2 text-[10px] font-bold '+(backgroundEnabled?'border-emerald-300 bg-emerald-800 text-white':'border-sky-300/40 bg-sky-950/60 text-sky-100')}>{backgroundEnabled?'RX dentro de LogBook ✓':'RX dentro de LogBook'}</button>}<button type="button" onClick={closeRoom} className="rounded-lg p-2 text-slate-300 hover:bg-white/10" aria-label="Salir de la sala"><X className="h-5 w-5"/></button></div>
               {backgroundEnabled && <p className="border-b border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-center text-[10px] text-emerald-100">La recepción seguirá activa mientras navegas dentro de LogBook. Para escuchar y transmitir al usar otras aplicaciones se necesita el componente Android.</p>}
             </header>
             {!activeCallsign ? <div className="p-6 text-center font-semibold">Primero debes validar tu SD o indicativo en el chat general.</div> : (
@@ -2012,10 +2014,12 @@ export const LBComunica: React.FC = () => {
 
                   </div>
                   {pttError&&!activeSpeaker&&<p role="alert" className="max-w-md text-sm text-amber-200">{pttError}</p>}
+                  {isAndroidNativeApp && (
                   <div className="order-3 mt-1 flex w-full max-w-xs md:col-span-2 flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-400/30 bg-emerald-950/35 px-2 py-2 text-left">
                     <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-emerald-100">Escuchar y transmitir en segundo plano</p><p className="text-[9px] text-slate-300">Con LogBook minimizada y el teléfono desbloqueado · {roomTitle}</p><p className="mt-1 text-[9px] text-amber-200">{backgroundEnabled?'Servicio Android activo. Puedes minimizar LogBook.':'Activa el servicio desde la aplicación Android instalada.'}</p></div>
                     <button type="button" onClick={toggleAndroidBackground} className="shrink-0 rounded-full bg-emerald-700 px-2.5 py-1.5 text-[10px] font-bold text-white">{backgroundEnabled?'DETENER SERVICIO':'ACTIVAR ANDROID'}</button>
                   </div>
+                  )}
                   <p className="order-3 md:col-span-2 max-w-md text-[10px] text-slate-400">Un único transmisor por sala. Si está ocupada, PTT avisa «OCUPADO»; vuelve a pulsar cuando quede libre.</p>
                 </div>
                 <details open={historyOpen} onToggle={(e)=>setHistoryOpen(e.currentTarget.open)} className="md:col-start-1 md:row-start-1 md:min-h-0 md:overflow-y-auto rounded-xl border border-white/10 bg-slate-900/70">
