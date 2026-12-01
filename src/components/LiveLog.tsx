@@ -7,8 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { QSO } from '../types';
 import { getFirma, getUserCallsign } from '../services/qrzService';
 import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
-import { resolveShareLanguage, translateShareText, type AppLanguage } from '../services/appLanguage';
-import { ShareLanguageSelector } from './ShareLanguageSelector';
+import { resolveShareLanguage, translateShareText } from '../services/appLanguage';
+
 import { InfoHelpButton } from './InfoHelpButton';
 import { LogBookAssistant } from './LogBookAssistant';
 import {
@@ -58,7 +58,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   onOpenReply,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
+
   const [selectedQsoIds, setSelectedQsoIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeLog, setActiveLog] = useState<'ham' | 'cb'>(() => is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? 'cb' : 'ham');
@@ -184,7 +184,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const handleShareQSOWhatsApp = async (qso: QSO) => {
     const callsign = localStorage.getItem('user_callsign') || 'LU1TSB';
     const firma = `73 cordiales de ${callsign}`;
-    const language = resolveShareLanguage(shareLanguage, qso.callsign);
+    const language = resolveShareLanguage('auto', qso.callsign);
     const sourceText = `📻 *QSO Confirmado con ${qso.callsign}*\n` +
       `📅 Fecha: ${qso.date} ${qso.time} UTC\n` +
       `📡 Banda: ${qso.band} (${qso.frequency} MHz) - Modo: ${qso.mode}\n` +
@@ -192,7 +192,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       (qso.grid ? `🌐 Grid: ${qso.grid}\n` : '') +
       (qso.llotaReference ? `🌊 LLOTA: ${qso.llotaReference}\n` : '') +
       `\n${firma}\nLogBook eQSL Express`;
-    setShareLanguage('auto');
     const text = await translateShareText(sourceText, language);
     const cleanPhone = qso.whatsapp ? qso.whatsapp.replace(/[^0-9]/g, '') : '';
     const url = cleanPhone
@@ -213,7 +212,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       return;
     }
 
-    const language = resolveShareLanguage(shareLanguage, qso.callsign);
+    const language = resolveShareLanguage('auto', qso.callsign);
     const sourceSubject = `eQSL de ${myCallsign} para ${qso.callsign} [${qso.band} ${qso.mode}]`;
     const sourceBody =
       `Estimado operador de ${qso.callsign},\n\n` +
@@ -227,7 +226,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       (qso.llotaReference ? `• LLOTA: ${qso.llotaReference}\n` : '') +
       `\n¡Gracias por el QSO y nos encontramos en las bandas!\n\n` +
       `${firma}`;
-    setShareLanguage('auto');
     const [translatedSubject, translatedBody] = await Promise.all([
       translateShareText(sourceSubject, language),
       translateShareText(sourceBody, language),
@@ -587,7 +585,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             ))}
           </select>
 
-          <div className="min-w-[220px]"><ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma al compartir QSO" autoLabel="🌐 Automático (según la SD/indicativo de cada QSO)" /></div>
           <div className="flex flex-col gap-1 min-w-[220px]"><label className="text-[11px] text-teal-300">Archivo independiente LLOTA</label><select value={selectedLLOTAId} onChange={e => { setSelectedLLOTAId(e.target.value); setSelectedContestLogName(''); }} className="rounded-lg border border-teal-500/50 bg-slate-950 px-2.5 py-1.5 text-xs text-teal-100"><option value="">Seleccionar log LLOTA…</option>{llotaLogs.map(log => <option key={log.id} value={log.id}>{log.name} · {log.reference} · {log.finishedAt.slice(0,10)}</option>)}</select></div>
           <input
             type="text"
