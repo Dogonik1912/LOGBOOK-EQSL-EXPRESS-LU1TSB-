@@ -269,9 +269,12 @@ function MainApp() {
   };
   const handleFinishContest = (log: ContestLogRecord): boolean => {
     // No cerrar el concurso si no podemos confirmar que hay QSO asociados y archivados.
-    const snapshot = qsos
+    const snapshotById = new Map<string, QSO>();
+    (log.qsos || []).forEach((q) => snapshotById.set(q.id, { ...q }));
+    qsos
       .filter((q) => q.contestLogId === log.id || (!q.contestLogId && q.contestLogName === log.name))
-      .map((q) => ({ ...q }));
+      .forEach((q) => { if (!snapshotById.has(q.id)) snapshotById.set(q.id, { ...q }); });
+    const snapshot = Array.from(snapshotById.values());
     if (snapshot.length === 0) {
       window.alert('No se encontraron QSO vinculados a este concurso. El concurso sigue activo para proteger sus datos.');
       return false;
@@ -687,6 +690,7 @@ function MainApp() {
         <DeferredMount><NewQSOForm
           onAddQSO={handleAddQSO}
           onFinishContest={handleFinishContest}
+          contestLogs={contestLogs}
           onFinishLLOTA={handleFinishLLOTA}
           hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode)}
           contestQsos={qsos}
