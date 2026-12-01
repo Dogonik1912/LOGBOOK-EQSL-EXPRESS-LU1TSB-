@@ -18,6 +18,7 @@ import { UserPublicProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
 import { LogBookAssistant } from './components/LogBookAssistant';
+import { fetchContestArchives, saveContestArchives, deleteContestArchive, ContestArchiveRecord } from './services/contestArchiveSync';
 
 
 
@@ -70,7 +71,7 @@ function DeferredMount({ children }: { children: React.ReactNode }) {
   );
 }
 
-interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; qsos?: QSO[]; }
+interface ContestLogRecord extends ContestArchiveRecord { qsos?: QSO[]; }
 interface LLOTAActivityLog { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string; qsos: QSO[]; }
 
 const QSO_BACKUP_DB = 'logbook-offline-qso';
@@ -155,6 +156,66 @@ function MainApp() {
     try { return JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; }
     catch { return []; }
   });
+  const contestSyncInFlight = useRef(false);
+  const contestSyncReady = useRef(false);
+  const syncContestArchives = async () => {
+    if (contestSyncInFlight.current || !localStorage.getItem('community_chat_identity_token')) return;
+    contestSyncInFlight.current = true;
+    try {
+      let localLogs: ContestLogRecord[] = [];
+      try { localLogs = JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
+      const pendingDeletes = (() => { try { return JSON.parse(localStorage.getItem('logbook_contest_log_tombstones') || '[]') as string[]; } catch { return []; } })();
+      const completedDeletes: string[] = [];
+      for (const id of pendingDeletes) {
+        try { await deleteContestArchive(id); completedDeletes.push(id); } catch (error) { console.warn('El borrado del log se sincronizará cuando vuelva la conexión:', error); }
+      }
+      if (completedDeletes.length) {
+        const remaining = pendingDeletes.filter((id) => !completedDeletes.includes(id));
+        localStorage.setItem('logbook_contest_log_tombstones', JSON.stringify(remaining));
+      }
+      const remoteLogs = await fetchContestArchives();
+      const byId = new Map<string, ContestLogRecord>();
+      for (const log of localLogs) byId.set(log.id, log);
+      for (const remote of remoteLogs) {
+        const local = byId.get(remote.id);
+        const localTime = new Date(local?.updatedAt || local?.finishedAt || 0).getTime();
+        const remoteTime = new Date(remote.updatedAt || remote.finishedAt || 0).getTime();
+        const deletedTime = remote.deletedAt ? new Date(remote.deletedAt).getTime() : 0;
+        if (deletedTime && deletedTime >= localTime) {
+          byId.delete(remote.id);
+        } else if (!local || remoteTime > localTime) {
+          byId.set(remote.id, remote as ContestLogRecord);
+        }
+      }
+      const merged = Array.from(byId.values()).filter((log) => !log.deletedAt);
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(merged));
+      setContestLogs(merged);
+      await saveContestArchives(merged as ContestArchiveRecord[]);
+      contestSyncReady.current = true;
+    } catch (error) {
+      console.warn('No se pudo sincronizar todavía el archivo de concursos:', error);
+    } finally {
+      contestSyncInFlight.current = false;
+    }
+  };
+  useEffect(() => {
+    void syncContestArchives();
+    const onResume = () => { if (!document.hidden) void syncContestArchives(); };
+    const onOnline = () => void syncContestArchives();
+    const interval = window.setInterval(() => { if (!document.hidden) void syncContestArchives(); }, 30000);
+    window.addEventListener('logbook-app-resumed', onResume);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('logbook-app-resumed', onResume);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+  useEffect(() => {
+    if (!contestSyncReady.current) return;
+    localStorage.setItem('logbook_contest_logs', JSON.stringify(contestLogs));
+    void saveContestArchives(contestLogs as ContestArchiveRecord[]).catch((error) => console.warn('No se pudo subir el cambio del archivo de concursos:', error));
+  }, [contestLogs]);
   const [llotaLogs, setLLOTALogs] = useState<LLOTAActivityLog[]>(() => { try { return JSON.parse(localStorage.getItem('logbook_llota_activity_logs') || '[]') as LLOTAActivityLog[]; } catch { return []; } });
   const handleFinishLLOTA = (log: Omit<LLOTAActivityLog, 'qsos'>): boolean => {
     const snapshot = qsos.filter(q => q.llotaActivityId === log.id).map(q => ({ ...q }));
@@ -180,7 +241,9 @@ function MainApp() {
       return false;
     }
 
-    const archivedLog: ContestLogRecord = { ...log, qsos: snapshot };
+    const stationCallsign = String(log.stationCallsign || snapshot[0]?.stationCallsign || getUserCallsign() || DEFAULT_CALLSIGN).trim().toUpperCase();
+    const stationType = log.stationType || (snapshot.some((q) => q.band === '11 metros') ? '11m' : 'ham');
+    const archivedLog: ContestLogRecord = { ...log, stationCallsign, stationType, updatedAt: new Date().toISOString(), deletedAt: null, qsos: snapshot };
     const updated = [archivedLog, ...contestLogs.filter((item) => item.id !== log.id)];
     try {
       // Persistir primero; solo después confirmar el cierre al formulario.
@@ -382,7 +445,7 @@ function MainApp() {
 
   const syncArchivedSnapshotsAfterQsoDeletion = (ids: string[]) => {
     const idSet = new Set(ids);
-    const nextContestLogs = contestLogs.map((log) => ({ ...log, qsos: log.qsos?.filter((q) => !idSet.has(q.id)) }));
+    const nextContestLogs = contestLogs.map((log) => ({ ...log, updatedAt: new Date().toISOString(), qsos: log.qsos?.filter((q) => !idSet.has(q.id)) }));
     const nextLLOTALogs = llotaLogs.map((log) => ({ ...log, qsos: log.qsos.filter((q) => !idSet.has(q.id)) }));
     try {
       localStorage.setItem('logbook_contest_logs', JSON.stringify(nextContestLogs));
@@ -433,8 +496,11 @@ function MainApp() {
     const updatedQSOs = qsos.filter((q) => !archivedIds.has(q.id) && !(q.contestLogId === id || (!q.contestLogId && q.contestLogName === log.name)));
     const updatedLogs = contestLogs.filter((item) => item.id !== id);
     try {
+      const pendingDeletes = (() => { try { return JSON.parse(localStorage.getItem('logbook_contest_log_tombstones') || '[]') as string[]; } catch { return []; } })();
+      localStorage.setItem('logbook_contest_log_tombstones', JSON.stringify([...new Set([...pendingDeletes, id])]));
       localStorage.setItem('logbook_contest_logs', JSON.stringify(updatedLogs));
       setContestLogs(updatedLogs);
+      void syncContestArchives();
       handleSaveQsos(updatedQSOs);
       const nextLLOTALogs = llotaLogs.map((item) => ({ ...item, qsos: item.qsos.filter((q) => !archivedIds.has(q.id)) }));
       localStorage.setItem('logbook_llota_activity_logs', JSON.stringify(nextLLOTALogs));
