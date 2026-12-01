@@ -104,6 +104,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setTime(converted.time);
     setTimeMode(nextMode);
     localStorage.setItem('logbook_contest_time_mode', nextMode);
+    setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, timeMode: nextMode } }));
+    if (contestMode) localStorage.setItem('logbook_contest_time_mode', nextMode);
   };
   // La banda seleccionada es temporal: cada nueva apertura comienza en 40 m,
   // aunque el último QSO guardado haya sido en 11 metros. Los datos del QSO
@@ -279,6 +281,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setContestSetupOpen(false);
     localStorage.setItem('logbook_contest_active', 'true');
     localStorage.setItem('logbook_contest_station_type', band === '11 metros' ? '11m' : 'ham');
+    localStorage.setItem('logbook_contest_band', band);
+    localStorage.setItem('logbook_contest_frequency', frequency);
+    localStorage.setItem('logbook_contest_mode', mode);
+    localStorage.setItem('logbook_contest_time_mode', timeMode);
     localStorage.setItem('logbook_contest_id', id);
     localStorage.setItem('logbook_contest_name', name);
     localStorage.setItem('logbook_contest_type', contestType);
@@ -311,6 +317,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     localStorage.setItem('logbook_contest_active', 'false');
     localStorage.removeItem('logbook_contest_id');
     localStorage.removeItem('logbook_contest_station_type');
+    localStorage.removeItem('logbook_contest_band');
+    localStorage.removeItem('logbook_contest_frequency');
+    localStorage.removeItem('logbook_contest_mode');
     localStorage.removeItem('logbook_contest_name');
     localStorage.removeItem('logbook_contest_type');
     window.alert(`Concurso «${log.name}» finalizado. Encontrarás el log en QSO GUARDADOS para exportarlo.`);
@@ -439,6 +448,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setBand(newBand);
     const found = HAM_BANDS.find((b) => b.name === newBand);
     if (found) setFrequency(found.defaultFreq);
+    setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, band: newBand, ...(found ? { frequency: found.defaultFreq } : {}) } }));
+    if (contestMode) {
+      localStorage.setItem('logbook_contest_band', newBand);
+      if (found) localStorage.setItem('logbook_contest_frequency', found.defaultFreq);
+    }
 
     const rootCallsign = getRegisteredStationIdentity();
     const rootIsHam = isAmateurRadioCallsign(rootCallsign);
@@ -479,6 +493,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   // Las señales RST se precargan siempre como 59, independientemente del modo.
   const handleModeChange = (newMode: string) => {
     setMode(newMode);
+    setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, mode: newMode } }));
+    if (contestMode) localStorage.setItem('logbook_contest_mode', newMode);
     if (!rstSent.trim()) setRstSent('59');
     if (!rstRcvd.trim()) setRstRcvd('59');
   };
@@ -1091,7 +1107,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               type="text"
               required
               value={frequency}
-              onChange={(e) => { setFrequency(e.target.value); setValidationError(''); }}
+              onChange={(e) => {
+                setFrequency(e.target.value);
+                setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, frequency: e.target.value } }));
+                if (contestMode) localStorage.setItem('logbook_contest_frequency', e.target.value);
+                setValidationError('');
+              }}
               placeholder={band === '11 metros' ? '27.125' : '7.120'}
               className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-amber-300 font-semibold focus:border-amber-400 focus:outline-hidden"
             />
