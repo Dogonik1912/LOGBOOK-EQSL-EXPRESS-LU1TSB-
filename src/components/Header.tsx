@@ -709,7 +709,9 @@ export const Header: React.FC<HeaderProps> = ({
           installId = crypto.randomUUID();
           localStorage.setItem('logbook_installation_id', installId);
         }
-        const { data, error } = await supabase.rpc('register_app_installation', { p_install_id: installId });
+        const { error: installationError } = await supabase.rpc('register_app_installation', { p_install_id: installId });
+        if (installationError) throw installationError;
+        const { data, error } = await supabase.rpc('count_unique_registered_community_users');
         if (error) throw error;
         const count = Number(data);
         if (!cancelled && Number.isFinite(count) && count >= 0) setAppUserCount(count);
