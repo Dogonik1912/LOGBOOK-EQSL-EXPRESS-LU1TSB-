@@ -54,16 +54,28 @@
       "destination": "/api/events?__route=sync"
     },
     {
+      "source": "/api/contest-archives",
+      "destination": "/api/events?__route=contest-archives"
+    },
+    {
+      "source": "/api/eqsl-share",
+      "destination": "/api/communications?__route=eqsl-share"
+    },
+    {
       "source": "/api/eqsl-inbox",
-      "destination": "/api/eqsl-share?__route=inbox"
+      "destination": "/api/communications?__route=eqsl-inbox"
+    },
+    {
+      "source": "/api/logbook-assistant",
+      "destination": "/api/communications?__route=assistant"
     },
     {
       "source": "/api/llota-references",
-      "destination": "/api/logbook-assistant?__route=llota-references"
+      "destination": "/api/communications?__route=llota-references"
     },
     {
-      "source": "/api/contest-archives",
-      "destination": "/api/events?__route=contest-archives"
+      "source": "/api/patent-share",
+      "destination": "/api/communications?__route=patent-share"
     }
   ]
 }

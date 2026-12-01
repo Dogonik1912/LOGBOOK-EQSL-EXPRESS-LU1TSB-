@@ -1,4 +1,4 @@
-import handleLLOTAReferences from '../lib/llota-references-handler.js';
+import handleLLOTAReferences from './llota-references-handler.js';
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_QUESTION_CHARS = 300;
 const MAX_ANSWER_CHARS = 300;
