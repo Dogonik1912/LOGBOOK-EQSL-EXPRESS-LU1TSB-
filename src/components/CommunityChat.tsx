@@ -450,7 +450,7 @@ export const CommunityChat: React.FC = () => {
         })();
       }
     };
-  }, [activeCallsign, callsign, identityToken, activeRoom]);
+  }, [activeCallsign, callsign, identityToken, activeRoom, accountIdentities]);
 
   // Load shared profile photos for the callsigns visible in the community chat.
   const profileCallsignKey = Array.from(new Set(messages.map((message) => message.callsign.trim().toUpperCase()).filter(Boolean))).join('|');
