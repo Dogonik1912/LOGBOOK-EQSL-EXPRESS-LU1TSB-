@@ -22,7 +22,7 @@ create index if not exists logbook_contest_archives_owner_updated_idx
 comment on table private.logbook_contest_archives is
   'Private per-account contest logs synchronized across LogBook devices through authenticated server API.';
 
-create or replace function private.logbook_contest_archives_list(p_owner_callsign text)
+create or replace function public.logbook_contest_archives_list(p_owner_callsign text)
 returns table (log_id text, station_callsign text, station_type text, payload jsonb, client_updated_at timestamptz, deleted_at timestamptz)
 language sql stable security invoker set search_path = public, private, pg_temp
 as $function$
@@ -64,9 +64,9 @@ begin
 end;
 $function$;
 
-revoke all on function private.logbook_contest_archives_list(text) from public, anon, authenticated;
+revoke all on function public.logbook_contest_archives_list(text) from public, anon, authenticated;
 revoke all on function public.logbook_contest_archive_upsert(text,text,text,text,jsonb,timestamptz) from public, anon, authenticated;
 revoke all on function public.logbook_contest_archive_delete(text,text) from public, anon, authenticated;
-grant execute on function private.logbook_contest_archives_list(text) to service_role;
+grant execute on function public.logbook_contest_archives_list(text) to service_role;
 grant execute on function public.logbook_contest_archive_upsert(text,text,text,text,jsonb,timestamptz) to service_role;
 grant execute on function public.logbook_contest_archive_delete(text,text) to service_role;
