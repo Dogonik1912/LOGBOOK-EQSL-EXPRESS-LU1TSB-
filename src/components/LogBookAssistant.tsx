@@ -301,9 +301,9 @@ export function LogBookAssistant({ section }: { section: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); speak("Hola, soy Mónica, ¿en qué puedo ayudarte?"); }} aria-label="Abrir asistencia de LogBook" title="Asistencia"
-        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-cyan-300/60 bg-slate-800 px-3 py-2 text-xs font-bold text-cyan-100 shadow-sm hover:bg-slate-700">
-        <Bot className="h-4 w-4" /> <span>ASISTENCIA</span>
+      <button type="button" onClick={() => { setOpen(true); speak("Hola, soy Mónica, ¿en qué puedo ayudarte?"); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
+        <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
       </button>
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
