@@ -7,8 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { QSO } from '../types';
 import { getFirma, getUserCallsign } from '../services/qrzService';
 import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
-import { resolveShareLanguage, translateShareText, type AppLanguage } from '../services/appLanguage';
-import { ShareLanguageSelector } from './ShareLanguageSelector';
+import { resolveShareLanguage, translateShareText } from '../services/appLanguage';
+
 import { InfoHelpButton } from './InfoHelpButton';
 import { LogBookAssistant } from './LogBookAssistant';
 import {
@@ -58,7 +58,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   onOpenReply,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
+
   const [selectedQsoIds, setSelectedQsoIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeLog, setActiveLog] = useState<'ham' | 'cb'>(() => is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? 'cb' : 'ham');
@@ -184,7 +184,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const handleShareQSOWhatsApp = async (qso: QSO) => {
     const callsign = localStorage.getItem('user_callsign') || 'LU1TSB';
     const firma = `73 cordiales de ${callsign}`;
-    const language = resolveShareLanguage(shareLanguage, qso.callsign);
+    const language = resolveShareLanguage('auto', qso.callsign);
     const sourceText = `📻 *QSO Confirmado con ${qso.callsign}*\n` +
       `📅 Fecha: ${qso.date} ${qso.time} UTC\n` +
       `📡 Banda: ${qso.band} (${qso.frequency} MHz) - Modo: ${qso.mode}\n` +
@@ -192,7 +192,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       (qso.grid ? `🌐 Grid: ${qso.grid}\n` : '') +
       (qso.llotaReference ? `🌊 LLOTA: ${qso.llotaReference}\n` : '') +
       `\n${firma}\nLogBook eQSL Express`;
-    setShareLanguage('auto');
     const text = await translateShareText(sourceText, language);
     const cleanPhone = qso.whatsapp ? qso.whatsapp.replace(/[^0-9]/g, '') : '';
     const url = cleanPhone
@@ -213,7 +212,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       return;
     }
 
-    const language = resolveShareLanguage(shareLanguage, qso.callsign);
+    const language = resolveShareLanguage('auto', qso.callsign);
     const sourceSubject = `eQSL de ${myCallsign} para ${qso.callsign} [${qso.band} ${qso.mode}]`;
     const sourceBody =
       `Estimado operador de ${qso.callsign},\n\n` +
@@ -227,7 +226,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       (qso.llotaReference ? `• LLOTA: ${qso.llotaReference}\n` : '') +
       `\n¡Gracias por el QSO y nos encontramos en las bandas!\n\n` +
       `${firma}`;
-    setShareLanguage('auto');
     const [translatedSubject, translatedBody] = await Promise.all([
       translateShareText(sourceSubject, language),
       translateShareText(sourceBody, language),
@@ -239,6 +237,35 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     if (mailWindow) mailWindow.location.href = mailto;
     else window.location.href = mailto;
     // Abrir el correo no confirma que el usuario haya enviado el mensaje.
+  };
+
+  // Compartir el archivo seleccionado como CSV adjunto cuando el dispositivo lo permita.
+  const handleShareArchive = async () => {
+    if (!exportQSOs.length) return;
+    const archiveName = selectedLLOTALog
+      ? `${selectedLLOTALog.name}_${selectedLLOTALog.reference}`
+      : selectedContestLog?.name || (activeLog === 'cb' ? 'Log_11_metros' : 'Log_radioaficion');
+    const columns = ['Indicativo', 'Fecha UTC', 'Hora UTC', 'Banda', 'Frecuencia MHz', 'Modo', 'RST enviado', 'RST recibido', 'Intercambio enviado', 'Intercambio recibido', 'País', 'Grid', 'Notas'];
+    const cell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+    const rows = exportQSOs.map((q) => [q.callsign, q.date, q.time, q.band, q.frequency, q.mode, q.rstSent || '59', q.rstRcvd || '59', q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes]);
+    const csv = '\\ufeff' + [columns, ...rows].map((row) => row.map(cell).join(',')).join('\\r\\n');
+    const safeName = archiveName.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const file = new File([csv], `${safeName}.csv`, { type: 'text/csv;charset=utf-8' });
+    const title = `LogBook · ${archiveName}`;
+    const summary = `${archiveName} · ${exportQSOs.length} QSO\nArchivo CSV generado desde LogBook eQSL Express.`;
+    try {
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title, text: summary, files: [file] });
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({ title, text: summary + '\\n\\n' + rows.map((row) => row.slice(0, 6).join(' | ')).join('\\n') });
+        return;
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(summary + '\\n\\n' + rows.map((row) => row.slice(0, 6).join(' | ')).join('\\n'))}`, '_blank', 'noopener,noreferrer');
   };
 
   // Exportar a ADIF estándar para LoTW / eQSL.cc
@@ -587,7 +614,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             ))}
           </select>
 
-          <div className="min-w-[220px]"><ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma al compartir QSO" autoLabel="🌐 Automático (según la SD/indicativo de cada QSO)" /></div>
           <div className="flex flex-col gap-1 min-w-[220px]"><label className="text-[11px] text-teal-300">Archivo independiente LLOTA</label><select value={selectedLLOTAId} onChange={e => { setSelectedLLOTAId(e.target.value); setSelectedContestLogName(''); }} className="rounded-lg border border-teal-500/50 bg-slate-950 px-2.5 py-1.5 text-xs text-teal-100"><option value="">Seleccionar log LLOTA…</option>{llotaLogs.map(log => <option key={log.id} value={log.id}>{log.name} · {log.reference} · {log.finishedAt.slice(0,10)}</option>)}</select></div>
           <input
             type="text"
@@ -602,6 +628,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           {!selectedContestLog && !selectedLLOTALog && <span className="text-xs text-slate-400">Exportación: registro completo por categoría.</span>}
           {(selectedContestLog || selectedLLOTALog) && onDeleteArchivedLog && <button type="button" onClick={handleDeleteCurrentArchive} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20"><Trash2 className="h-3.5 w-3.5" /> Borrar log completo</button>}
 
+          <button type="button" onClick={handleShareArchive} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg border border-emerald-500" title="Compartir el archivo seleccionado como CSV"><Share2 className="w-3.5 h-3.5" /> Compartir archivo</button>
           <button type="button" onClick={handleExportExcel} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">Descargar Excel (.xls)</button>
           <button type="button" onClick={handleExportCSV} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">Descargar CSV</button>
 
