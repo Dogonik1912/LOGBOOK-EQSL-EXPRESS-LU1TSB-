@@ -380,7 +380,7 @@ export const CommunityChat: React.FC = () => {
         Object.values(state).flat().forEach((entry) => {
           const clean = String(entry?.callsign || '').trim().toUpperCase();
           if (!clean) return;
-          const room = entry.room === '11m' ? '11m' : 'ham';
+          const room: 'ham' | '11m' = entry.room === '11m' ? '11m' : 'ham';
           const user = { callsign: clean, identityToken: entry.identityToken, room };
           allUnique.set(clean, user);
           if (room === activeRoom) roomUnique.set(clean, user);
