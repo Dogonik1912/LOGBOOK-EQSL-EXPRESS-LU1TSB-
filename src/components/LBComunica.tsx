@@ -480,10 +480,6 @@ export const LBComunica: React.FC = () => {
       setPttError('Diagnóstico copiado. Envíalo para revisar ambos dispositivos.');
     } catch { setPttError('No se pudo copiar el diagnóstico.'); }
   };
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushTestBusy, setPushTestBusy] = useState(false);
-  const [pushMessage, setPushMessage] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
   const [shareBusy, setShareBusy] = useState(false);
@@ -754,62 +750,6 @@ export const LBComunica: React.FC = () => {
     } finally {
       setRoomTxSaving(false);
     }
-  };
-
-  const pushPreferenceKey = () => 'lb_comunica_push_' + room + '_' + deviceToken;
-  const decodeVapidKey = (value: string) => {
-    const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
-    return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
-  };
-  const enablePush = async () => {
-    if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-      setPushMessage('Este entorno no admite avisos push. Abre LogBook en Chrome y usa la versión web/PWA, no el APK antiguo.');
-      return;
-    }
-    setPushBusy(true); setPushMessage('Solicitando permiso y registrando este dispositivo…');
-    try {
-      if (!deviceToken) throw new Error('No se pudo identificar este dispositivo. Cierra y vuelve a abrir la sala.');
-      if (Notification.permission === 'denied') throw new Error('Las notificaciones están bloqueadas en los permisos del navegador. Actívalas para LogBook y vuelve a intentarlo.');
-      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error('No autorizaste las notificaciones en este dispositivo.');
-      const registration = await navigator.serviceWorker.ready;
-      const existing = await registration.pushManager.getSubscription();
-      const keyData = await api('push_public_key');
-      if (!keyData.public_key) throw new Error('El servidor no tiene configurada la clave pública de notificaciones.');
-      const subscription = existing || await registration.pushManager.subscribe({
-        userVisibleOnly: true, applicationServerKey: decodeVapidKey(String(keyData.public_key)),
-      });
-      await api('push_subscribe', { subscription: subscription.toJSON() });
-      localStorage.setItem(pushPreferenceKey(), '1');
-      localStorage.setItem('lb_comunica_push_callsign_' + room, activeCallsign);
-      setPushEnabled(true);
-      setPushMessage('Avisos activados para esta sala. Pulsa «Probar aviso» para comprobar la recepción.');
-    } catch (error) {
-      setPushMessage(error instanceof Error ? error.message : 'No se pudieron activar los avisos.');
-    } finally { setPushBusy(false); }
-  };
-  const disablePush = async () => {
-    setPushBusy(true); setPushMessage('Desactivando avisos de esta sala…');
-    try {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
-      if (subscription) await api('push_unsubscribe', { endpoint: subscription.endpoint });
-      localStorage.removeItem(pushPreferenceKey());
-      setPushEnabled(false);
-      setPushMessage('Avisos desactivados para esta sala. La suscripción del navegador se conserva si la utiliza otra sala.');
-    } catch (error) {
-      setPushMessage(error instanceof Error ? error.message : 'No se pudieron desactivar los avisos.');
-    } finally { setPushBusy(false); }
-  };
-  const testPush = async () => {
-    setPushTestBusy(true); setPushMessage('Enviando una notificación de prueba a este dispositivo…');
-    try {
-      const result = await api('push_test');
-      setPushMessage(result.sent ? 'Prueba enviada. Comprueba las notificaciones de Android/navegador.' : 'El servidor no encontró una suscripción activa para esta sala.');
-    } catch (error) {
-      setPushMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
-    } finally { setPushTestBusy(false); }
   };
 
   const sendSignal = async (payload: Signal) => {
@@ -1727,17 +1667,6 @@ export const LBComunica: React.FC = () => {
             void api('consent_status').then((consent)=>{
               if (mounted && consent.accepted) localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
             }).catch(error=>console.warn('LB COMUNICACION consentimiento:',error));
-            void api('push_status').then((pushStatus)=>{
-              if (!mounted) return;
-              setPushEnabled(!!pushStatus.enabled);
-              if (pushStatus.enabled) {
-                localStorage.setItem(pushPreferenceKey(), '1');
-                setPushMessage('Avisos activos para esta sala en este dispositivo.');
-              } else {
-                localStorage.removeItem(pushPreferenceKey());
-                setPushMessage('Avisos desactivados para esta sala.');
-              }
-            }).catch(error=>console.warn('LB COMUNICACION avisos:',error));
           } catch (error) {
             if (mounted) {setConnection('error');setPttError(error instanceof Error?error.message:'No se pudo validar la identidad en la sala.');}
           }
@@ -2039,17 +1968,6 @@ export const LBComunica: React.FC = () => {
                     <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-emerald-100">Escuchar y transmitir en segundo plano</p><p className="text-[9px] text-slate-300">Con LogBook minimizada y el teléfono desbloqueado · {roomTitle}</p><p className="mt-1 text-[9px] text-amber-200">El servicio Android y el PTT flotante todavía están en preparación.</p></div>
                     <button type="button" disabled title="El componente Android aún no está conectado a las salas" className="shrink-0 rounded-full bg-slate-700 px-2.5 py-1.5 text-[10px] font-bold text-slate-300 opacity-80">En preparación</button>
                   </div>
-                  <div className="order-3 mt-1 flex w-full max-w-xs md:col-span-2 flex-wrap items-center justify-between gap-2 rounded-md border border-white/10 bg-black/35 px-2 py-1.5 text-left">
-                    <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold text-slate-200">Avisos push</p><p className="text-[9px] text-slate-400">Notificaciones de actividad · {roomTitle}</p></div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {pushEnabled&&<button type="button" disabled={pushTestBusy} onClick={()=>void testPush()} className="rounded-full bg-sky-700 px-2 py-1 text-[10px] font-bold text-white">{pushTestBusy?'…':'Probar aviso'}</button>}
-                      <button type="button" disabled={pushBusy} onClick={()=>void (pushEnabled?disablePush():enablePush())}
-                        className={'rounded-full px-2 py-1 text-[10px] font-bold '+(pushEnabled?'bg-emerald-700 text-white':'bg-slate-700 text-slate-100')}>
-                        {pushBusy?'…':pushEnabled?'Activados':'Activar'}
-                      </button>
-                    </div>
-                  </div>
-                  {pushMessage&&<p role="status" aria-live="polite" className="order-3 md:col-span-2 max-w-md text-[10px] text-sky-200">{pushMessage}</p>}
                   <p className="order-3 md:col-span-2 max-w-md text-[10px] text-slate-400">Un único transmisor por sala. Si está ocupada, PTT avisa «OCUPADO»; vuelve a pulsar cuando quede libre.</p>
                 </div>
                 <details open={historyOpen} onToggle={(e)=>setHistoryOpen(e.currentTarget.open)} className="md:col-start-1 md:row-start-1 md:min-h-0 md:overflow-y-auto rounded-xl border border-white/10 bg-slate-900/70">
