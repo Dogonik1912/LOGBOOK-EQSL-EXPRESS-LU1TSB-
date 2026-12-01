@@ -24,7 +24,9 @@ export function LogBookAssistant({ section }: { section: string }) {
   });
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [notice, setNotice] = useState('');
+  const avatarVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -132,6 +134,18 @@ export function LogBookAssistant({ section }: { section: string }) {
     if (open && typeof window !== 'undefined') window.speechSynthesis?.cancel();
   }, [open]);
 
+  useEffect(() => {
+    const video = avatarVideoRef.current;
+    if (!video) return;
+    if (open && isSpeaking) {
+      if (video.ended) video.currentTime = 0;
+      void video.play().catch(() => { /* El audio de Mónica sigue funcionando aunque el navegador bloquee el vídeo. */ });
+    } else {
+      video.pause();
+      if (video.currentTime > 0) video.currentTime = 0;
+    }
+  }, [open, isSpeaking]);
+
   const getFieldContext = () => {
     const active = document.activeElement as HTMLElement | null;
     if (!active || !['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return '';
@@ -140,9 +154,13 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const speak = (text: string) => {
+    setIsSpeaking(false);
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
     utterance.lang = language;
     utterance.rate = 0.96;
     const voices = window.speechSynthesis.getVoices();
@@ -309,9 +327,22 @@ export function LogBookAssistant({ section }: { section: string }) {
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className={`text-[10px] ${memorySyncStatus === "synced" ? "text-emerald-300" : memorySyncStatus === "syncing" ? "text-cyan-300" : "text-amber-300"}`}>{memorySyncStatus === "synced" ? "Memoria sincronizada entre dispositivos" : memorySyncStatus === "syncing" ? "Sincronizando memoria…" : "Memoria local · sincronización pendiente"}</p></div></div>
-            <button type="button" onClick={() => { setOpen(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => { setOpen(false); setIsSpeaking(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
+          <div className="flex flex-col items-center border-b border-slate-800 bg-slate-950 px-4 py-3">
+            <video
+              ref={avatarVideoRef}
+              src="/monica-speaking.mp4"
+              muted
+              playsInline
+              loop
+              preload="metadata"
+              aria-label="Animación de Mónica"
+              className="h-auto w-full max-w-[240px] rounded-xl border border-cyan-300/30 bg-slate-900 object-cover shadow-lg"
+            />
+            <p className={`mt-1 text-[10px] ${isSpeaking ? 'text-cyan-300' : 'text-slate-500'}`} aria-live="polite">{isSpeaking ? 'Mónica está hablando…' : 'Mónica'}</p>
+          </div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
             {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica, ¿en qué puedo ayudarte?</p>}
             {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
