@@ -19,10 +19,13 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var pendingBackgroundStart = false
     private var pendingWebPermission: PermissionRequest? = null
+    private var pendingLocationOrigin: String? = null
+    private var pendingLocationCallback: android.webkit.GeolocationPermissions.Callback? = null
     private val appUrl = "https://logbook-eqsl-express-lu-1-tsb.vercel.app/"
     private val trustedHost = "logbook-eqsl-express-lu-1-tsb.vercel.app"
     private val audioPermissionRequest = 6101
     private val overlayPermissionRequest = 6102
+    private val locationPermissionRequest = 6104
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +61,24 @@ class MainActivity : Activity() {
                     } else {
                         pendingWebPermission = request
                         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioPermissionRequest)
+                    }
+                }
+            }
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: android.webkit.GeolocationPermissions.Callback) {
+                runOnUiThread {
+                    val trusted = Uri.parse(origin).scheme == "https" && Uri.parse(origin).host == trustedHost
+                    if (!trusted) {
+                        callback.invoke(origin, false, false)
+                    } else if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        callback.invoke(origin, true, false)
+                    } else {
+                        pendingLocationOrigin = origin
+                        pendingLocationCallback = callback
+                        requestPermissions(
+                            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
+                            locationPermissionRequest
+                        )
                     }
                 }
             }
@@ -115,6 +136,16 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == locationPermissionRequest) {
+            val origin = pendingLocationOrigin
+            val callback = pendingLocationCallback
+            pendingLocationOrigin = null
+            pendingLocationCallback = null
+            val granted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (origin != null && callback != null) callback.invoke(origin, granted, false)
+            return
+        }
         if (requestCode == audioPermissionRequest) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             val webRequest = pendingWebPermission
