@@ -92,7 +92,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     ? selectedLLOTALog.qsos.filter((q) => q.llotaActivityId === selectedLLOTALog.id)
     : [];
   const exportQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog
-    ? (selectedContestLog.qsos?.length ? selectedContestLog.qsos : qsos.filter((q) => q.contestLogId === selectedContestLog.id || q.contestLogName === selectedContestLog.name))
+    ? (selectedContestLog.qsos?.length ? selectedContestLog.qsos : qsos.filter((q) => q.contestLogId === selectedContestLog.id || (!q.contestLogId && q.contestLogName === selectedContestLog.name)))
     : categoryQSOs;
   const logQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog ? exportQSOs : categoryQSOs;
   const visibleQSOs = logQSOs.filter((q) => {
