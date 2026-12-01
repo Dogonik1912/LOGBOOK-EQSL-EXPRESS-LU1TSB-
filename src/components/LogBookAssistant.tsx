@@ -196,7 +196,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     const matchingLanguage = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === lang);
-    const feminineNames = /\\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|katja|hedda|hazel|susan|eva|julia|female|woman)\\b/i;
+    const feminineNames = /\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|katja|hedda|hazel|susan|eva|julia|female|woman)\b/i;
     const selectedVoice = matchingLanguage.find(voice => feminineNames.test(voice.name))
       || matchingLanguage.find(voice => /female|femenin|woman/i.test(String((voice as any).gender || '')))
       || matchingLanguage.find(voice => voice.default)
