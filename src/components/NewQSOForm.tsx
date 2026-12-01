@@ -763,39 +763,49 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         </button>
       </div>
       {isExpanded && <div className="lb-qso-form-content p-5 sm:p-6 pt-0">
-      <div className="mb-3 rounded-xl border border-slate-700 bg-slate-950 p-3">
-        <div className="flex flex-nowrap items-center gap-4">
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-white cursor-pointer">
-            <input type="checkbox" checked={timeMode === 'LOCAL'} onChange={() => handleTimeModeChange('LOCAL')} className="h-4 w-4 accent-amber-500" /> LOCAL
-          </label>
-          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-white cursor-pointer">
-            <input type="checkbox" checked={timeMode === 'UTC'} onChange={() => handleTimeModeChange('UTC')} className="h-4 w-4 accent-amber-500" /> UTC
-          </label>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+          <button
+            type="button"
+            onClick={() => handleTimeModeChange('LOCAL')}
+            aria-pressed={timeMode === 'LOCAL'}
+            className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${timeMode === 'LOCAL' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+          >LOCAL</button>
+          <button
+            type="button"
+            onClick={() => handleTimeModeChange('UTC')}
+            aria-pressed={timeMode === 'UTC'}
+            className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${timeMode === 'UTC' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
+          >UTC</button>
         </div>
-      </div>
-      <div className="flex justify-end pb-3">
-        <button type="button" onClick={handleUpdateToCurrentUTC} className="flex items-center gap-1 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer" title="Sincronizar a hora UTC actual">
-          <RefreshCw className="w-3.5 h-3.5" /> Hora UTC actual
+        <button
+          type="button"
+          onClick={handleUpdateToCurrentUTC}
+          aria-label="Actualizar a la hora actual"
+          className="inline-flex items-center justify-center rounded-lg bg-slate-800 px-2 py-1.5 text-slate-300 transition-colors hover:bg-slate-700"
+          title={timeMode === 'UTC' ? 'Actualizar a la hora UTC actual' : 'Actualizar a la hora local actual'}
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
         </button>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Banda rápida selector */}
-        <div className="flex flex-wrap items-center gap-1.5 pb-1">
-          <span className="text-xs font-semibold text-slate-400 mr-1">Banda:</span>
-          {HAM_BANDS.map((b) => (
-            <button
-              key={b.name}
-              type="button"
-              onClick={() => handleBandChange(b.name)}
-              className={`px-2.5 py-1 text-xs font-mono font-medium rounded-md transition-all cursor-pointer ${
-                band === b.name
-                  ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white'
-              }`}
+        {/* Selector desplegable de banda */}
+        <div className="pb-1">
+          <label className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300">
+            <span>Banda</span>
+            <select
+              aria-label="Banda"
+              value={band}
+              onChange={(event) => handleBandChange(event.target.value)}
+              className="min-w-0 max-w-[210px] cursor-pointer border-0 bg-transparent pr-5 text-sm font-bold text-white outline-none"
             >
-              {b.name === '11 metros' ? '11m' : b.name}
-            </button>
-          ))}
+              {HAM_BANDS.map((b) => (
+                <option key={b.name} value={b.name} className="bg-slate-900 text-white">
+                  {b.name === '11 metros' ? '11m' : b.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         {band !== '11 metros' && showHamStationCallsignPrompt && !hasSavedHamStationCallsign && (
