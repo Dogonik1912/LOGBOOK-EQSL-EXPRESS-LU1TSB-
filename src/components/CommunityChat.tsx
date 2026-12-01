@@ -209,14 +209,11 @@ export const CommunityChat: React.FC = () => {
     const messageRoom = message.room_key || (is11MeterStationIdentifier(message.callsign) ? '11m' : 'ham');
     return messageRoom === activeRoom;
   });
-  // El roster depende de todas las identidades vinculadas a la cuenta, no de la sala activa.
-  // Una cuenta dual ve ambas modalidades; una cuenta simple solo ve su propia modalidad.
-  const visibleOnlineUsers = onlineUsers.filter((user) => {
-    const allowedRooms = new Set(accountIdentities.length
-      ? accountIdentities.map((item) => item.identity_type)
-      : [activeRoom]);
-    return allowedRooms.has(user.room || (is11MeterStationIdentifier(user.callsign) ? '11m' : 'ham'));
-  });
+  // Cada usuario ve únicamente la lista de la identidad que está utilizando ahora.
+  // Tener ambas identidades vinculadas no habilita la visualización simultánea de ambas salas.
+  const visibleOnlineUsers = onlineUsers.filter((user) =>
+    (user.room || (is11MeterStationIdentifier(user.callsign) ? '11m' : 'ham')) === activeRoom
+  );
 
   useEffect(() => {
     const onRoomChanged = (event: Event) => {
@@ -380,12 +377,12 @@ export const CommunityChat: React.FC = () => {
       });
       presenceChannel = channel;
 
-      const ownIdentities: PresenceIdentity[] = accountIdentities.length
-        ? accountIdentities.map((item) => ({
-            callsign: item.callsign.trim().toUpperCase(),
-            room: item.identity_type,
-          })).filter((item) => Boolean(item.callsign))
-        : [{ callsign: (activeCallsign || callsign).trim().toUpperCase(), room: activeRoom }];
+      // Publicar exclusivamente la identidad activa; nunca anunciar todas las identidades
+      // vinculadas. Así los demás dispositivos la retiran de la sala anterior al cambiar.
+      const activePresenceIdentity: PresenceIdentity = {
+        callsign: (activeCallsign || callsign).trim().toUpperCase(),
+        room: activeRoom,
+      };
 
       const refreshOnlineUsers = () => {
         if (!active) return;
@@ -404,15 +401,11 @@ export const CommunityChat: React.FC = () => {
             const personKey = String(entry.identityToken || presenceKey || entry.callsign || '').trim();
             if (personKey) uniqueOnlinePeople.add(personKey);
 
-            const advertised = Array.isArray(entry.identities) && entry.identities.length
-              ? entry.identities
-              : [{ callsign: entry.callsign, room: entry.room }];
-            advertised.forEach((identity) => {
-              const clean = String(identity?.callsign || '').trim().toUpperCase();
-              if (!clean) return;
-              const room: 'ham' | '11m' = identity.room === '11m' || identity.identity_type === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
-              allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
-            });
+            // Cada estado de presencia contiene una sola identidad activa.
+            const clean = String(entry.callsign || '').trim().toUpperCase();
+            if (!clean) return;
+            const room: 'ham' | '11m' = entry.room === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
+            allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
           });
         });
         const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
@@ -428,7 +421,7 @@ export const CommunityChat: React.FC = () => {
           callsign: (activeCallsign || callsign).trim().toUpperCase(),
           identityToken,
           room: activeRoom,
-          identities: ownIdentities,
+          identities: [activePresenceIdentity],
         }).then(refreshOnlineUsers).catch(() => {});
       };
       window.addEventListener('logbook-app-resumed', resumeHandler);
@@ -440,7 +433,7 @@ export const CommunityChat: React.FC = () => {
         .on('presence', { event: 'leave' }, refreshOnlineUsers)
         .subscribe(async (status) => {
           if (status === 'SUBSCRIBED' && active) {
-            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom, identities: ownIdentities });
+            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom, identities: [activePresenceIdentity] });
             refreshOnlineUsers();
           }
         });
