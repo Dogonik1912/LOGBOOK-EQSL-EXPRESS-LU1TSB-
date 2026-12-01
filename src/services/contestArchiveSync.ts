@@ -28,16 +28,20 @@ async function request<T>(method: 'GET' | 'POST', body?: Record<string, unknown>
   return result as T;
 }
 
-export async function fetchContestArchives(): Promise<ContestArchiveRecord[]> {
-  const result = await request<{ ok: boolean; logs: ContestArchiveRecord[] }>('GET');
-  return Array.isArray(result.logs) ? result.logs : [];
+export async function fetchContestArchives(): Promise<{ ownerCallsign: string; logs: ContestArchiveRecord[] }> {
+  const result = await request<{ ok: boolean; ownerCallsign: string; logs: ContestArchiveRecord[] }>('GET');
+  return { ownerCallsign: String(result.ownerCallsign || '').trim().toUpperCase(), logs: Array.isArray(result.logs) ? result.logs : [] };
 }
 
 export async function saveContestArchives(logs: ContestArchiveRecord[]): Promise<void> {
   if (!logs.length) return;
-  await request<{ ok: boolean; saved: number; skipped: number }>('POST', { action: 'upsert', logs });
+  const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+  if (!ownerCallsign) throw new Error('No se pudo identificar la cuenta dueña del archivo de concursos.');
+  await request<{ ok: boolean; saved: number; skipped: number }>('POST', { action: 'upsert', ownerCallsign, logs });
 }
 
 export async function deleteContestArchive(id: string): Promise<void> {
-  await request<{ ok: boolean; deletedAt: string }>('POST', { action: 'delete', id });
+  const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+  if (!ownerCallsign) throw new Error('No se pudo identificar la cuenta dueña del archivo de concursos.');
+  await request<{ ok: boolean; deletedAt: string | null }>('POST', { action: 'delete', id, ownerCallsign });
 }
