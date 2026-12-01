@@ -778,36 +778,6 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           <RefreshCw className="w-3.5 h-3.5" /> Hora UTC actual
         </button>
       </div>
-      <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
-        <summary className="cursor-pointer list-none text-sm font-semibold text-white">Modo concurso {contestMode ? `· Activo: ${contestLogName}` : ' - Configurar log'}</summary>
-        {contestSetupOpen && !contestMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-800 p-3">
-          <div>
-            <label className="block text-xs text-slate-300 mb-1">Nombre del log</label>
-            <input value={contestLogName} onChange={(e) => { setContestLogName(e.target.value); localStorage.setItem('logbook_contest_name', e.target.value); }} placeholder="Ej. CQ WW SSB 2026" className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
-          </div>
-          <div>
-            <label className="block text-xs text-slate-300 mb-1">Tipo / plantilla de concurso</label>
-            <select value={contestType} onChange={(e) => { setContestType(e.target.value); localStorage.setItem('logbook_contest_type', e.target.value); }} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
-              <option value="GENERIC">Cabrillo genérico 3.0</option>
-              <option value="CQ-WW">CQ World Wide DX</option>
-              <option value="CQ-WPX">CQ WPX</option>
-              <option value="ARRL-FIELD-DAY">ARRL Field Day</option>
-              <option value="ARRL-SS">ARRL Sweepstakes</option>
-              <option value="ADIF">ADIF</option>
-              <option value="EDI">EDI (concursos VHF/UHF)</option>
-            </select>
-          </div>
-          <div className="sm:col-span-2 flex justify-end">
-            <button type="button" onClick={beginContest} disabled={!contestLogName.trim()} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">Guardar y activar concurso</button>
-          </div>
-        </div>}
-        {contestMode && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <p className="text-xs text-amber-300">Concurso activo: {contestLogName}. Los próximos QSO se vincularán a este log.</p>
-          <button type="button" onClick={finishContest} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-sm font-bold text-white">Finalizar concurso y guardar log</button>
-        </div>}
-        {!contestMode && !contestSetupOpen && <p className="text-xs text-slate-400">Abrí este apartado para configurar el log de concurso.</p>}
-        {!contestMode && <div className="flex justify-end border-t border-slate-800 pt-3"><button type="button" className="lb-disclosure-close" onClick={(event) => { const panel = event.currentTarget.closest('details'); if (panel) panel.open = false; setContestSetupOpen(false); }}>CERRAR</button></div>}
-      </details>
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Banda rápida selector */}
         <div className="flex flex-wrap items-center gap-1.5 pb-1">
@@ -994,35 +964,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </div>
         </div>
 
-        {band !== '11 metros' && <details className="rounded-xl border border-teal-500/30 bg-teal-950/20 p-3 space-y-2" open={Boolean(selectedLLOTAReference)}>
-        <summary className="cursor-pointer list-none text-xs font-bold uppercase tracking-wider text-teal-200">Actividad LLOTA {selectedLLOTAReference ? `· ${selectedLLOTAReference.code}` : '· Opcional'}</summary>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-teal-200">Seleccioná una referencia oficial para iniciar la actividad.</span>
-            <a href="https://llota.app/referencias.html" target="_blank" rel="noreferrer" className="text-[11px] text-teal-300 underline">Catálogo oficial</a>
-          </div>
-          {selectedLLOTAReference ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-400/40 bg-slate-950 px-3 py-2">
-              <div className="min-w-0">
-                <div className="font-mono text-sm font-bold text-teal-200">{selectedLLOTAReference.code}</div>
-                <div className="text-xs text-slate-300">{selectedLLOTAReference.name}{selectedLLOTAReference.country ? ` · ${selectedLLOTAReference.country}` : ''}</div>
-              </div>
-              <button type="button" onClick={() => { const active = selectedLLOTAReference; if (!active) return; const ok = onFinishLLOTA({ id: active.activityId, name: active.name, reference: active.code, activityType: 'LLOTA', startedAt: active.startedAt, finishedAt: new Date().toISOString() }); if (ok) setSelectedLLOTAReference(null); }} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Finalizar y archivar</button>
-            </div>
-          ) : <>
-            <input type="search" value={llotaSearch} onChange={(e) => handleLLOTAReferenceInput(e.target.value)} placeholder="Pegá o escribí el código LLOTA o buscá por lugar…" autoComplete="off" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none" />
-            {llotaLoading && <p className="text-xs text-slate-400">Cargando referencias oficiales de LLOTA…</p>}
-            {!llotaLoading && llotaLoadError && <p role="status" className="text-xs text-amber-300">{llotaLoadError}</p>}
-            {!llotaLoading && !llotaLoadError && llotaSearch.trim().length < 2 && <p className="text-xs text-slate-400">Escribí al menos 2 caracteres para buscar en el catálogo mundial oficial ({llotaReferences.length.toLocaleString()} referencias).</p>}
-            {filteredLLOTAReferences.length > 0 && <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-700 bg-slate-950">
-              {filteredLLOTAReferences.map((reference) => <button key={reference.code} type="button" onClick={() => { setSelectedLLOTAReference({ ...reference, activityId: `llota-${reference.code}-${Date.now()}`, startedAt: new Date().toISOString() }); setLLOTAsearch(''); }} className="block w-full border-b border-slate-800 px-3 py-2 text-left last:border-b-0 hover:bg-teal-900/40">
-                <span className="block font-mono text-xs font-bold text-teal-200">{reference.code}</span>
-                <span className="block text-xs text-slate-200">{reference.name || 'Referencia LLOTA'}{reference.country ? ` · ${reference.country}` : ''}</span>
-              </button>)}
-            </div>}
-            {!llotaLoading && !llotaLoadError && llotaSearch.trim().length >= 2 && filteredLLOTAReferences.length === 0 && <p className="text-xs text-slate-400">No hay coincidencias en el catálogo oficial. Revisá el código o consultá la página de LLOTA.</p>}
-          </>}
-          <p className="text-[11px] text-slate-500">La referencia queda seleccionada para los próximos QSO, incluso al cambiar de banda o salir de la app. Cada contacto guarda una copia propia. Usá «Quitar» para desactivarla cuando quieras cargar contactos sin referencia.</p>
-        </details>}
+
         {/* Los datos adicionales se ocultan durante el concurso: quedan los datos esenciales y los dos intercambios. */}
         {!contestMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
           <div>
@@ -1096,6 +1038,67 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             GUARDAR QSO Y ENVIAR eQSL
           </button>
         </div>
+
+        {/* Controles opcionales al final del formulario: no se altera su lógica ni sus estados. */}
+              <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
+                <summary className="cursor-pointer list-none text-sm font-semibold text-white">Modo concurso {contestMode ? `· Activo: ${contestLogName}` : ' - Configurar log'}</summary>
+                {contestSetupOpen && !contestMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-800 p-3">
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Nombre del log</label>
+                    <input value={contestLogName} onChange={(e) => { setContestLogName(e.target.value); localStorage.setItem('logbook_contest_name', e.target.value); }} placeholder="Ej. CQ WW SSB 2026" className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Tipo / plantilla de concurso</label>
+                    <select value={contestType} onChange={(e) => { setContestType(e.target.value); localStorage.setItem('logbook_contest_type', e.target.value); }} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
+                      <option value="GENERIC">Cabrillo genérico 3.0</option>
+                      <option value="CQ-WW">CQ World Wide DX</option>
+                      <option value="CQ-WPX">CQ WPX</option>
+                      <option value="ARRL-FIELD-DAY">ARRL Field Day</option>
+                      <option value="ARRL-SS">ARRL Sweepstakes</option>
+                      <option value="ADIF">ADIF</option>
+                      <option value="EDI">EDI (concursos VHF/UHF)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2 flex justify-end">
+                    <button type="button" onClick={beginContest} disabled={!contestLogName.trim()} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">Guardar y activar concurso</button>
+                  </div>
+                </div>}
+                {contestMode && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <p className="text-xs text-amber-300">Concurso activo: {contestLogName}. Los próximos QSO se vincularán a este log.</p>
+                  <button type="button" onClick={finishContest} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-sm font-bold text-white">Finalizar concurso y guardar log</button>
+                </div>}
+                {!contestMode && !contestSetupOpen && <p className="text-xs text-slate-400">Abrí este apartado para configurar el log de concurso.</p>}
+                {!contestMode && <div className="flex justify-end border-t border-slate-800 pt-3"><button type="button" className="lb-disclosure-close" onClick={(event) => { const panel = event.currentTarget.closest('details'); if (panel) panel.open = false; setContestSetupOpen(false); }}>CERRAR</button></div>}
+              </details>
+                {band !== '11 metros' && <details className="rounded-xl border border-teal-500/30 bg-teal-950/20 p-3 space-y-2" open={Boolean(selectedLLOTAReference)}>
+                <summary className="cursor-pointer list-none text-xs font-bold uppercase tracking-wider text-teal-200">Actividad LLOTA {selectedLLOTAReference ? `· ${selectedLLOTAReference.code}` : '· Opcional'}</summary>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-teal-200">Seleccioná una referencia oficial para iniciar la actividad.</span>
+                    <a href="https://llota.app/referencias.html" target="_blank" rel="noreferrer" className="text-[11px] text-teal-300 underline">Catálogo oficial</a>
+                  </div>
+                  {selectedLLOTAReference ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-400/40 bg-slate-950 px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="font-mono text-sm font-bold text-teal-200">{selectedLLOTAReference.code}</div>
+                        <div className="text-xs text-slate-300">{selectedLLOTAReference.name}{selectedLLOTAReference.country ? ` · ${selectedLLOTAReference.country}` : ''}</div>
+                      </div>
+                      <button type="button" onClick={() => { const active = selectedLLOTAReference; if (!active) return; const ok = onFinishLLOTA({ id: active.activityId, name: active.name, reference: active.code, activityType: 'LLOTA', startedAt: active.startedAt, finishedAt: new Date().toISOString() }); if (ok) setSelectedLLOTAReference(null); }} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Finalizar y archivar</button>
+                    </div>
+                  ) : <>
+                    <input type="search" value={llotaSearch} onChange={(e) => handleLLOTAReferenceInput(e.target.value)} placeholder="Pegá o escribí el código LLOTA o buscá por lugar…" autoComplete="off" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none" />
+                    {llotaLoading && <p className="text-xs text-slate-400">Cargando referencias oficiales de LLOTA…</p>}
+                    {!llotaLoading && llotaLoadError && <p role="status" className="text-xs text-amber-300">{llotaLoadError}</p>}
+                    {!llotaLoading && !llotaLoadError && llotaSearch.trim().length < 2 && <p className="text-xs text-slate-400">Escribí al menos 2 caracteres para buscar en el catálogo mundial oficial ({llotaReferences.length.toLocaleString()} referencias).</p>}
+                    {filteredLLOTAReferences.length > 0 && <div className="max-h-52 overflow-y-auto rounded-lg border border-slate-700 bg-slate-950">
+                      {filteredLLOTAReferences.map((reference) => <button key={reference.code} type="button" onClick={() => { setSelectedLLOTAReference({ ...reference, activityId: `llota-${reference.code}-${Date.now()}`, startedAt: new Date().toISOString() }); setLLOTAsearch(''); }} className="block w-full border-b border-slate-800 px-3 py-2 text-left last:border-b-0 hover:bg-teal-900/40">
+                        <span className="block font-mono text-xs font-bold text-teal-200">{reference.code}</span>
+                        <span className="block text-xs text-slate-200">{reference.name || 'Referencia LLOTA'}{reference.country ? ` · ${reference.country}` : ''}</span>
+                      </button>)}
+                    </div>}
+                    {!llotaLoading && !llotaLoadError && llotaSearch.trim().length >= 2 && filteredLLOTAReferences.length === 0 && <p className="text-xs text-slate-400">No hay coincidencias en el catálogo oficial. Revisá el código o consultá la página de LLOTA.</p>}
+                  </>}
+                  <p className="text-[11px] text-slate-500">La referencia queda seleccionada para los próximos QSO, incluso al cambiar de banda o salir de la app. Cada contacto guarda una copia propia. Usá «Quitar» para desactivarla cuando quieras cargar contactos sin referencia.</p>
+                </details>}
       </form>
       <div className="lb-panel-close-row mt-4 flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
         <LogBookAssistant section="Libro de Guardia" />
