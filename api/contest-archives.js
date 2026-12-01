@@ -106,7 +106,7 @@ export default async function handler(req, res) {
     if (action === 'upsert') {
       const input = Array.isArray(req.body?.logs) ? req.body.logs.slice(0, 100) : [];
       const bytes = Buffer.byteLength(JSON.stringify(input), 'utf8');
-      if (bytes > 1500000) return json(res, 413, { error: 'El lote de logs supera el tamaño permitido.' });
+      if (bytes > 3500000) return json(res, 413, { error: 'El lote de logs supera el tamaño permitido.' });
       const rows = input.map(log => normalizeLog(log, owner, allowed));
       let saved = 0, skipped = 0;
       for (const row of rows) {
