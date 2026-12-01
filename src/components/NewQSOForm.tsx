@@ -314,7 +314,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const log = contestLogs.find((item) => item.id === logId);
     if (!log) return;
     const saved = log.config && typeof log.config === 'object' ? log.config as Partial<ContestConfig> : {};
-    const stationType = log.stationType || (log.qsos?.some((q) => q.band === '11 metros') ? '11m' : 'ham');
+    const stationType = log.stationType || (log.stationCallsign && is11MeterStationIdentifier(log.stationCallsign) ? '11m' : log.qsos?.some((q) => q.band === '11 metros' || q.band === '11m' || (Number(String(q.frequency || '').replace(',', '.')) >= 26.965 && Number(String(q.frequency || '').replace(',', '.')) <= 27.999)) ? '11m' : 'ham');
     const fallbackBand = stationType === '11m' ? '11 metros' : '40m';
     const restoredBand = saved.qsoDefaults?.band && (saved.qsoDefaults.band === '11 metros') === (stationType === '11m')
       ? saved.qsoDefaults.band
