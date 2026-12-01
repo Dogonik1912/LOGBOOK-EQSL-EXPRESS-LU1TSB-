@@ -139,6 +139,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   };
 
   const redeemDeviceRecoveryCode = async () => {
+    setRedeemCodeStatus('Preparando la validación del código…');
     const clean = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || callsign).trim().toUpperCase();
     if (!supabase || !clean) {
       setRedeemCodeStatus('No se encontró la señal distintiva verificada en esta PC.');
@@ -165,7 +166,12 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         p_code: code,
         p_new_token: token,
       });
-      if (error || !data?.ok) {
+      if (error) {
+        console.error('Error RPC al validar el código de recuperación:', error);
+        setRedeemCodeStatus('No se pudo contactar con el servicio de vinculación: ' + error.message);
+        return;
+      }
+      if (!data?.ok) {
         const reason = String(data?.reason || '');
         setRedeemCodeStatus(reason === 'expired_or_invalid'
           ? 'El código venció o ya no es válido. Generá uno nuevo desde el teléfono.'
@@ -175,7 +181,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               ? 'Esta identidad de navegador ya está vinculada a otro indicativo.'
               : reason === 'device_state'
                 ? 'El registro de dispositivos necesita revisión. No se modificó la sesión de esta PC.'
-                : 'No se pudo vincular la PC. Verificá la conexión e intentá nuevamente.');
+                : 'El servidor no pudo vincular la PC. Motivo: ' + (reason || 'sin detalle')); 
         return;
       }
       const { data: resolvedCall, error: resolveError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
@@ -191,7 +197,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       onUpdate();
     } catch (failure) {
       console.error('Error al vincular esta PC con el código del teléfono:', failure);
-      setRedeemCodeStatus('No se pudo guardar la identidad en esta PC. Volvé a intentar con el mismo código.');
+      const detail = failure instanceof Error ? failure.message : String(failure || 'error desconocido');
+      setRedeemCodeStatus('No se pudo guardar la identidad en esta PC: ' + detail);
     } finally {
       setRedeemCodeBusy(false);
     }
@@ -789,7 +796,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
           
 
-          {isVerifiedCallsign && isDesktopBrowser && (
+          {isDesktopBrowser && (
             <section className="overflow-hidden rounded-xl border border-cyan-500/35 bg-cyan-950/20" aria-labelledby="redeem-device-recovery-title">
               <div className="space-y-3 p-3.5">
                 <div>
@@ -807,7 +814,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                   placeholder="8 caracteres"
                   className="w-full rounded-lg border border-cyan-400/40 bg-slate-950 px-3 py-3 text-center font-mono text-xl font-black tracking-[0.25em] uppercase text-white outline-none focus:border-cyan-300"
                 />
-                <button type="button" onClick={() => { void redeemDeviceRecoveryCode(); }} disabled={redeemCodeBusy || redeemCodeInput.length !== 8} className="w-full rounded-lg bg-cyan-400 px-3 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50">
+                <button type="button" onClick={() => { void redeemDeviceRecoveryCode(); }} disabled={redeemCodeBusy} className="w-full rounded-lg bg-cyan-400 px-3 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50">
                   {redeemCodeBusy ? 'Vinculando esta PC…' : 'Vincular esta PC'}
                 </button>
                 {redeemCodeStatus && <p role="status" className="text-xs leading-relaxed text-cyan-100">{redeemCodeStatus}</p>}
