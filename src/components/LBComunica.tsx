@@ -1377,24 +1377,44 @@ export const LBComunica: React.FC = () => {
 
   const requestTurn = async () => {
     if (connection!=='connected' || talkingRef.current || beginningRef.current || pttActionRef.current) return;
-    const hasAuthenticatedTurn = iceServersRef.current.some((server: RTCIceServer) => {
-      const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
-      return !!server?.username && !!server?.credential
-        && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
-    });
-    if (!hasAuthenticatedTurn) {
-      setPttError(iceConfigFailureRef.current === 'identity_mismatch'
-        ? 'Esta PC no tiene sincronizada la identidad de tu cuenta. Recuperá la identidad desde el otro dispositivo y volvé a entrar a la sala.'
-        : 'No se pudo preparar TURN para esta sala. Cierra y vuelve a abrir la comunicación para reintentar.');
-      return;
-    }
-    lbAudioDiag('ptt-press',{room,callsign:activeCallsign,connection});
+    // Bloquear desde el primer toque: SUBSCRIBED puede habilitar la sala unos milisegundos
+    // antes de que termine la consulta ICE inicial. En ese caso, recuperar TURN aquí mismo.
     pttActionRef.current = true;
-    pttIntentRef.current = true;
-    turnCancelledRef.current = false;
     setPttPending(true);
     setPttError('');
+    lbAudioDiag('ptt-press',{room,callsign:activeCallsign,connection});
     try {
+      let hasAuthenticatedTurn = iceServersRef.current.some((server: RTCIceServer) => {
+        const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+        return !!server?.username && !!server?.credential
+          && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
+      });
+      if (!hasAuthenticatedTurn) {
+        lbAudioDiag('ptt-ice-refresh-start',{room,callsign:activeCallsign,previousFailure:iceConfigFailureRef.current||null});
+        const iceConfig = await api('ice');
+        const suppliedServers = Array.isArray(iceConfig.iceServers) ? iceConfig.iceServers : [];
+        const turnServers = suppliedServers.filter((server: RTCIceServer) => {
+          const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+          return !!server?.username && !!server?.credential
+            && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
+        });
+        if (!turnServers.length) throw new Error('El servidor no devolvió credenciales TURN válidas para esta identidad.');
+        const stunServers = suppliedServers.filter((server: RTCIceServer) => {
+          const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+          return urls.some((value: unknown) => typeof value === 'string' && /^stuns?:/i.test(value));
+        });
+        iceServersRef.current = [...stunServers, ...turnServers];
+        const expiry = iceConfig.expiresAt ? Date.parse(iceConfig.expiresAt) : NaN;
+        iceServersExpiresAtRef.current = Number.isFinite(expiry) ? expiry : null;
+        iceConfigFailureRef.current = '';
+        hasAuthenticatedTurn = true;
+        lbAudioDiag('ptt-ice-refresh-success',{room,callsign:activeCallsign,turnServerCount:turnServers.length,stunServerCount:stunServers.length});
+      }
+      if (!hasAuthenticatedTurn) throw new Error(iceConfigFailureRef.current === 'identity_mismatch'
+        ? 'Esta identidad no está sincronizada con el servidor. Actualiza la identidad de este dispositivo y vuelve a intentarlo.'
+        : 'No se pudieron obtener credenciales TURN para esta sala.');
+      pttIntentRef.current = true;
+      turnCancelledRef.current = false;
       const result = await queueAction('request');
       if (result.status === 'occupied') {
         pttIntentRef.current = false;
@@ -1412,12 +1432,12 @@ export const LBComunica: React.FC = () => {
       }
     } catch (error) {
       pttIntentRef.current = false;
+      turnCancelledRef.current = true;
       setPttError(error instanceof Error ? error.message : 'No se pudo solicitar turno.');
+      lbAudioDiag('ptt-request-failed',{room,callsign:activeCallsign,error:String(error)});
       try { await api('queue',{queue_action:'cancel'}); } catch {}
     } finally {
       pttActionRef.current = false;
-      // Si el servidor ya concedió el turno, beginAudio mantiene el estado de activación
-      // hasta que el micrófono esté realmente transmitiendo. Si quedó en cola/error, se libera aquí.
       if (!beginningRef.current) setPttPending(false);
     }
   };
