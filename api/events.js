@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import handleContestArchives from '../lib/contest-archives-handler.js';
+import handleEventsSync from '../lib/events-sync-handler.js';
 
 const json = (res, status, body) => res.status(status).json(body);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -205,6 +206,7 @@ function deduplicateEvents(events) {
 }
 
 export default async function handler(req, res) {
+  if (String(req.query?.__route || '') === 'sync') return handleEventsSync(req, res);
   if (String(req.query?.__route || '') === 'contest-archives') return handleContestArchives(req, res);
   res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -50,6 +50,18 @@
   },
   "rewrites": [
     {
+      "source": "/api/events-sync",
+      "destination": "/api/events?__route=sync"
+    },
+    {
+      "source": "/api/eqsl-inbox",
+      "destination": "/api/eqsl-share?__route=inbox"
+    },
+    {
+      "source": "/api/llota-references",
+      "destination": "/api/logbook-assistant?__route=llota-references"
+    },
+    {
       "source": "/api/contest-archives",
       "destination": "/api/events?__route=contest-archives"
     }

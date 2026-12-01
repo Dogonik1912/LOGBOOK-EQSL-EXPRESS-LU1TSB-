@@ -1,3 +1,4 @@
+import handleLLOTAReferences from '../lib/llota-references-handler.js';
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_QUESTION_CHARS = 300;
 const MAX_ANSWER_CHARS = 300;
@@ -130,6 +131,7 @@ function outOfScopeReply(language: string): string {
 }
 
 export default async function handler(req: any, res: any) {
+  if (String(req.query?.__route || '') === 'llota-references') return handleLLOTAReferences(req, res);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method !== 'POST') {

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import handleEqslInbox from '../lib/eqsl-inbox-handler.js';
 
 // eQSL share objects are stored in the private Supabase Storage bucket.
 const BUCKET = 'eqsl-private';
@@ -76,6 +77,7 @@ function validateCard(body) {
 }
 
 export default async function handler(req, res) {
+  if (String(req.query?.__route || '') === 'inbox') return handleEqslInbox(req, res);
   res.setHeader('Cache-Control', 'no-store, max-age=0');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   try {
