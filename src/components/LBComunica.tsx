@@ -1422,7 +1422,10 @@ export const LBComunica: React.FC = () => {
     const onBackgroundReady = () => { setBackgroundEnabled(true); setPttError(''); };
     const onBackgroundStopped = () => setBackgroundEnabled(false);
     const onBackgroundError = (event: Event) => setPttError(String((event as CustomEvent).detail?.message || 'No se pudo iniciar el servicio Android.'));
-    const onNativePtt = () => togglePtt();
+    const onNativePtt = () => {
+      if (localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted') togglePtt();
+      else { setIsOpen(true); setShowConsent(true); }
+    };
     window.addEventListener('lb-native-background-ready', onBackgroundReady);
     window.addEventListener('lb-native-background-stopped', onBackgroundStopped);
     window.addEventListener('lb-native-background-error', onBackgroundError);
