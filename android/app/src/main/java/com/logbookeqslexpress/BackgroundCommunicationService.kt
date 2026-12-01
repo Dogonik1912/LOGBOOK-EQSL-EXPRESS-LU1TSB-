@@ -62,41 +62,87 @@ class BackgroundCommunicationService : Service() {
         return START_STICKY
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun showOverlay() {
         if (overlay != null || !Settings.canDrawOverlays(this)) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        // La ventana nueva ocupa como máximo aproximadamente la mitad de la
+        // superficie de la versión anterior. El usuario puede ajustar el ancho.
+        val minWidth = dp(112)
+        val maxWidth = dp(154)
+        val savedWidth = prefs.getInt("width", maxWidth).coerceIn(minWidth, maxWidth)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 10, 12, 10)
+            setPadding(dp(6), dp(5), dp(6), dp(5))
             setBackgroundColor(Color.rgb(18, 34, 42))
         }
         val header = TextView(this).apply {
             text = "LB COMUNICACION · MOVER"
-            textSize = 11f
+            textSize = 9f
             setTextColor(Color.WHITE)
-            setPadding(6, 4, 6, 8)
+            gravity = Gravity.CENTER
+            setPadding(dp(2), dp(2), dp(2), dp(3))
         }
         stateView = TextView(this).apply {
-            text = "RECIBIENDO · SALA ACTIVA"
-            textSize = 11f
+            text = "SALA ACTIVA"
+            textSize = 9f
+            gravity = Gravity.CENTER
             setTextColor(Color.rgb(135, 235, 165))
-            setPadding(6, 0, 6, 8)
+            setPadding(dp(2), dp(1), dp(2), dp(3))
         }
         pttButton = Button(this).apply {
-            text = "PTT · PULSA PARA HABLAR"
+            text = "PTT · TRANSMITIR"
             isAllCaps = false
+            textSize = 10f
+            minHeight = dp(34)
+            minimumHeight = dp(34)
+            setPadding(dp(3), 0, dp(3), 0)
             setOnClickListener { LogBookWebViewRegistry.dispatch("lb-native-ptt-toggle") }
         }
-        val stop = Button(this).apply {
-            text = "DETENER SERVICIO"
-            isAllCaps = false
+        val sizeControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun sizeControl(label: String, change: Int): TextView = TextView(this).apply {
+            text = label
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(55, 72, 80))
+            layoutParams = LinearLayout.LayoutParams(0, dp(27), 1f).apply {
+                setMargins(dp(2), dp(3), dp(2), dp(2))
+            }
+            setOnClickListener {
+                val current = (panel.layoutParams?.width ?: savedWidth).coerceIn(minWidth, maxWidth)
+                val next = (current + change).coerceIn(minWidth, maxWidth)
+                val lp = panel.layoutParams
+                if (lp != null) {
+                    lp.width = next
+                    try { windowManager?.updateViewLayout(panel, lp) } catch (_: Exception) { }
+                }
+                prefs.edit().putInt("width", next).apply()
+            }
+        }
+        sizeControls.addView(sizeControl("−", -dp(12)))
+        sizeControls.addView(sizeControl("+", dp(12)))
+
+        val stop = TextView(this).apply {
+            text = "DETENER"
+            textSize = 9f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(2), dp(3), dp(2), dp(1))
             setOnClickListener { stopSelf() }
         }
         panel.addView(header)
         panel.addView(stateView)
         panel.addView(pttButton)
+        panel.addView(sizeControls)
         panel.addView(stop)
-        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+
+        val params = WindowManager.LayoutParams(savedWidth, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT).apply {
