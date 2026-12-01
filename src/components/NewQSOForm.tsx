@@ -268,10 +268,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   contestQsos.filter((item) => contestMode && item.contestLogId === contestLogId).forEach((item) => contestEntryMap.set(item.id, item));
   const contestEntries = Array.from(contestEntryMap.values()).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
   useEffect(() => {
-    if (!contestMode || !contestLogId || reopenedContestQsos.length) return;
+    if (!contestMode || !contestLogId) return;
     const archived = contestLogs.find((log) => log.id === contestLogId);
     if (archived?.qsos?.length) setReopenedContestQsos(archived.qsos);
-  }, [contestMode, contestLogId, contestLogs, reopenedContestQsos.length]);
+  }, [contestMode, contestLogId, contestLogs]);
   const normalizedContestCall = callsign.trim().toUpperCase();
   const contestDuplicate = normalizedContestCall ? contestEntries.find((item) => String(item.callsign || '').trim().toUpperCase() === normalizedContestCall && String(item.band || '').toUpperCase() === String(band).toUpperCase()) : undefined;
   const displayContestEntries = contestDuplicate ? [contestDuplicate, ...contestEntries.filter((item) => item.id !== contestDuplicate.id)] : contestEntries;
