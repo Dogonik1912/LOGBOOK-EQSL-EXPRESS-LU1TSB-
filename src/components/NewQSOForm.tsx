@@ -1349,10 +1349,16 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                       </label>
                     </div>
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Hora y progresivo</h4>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-4">
                       <span className="text-[11px] text-slate-400">Hora del log:</span>
-                      <button type="button" onClick={() => handleTimeModeChange('LOCAL')} aria-pressed={timeMode === 'LOCAL'} className={`rounded-md px-3 py-1.5 text-xs font-bold ${timeMode === 'LOCAL' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>LOCAL</button>
-                      <button type="button" onClick={() => handleTimeModeChange('UTC')} aria-pressed={timeMode === 'UTC'} className={`rounded-md px-3 py-1.5 text-xs font-bold ${timeMode === 'UTC' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>UTC</button>
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                        <input type="checkbox" checked={timeMode === 'LOCAL'} onChange={(e) => handleTimeModeChange(e.target.checked ? 'LOCAL' : 'UTC')} />
+                        LOCAL
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                        <input type="checkbox" checked={timeMode === 'UTC'} onChange={(e) => handleTimeModeChange(e.target.checked ? 'UTC' : 'LOCAL')} />
+                        UTC
+                      </label>
                     </div>
                     <label className="flex items-center gap-2 text-xs text-slate-300">
                       <input type="checkbox" checked={contestConfig.progressive.enabled} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, enabled: e.target.checked } }))} />
