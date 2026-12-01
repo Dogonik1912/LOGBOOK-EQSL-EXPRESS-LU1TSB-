@@ -233,7 +233,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       exchangeSentLabel: 'Progresivo / intercambio enviado',
       exchangeReceivedLabel: 'Progresivo / intercambio recibido',
       progressive: { enabled: false, start: 1, digits: 3, increment: 1, perBand: false },
-      customFields: [], optionalQsoFields: [], operatorMode: 'SINGLE', operatorCount: 1,
+      customFields: [], optionalQsoFields: ['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference'], operatorMode: 'SINGLE', operatorCount: 1,
       operators: [{ id: 'operator-1', name: '', callsign: identity, sd: getSavedCbStationCallsign() || '' }], activeOperatorId: 'operator-1',
     };
     try {
@@ -249,7 +249,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : defaults.requiredStationFields,
         requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : [],
         customFields: Array.isArray(saved.customFields) ? saved.customFields : [],
-        optionalQsoFields: Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : [],
+        optionalQsoFields: [...new Set(['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference', ...(Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : [])])],
         operatorMode: saved.operatorMode === 'MULTI' ? 'MULTI' : 'SINGLE', operatorCount: Math.max(1, Math.min(20, Number(saved.operatorCount) || 1)),
         operators: Array.isArray(saved.operators) && saved.operators.length ? saved.operators.slice(0,20).map((o:any,i:number)=>({id:String(o.id||`operator-${i+1}`),name:String(o.name||''),callsign:String(o.callsign||''),sd:String(o.sd||'')})) : defaults.operators,
         activeOperatorId: String(saved.activeOperatorId || defaults.activeOperatorId),
@@ -356,7 +356,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : contestConfig.requiredStationFields,
       requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : contestConfig.requiredQsoFields,
       customFields: Array.isArray(saved.customFields) ? saved.customFields : contestConfig.customFields,
-      optionalQsoFields: Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : contestConfig.optionalQsoFields,
+      optionalQsoFields: [...new Set(['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference', ...(Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : contestConfig.optionalQsoFields)])],
       operatorMode: saved.operatorMode === 'MULTI' ? 'MULTI' : 'SINGLE', operatorCount: Math.max(1,Math.min(20,Number(saved.operatorCount)||1)),
       operators: Array.isArray(saved.operators)&&saved.operators.length?saved.operators:contestConfig.operators, activeOperatorId:String(saved.activeOperatorId||contestConfig.activeOperatorId),
     };
@@ -1516,10 +1516,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Campos del QSO · opcionales u obligatorios</h4>
-                    <p className="text-[10px] text-slate-400">El corresponsal siempre es obligatorio. Elegí si cada dato no se usa, es opcional o es obligatorio.</p>
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Campos del QSO</h4>
+                    <p className="text-[10px] text-slate-400">Los campos estarán disponibles al cargar cada QSO. Marcá únicamente los que deban ser obligatorios.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {([['rstSent','RST enviado'],['rstRcvd','RST recibido'],['exchangeSent','Progresivo / intercambio enviado'],['exchangeReceived','Progresivo / intercambio recibido'],['grid','Locator / Grid Square'],['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).map(([key,label])=>{const required=contestConfig.requiredQsoFields.includes(key);const optional=contestConfig.optionalQsoFields.includes(key)||required;return <div key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-800 px-2 py-2"><span className="text-[11px] text-slate-200">{label}</span><div className="flex items-center gap-3"><label className="inline-flex items-center gap-1 text-[10px] text-slate-400"><input type="checkbox" checked={optional} onChange={e=>setContestConfig(c=>({...c,optionalQsoFields:e.target.checked?[...new Set([...c.optionalQsoFields,key])]:c.optionalQsoFields.filter(v=>v!==key),requiredQsoFields:e.target.checked?c.requiredQsoFields:c.requiredQsoFields.filter(v=>v!==key)}))}/> Usar</label><label className="inline-flex items-center gap-1 text-[10px] text-amber-300"><input type="checkbox" checked={required} onChange={e=>setContestConfig(c=>({...c,optionalQsoFields:e.target.checked?[...new Set([...c.optionalQsoFields,key])]:c.optionalQsoFields,requiredQsoFields:e.target.checked?[...new Set([...c.requiredQsoFields,key])]:c.requiredQsoFields.filter(v=>v!==key)}))}/> Obligatorio</label></div></div>})}
+                      {([['rstSent','RST enviado'],['rstRcvd','RST recibido'],['exchangeSent','Progresivo / intercambio enviado'],['exchangeReceived','Progresivo / intercambio recibido'],['grid','Locator / Grid Square'],['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).map(([key,label])=>{const required=contestConfig.requiredQsoFields.includes(key);return <div key={key} className="flex items-center justify-between gap-2 rounded-md border border-slate-800 px-2 py-2"><span className="text-[11px] text-slate-200">{label}</span><label className="inline-flex items-center gap-1 text-[10px] text-amber-300"><input type="checkbox" checked={required} onChange={e=>setContestConfig(c=>({...c,requiredQsoFields:e.target.checked?[...new Set([...c.requiredQsoFields,key])]:c.requiredQsoFields.filter(v=>v!==key)}))}/> Obligatorio</label></div>})}
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
