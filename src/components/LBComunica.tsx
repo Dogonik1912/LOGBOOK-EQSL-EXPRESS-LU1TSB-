@@ -1976,6 +1976,24 @@ export const LBComunica: React.FC = () => {
     } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo borrar el audio.'); }
   };
 
+  const markAllRecordingsAsSeen = async () => {
+    const pending = recordings.filter(recording => !recording.is_listened);
+    if (!pending.length) return;
+    try {
+      // Persist each read marker for this user/device without playing or deleting audio.
+      for (const recording of pending) {
+        await api('mark_listened', { recording_id: recording.id });
+      }
+      const pendingIds = new Set(pending.map(recording => recording.id));
+      setRecordings(current => current.map(recording => pendingIds.has(recording.id) ? { ...recording, is_listened: true } : recording));
+      setArchiveUnreadCount(0);
+    } catch (error) {
+      // Reconcile partial success with the server so the badge never hides unread items incorrectly.
+      await loadArchive();
+      setPttError(error instanceof Error ? error.message : 'No se pudieron marcar todos los audios como vistos.');
+    }
+  };
+
   const saveArchivePreferences = async (next: { retention_policy?: 'daily'|'7days'|'manual'; save_when_absent?: boolean }) => {
     const retention = next.retention_policy || retentionPolicy;
     const saveAbsent = next.save_when_absent ?? saveWhenAbsent;
@@ -2133,6 +2151,7 @@ export const LBComunica: React.FC = () => {
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-bold"><ListMusic className="h-4 w-4 text-emerald-300"/>Historial de audio — {roomTitle}</h3>
                     <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" disabled={!recordings.some(recording=>!recording.is_listened)} onClick={()=>void markAllRecordingsAsSeen()} className="rounded-lg border border-emerald-400/50 px-3 py-1.5 text-xs font-bold text-emerald-200 disabled:opacity-40">Marcar todos como vistos</button>
                       <button type="button" disabled={!recordings.length} onClick={()=>{setPlayAll(true);playRecording(0);}} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold disabled:opacity-40">Reproducir todo</button>
                       <label className="flex items-center gap-1 text-xs text-slate-300">Velocidad
                         <select value={playbackSpeed} onChange={e=>{const v=Number(e.target.value);setPlaybackSpeed(v);if(audioPlayerRef.current)audioPlayerRef.current.playbackRate=v;}} className="rounded-md border border-white/20 bg-slate-950 px-2 py-1 text-white">
