@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../services/supabaseClient';
+import { persistIdentity } from './InitialSdValidation';
 import { isValidMaidenheadLocator, maidenheadToPoint } from '../services/dxDistance';
 import { loadLeaflet } from '../services/leaflet';
 import { Settings, Check, X, Image as ImageIcon, Trash2, Mail, Copy, Trophy, ChevronDown, Camera, MapPin, Search, LocateFixed, Crosshair } from 'lucide-react';
@@ -89,6 +90,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [deviceRecoveryStatus, setDeviceRecoveryStatus] = useState('');
   const [deviceRecoveryBusy, setDeviceRecoveryBusy] = useState(false);
   const [deviceRecoveryOpen, setDeviceRecoveryOpen] = useState(false);
+  const [redeemCodeInput, setRedeemCodeInput] = useState('');
+  const [redeemCodeStatus, setRedeemCodeStatus] = useState('');
+  const [redeemCodeBusy, setRedeemCodeBusy] = useState(false);
+  const isDesktopBrowser = typeof navigator !== 'undefined' && !/(Android|iPhone|iPad|iPod|Mobile)/i.test(navigator.userAgent);
   const [isAdminActor, setIsAdminActor] = useState(false);
   const [adminRecoveryCode, setAdminRecoveryCode] = useState('');
   const [adminRecoveryStatus, setAdminRecoveryStatus] = useState('');
@@ -130,6 +135,65 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       setAdminRecoveryStatus(`Código de un solo uso para ${target}. Vence en 10 minutos; entregalo únicamente al titular.`);
     } finally {
       setAdminRecoveryBusy(false);
+    }
+  };
+
+  const redeemDeviceRecoveryCode = async () => {
+    const clean = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || callsign).trim().toUpperCase();
+    if (!supabase || !clean) {
+      setRedeemCodeStatus('No se encontró la señal distintiva verificada en esta PC.');
+      return;
+    }
+    const code = redeemCodeInput.trim().toUpperCase();
+    if (!/^[A-F0-9]{8}$/.test(code)) {
+      setRedeemCodeStatus('Ingresá los 8 caracteres del código generado en el teléfono.');
+      return;
+    }
+    let token = '';
+    try {
+      token = localStorage.getItem('logbook_recovery_pending_token') || crypto.randomUUID();
+      localStorage.setItem('logbook_recovery_pending_token', token);
+    } catch {
+      setRedeemCodeStatus('El navegador no permitió preparar la vinculación segura. No se modificó el registro.');
+      return;
+    }
+    setRedeemCodeBusy(true);
+    setRedeemCodeStatus('Comprobando el código y vinculando esta PC…');
+    try {
+      const { data, error } = await supabase.rpc('redeem_community_device_recovery', {
+        p_callsign: clean,
+        p_code: code,
+        p_new_token: token,
+      });
+      if (error || !data?.ok) {
+        const reason = String(data?.reason || '');
+        setRedeemCodeStatus(reason === 'expired_or_invalid'
+          ? 'El código venció o ya no es válido. Generá uno nuevo desde el teléfono.'
+          : reason === 'invalid_code'
+            ? 'El código no coincide. Revisá los 8 caracteres.'
+            : reason === 'device_in_use'
+              ? 'Esta identidad de navegador ya está vinculada a otro indicativo.'
+              : reason === 'device_state'
+                ? 'El registro de dispositivos necesita revisión. No se modificó la sesión de esta PC.'
+                : 'No se pudo vincular la PC. Verificá la conexión e intentá nuevamente.');
+        return;
+      }
+      const { data: resolvedCall, error: resolveError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
+      if (resolveError || String(resolvedCall || '').trim().toUpperCase() !== clean) {
+        setRedeemCodeStatus('El servidor recibió el código, pero aún no confirmó la identidad de esta PC. Conservá el mismo código e intentá nuevamente.');
+        return;
+      }
+      await persistIdentity(clean, token);
+      try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* La identidad ya quedó guardada en el respaldo persistente. */ }
+      window.dispatchEvent(new CustomEvent('community-identity-token-updated', { detail: { token } }));
+      setRedeemCodeInput('');
+      setRedeemCodeStatus('PC vinculada correctamente. El teléfono conserva su autorización principal.');
+      onUpdate();
+    } catch (failure) {
+      console.error('Error al vincular esta PC con el código del teléfono:', failure);
+      setRedeemCodeStatus('No se pudo guardar la identidad en esta PC. Volvé a intentar con el mismo código.');
+    } finally {
+      setRedeemCodeBusy(false);
     }
   };
 
@@ -724,6 +788,32 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
 
           
+
+          {isVerifiedCallsign && isDesktopBrowser && (
+            <section className="overflow-hidden rounded-xl border border-cyan-500/35 bg-cyan-950/20" aria-labelledby="redeem-device-recovery-title">
+              <div className="space-y-3 p-3.5">
+                <div>
+                  <h3 id="redeem-device-recovery-title" className="text-xs font-bold uppercase tracking-wider text-cyan-300">Vincular esta PC con el código del teléfono</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">Pegá aquí el código temporal de 8 caracteres generado desde el teléfono principal. El código vence a los 10 minutos y se utiliza una sola vez.</p>
+                </div>
+                <label htmlFor="pc-device-recovery-code" className="block text-xs font-semibold text-cyan-100">Código de recuperación</label>
+                <input
+                  id="pc-device-recovery-code"
+                  value={redeemCodeInput}
+                  onChange={(event) => { setRedeemCodeInput(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 8)); setRedeemCodeStatus(''); }}
+                  autoComplete="one-time-code"
+                  inputMode="text"
+                  maxLength={8}
+                  placeholder="8 caracteres"
+                  className="w-full rounded-lg border border-cyan-400/40 bg-slate-950 px-3 py-3 text-center font-mono text-xl font-black tracking-[0.25em] uppercase text-white outline-none focus:border-cyan-300"
+                />
+                <button type="button" onClick={() => { void redeemDeviceRecoveryCode(); }} disabled={redeemCodeBusy || redeemCodeInput.length !== 8} className="w-full rounded-lg bg-cyan-400 px-3 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50">
+                  {redeemCodeBusy ? 'Vinculando esta PC…' : 'Vincular esta PC'}
+                </button>
+                {redeemCodeStatus && <p role="status" className="text-xs leading-relaxed text-cyan-100">{redeemCodeStatus}</p>}
+              </div>
+            </section>
+          )}
 
           {isVerifiedCallsign && (
             <section className="overflow-hidden rounded-xl border border-emerald-500/35 bg-emerald-950/25" aria-labelledby="device-recovery-title">

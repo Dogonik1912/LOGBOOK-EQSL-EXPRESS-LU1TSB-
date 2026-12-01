@@ -111,7 +111,7 @@ const loadSavedIdentity = async (): Promise<{ callsign: string; token: string }>
   return { callsign, token };
 };
 
-const persistIdentity = async (callsign: string, token: string) => {
+export const persistIdentity = async (callsign: string, token: string) => {
   // Keep two durable browser-side copies. Some Android browser configurations
   // deny localStorage; the first-party cookie is an independent fallback.
   const identity: SavedIdentity = { callsign, token, validated: true };
