@@ -265,6 +265,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setContestMode(true);
     setContestSetupOpen(false);
     localStorage.setItem('logbook_contest_active', 'true');
+    localStorage.setItem('logbook_contest_station_type', band === '11 metros' ? '11m' : 'ham');
     localStorage.setItem('logbook_contest_id', id);
     localStorage.setItem('logbook_contest_name', name);
     localStorage.setItem('logbook_contest_type', contestType);
@@ -281,7 +282,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       type: contestType,
       finishedAt: new Date().toISOString(),
       stationCallsign: String(activeStation || '').trim().toUpperCase(),
-      stationType: band === '11 metros' ? '11m' as const : 'ham' as const,
+      stationType: (localStorage.getItem('logbook_contest_station_type') === '11m' ? '11m' : 'ham') as 'ham' | '11m',
       config: contestConfig,
     };
     // El formulario solo cierra el concurso si App confirma que el log quedó archivado.
@@ -296,6 +297,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setExchangeReceived('');
     localStorage.setItem('logbook_contest_active', 'false');
     localStorage.removeItem('logbook_contest_id');
+    localStorage.removeItem('logbook_contest_station_type');
     localStorage.removeItem('logbook_contest_name');
     localStorage.removeItem('logbook_contest_type');
     window.alert(`Concurso «${log.name}» finalizado. Encontrarás el log en QSO GUARDADOS para exportarlo.`);
@@ -413,6 +415,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
   // Sincronizar banda y frecuencia sugerida al cambiar banda
   const handleBandChange = (newBand: string) => {
+    if (contestMode) {
+      const expectedType = localStorage.getItem('logbook_contest_station_type') || (band === '11 metros' ? '11m' : 'ham');
+      const nextType = newBand === '11 metros' ? '11m' : 'ham';
+      if (nextType !== expectedType) {
+        setValidationError('Este concurso está configurado para ' + (expectedType === '11m' ? '11 metros' : 'radioafición') + '. No se puede cambiar a la otra lista durante el mismo concurso.');
+        return;
+      }
+    }
     setBand(newBand);
     const found = HAM_BANDS.find((b) => b.name === newBand);
     if (found) setFrequency(found.defaultFreq);
