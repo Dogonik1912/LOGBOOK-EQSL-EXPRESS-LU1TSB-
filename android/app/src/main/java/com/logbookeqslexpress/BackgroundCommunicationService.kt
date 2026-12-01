@@ -93,7 +93,7 @@ class BackgroundCommunicationService : Service() {
             setPadding(dp(2), dp(1), dp(2), dp(3))
         }
         pttButton = Button(this).apply {
-            text = "PTT · TRANSMITIR"
+            text = "PTT ALTERNAR · TOCAR PARA TX"
             isAllCaps = false
             textSize = 10f
             minHeight = dp(34)
@@ -175,9 +175,9 @@ class BackgroundCommunicationService : Service() {
     private fun applyState(label: String, seconds: String) {
         stateView?.text = label
         pttButton?.text = when {
-            label.startsWith("TRANSMITIENDO") -> "PTT · FINALIZAR · " + seconds + " s"
+            label.startsWith("TRANSMITIENDO") -> "PTT ALTERNAR · TOCAR PARA FINALIZAR · " + seconds + " s"
             label.startsWith("OCUPADO") -> "PTT · SALA OCUPADA"
-            else -> "PTT · PULSA PARA HABLAR"
+            else -> "PTT ALTERNAR · TOCAR PARA TX"
         }
         pttButton?.setBackgroundColor(if (label.startsWith("TRANSMITIENDO")) Color.rgb(170, 35, 35)
             else if (label.startsWith("OCUPADO")) Color.rgb(135, 82, 35) else Color.rgb(24, 115, 72))
