@@ -853,9 +853,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         )}
 
         {/* Fila 1: Indicativo corresponsal, RSTs, Email, WhatsApp */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-12 gap-3">
           {/* Indicativo Corresponsal (Principal) */}
-          <div className="sm:col-span-3">
+          <div className="col-span-2 sm:col-span-3">
             <label className="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
               Corresponsal (Callsign) *
             </label>
@@ -882,7 +882,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </div>
 
           {/* RST Enviada */}
-          <div className="sm:col-span-1">
+          <div className="col-span-1 sm:col-span-1">
             <label className="block text-xs font-semibold text-slate-300 mb-1">
               RST E.
             </label>
@@ -896,7 +896,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </div>
 
           {/* RST Recibida */}
-          <div className="sm:col-span-1">
+          <div className="col-span-1 sm:col-span-1">
             <label className="block text-xs font-semibold text-slate-300 mb-1">
               RST R.
             </label>
