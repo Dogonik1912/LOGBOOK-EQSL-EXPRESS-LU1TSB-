@@ -228,13 +228,16 @@ function MainApp() {
     void syncContestArchives();
     const onResume = () => { if (!document.hidden) void syncContestArchives(); };
     const onOnline = () => void syncContestArchives();
+    const onVisibilityChange = () => { if (!document.hidden) void syncContestArchives(); };
     const interval = window.setInterval(() => { if (!document.hidden) void syncContestArchives(); }, 30000);
     window.addEventListener('logbook-app-resumed', onResume);
     window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('logbook-app-resumed', onResume);
       window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
   useEffect(() => {
