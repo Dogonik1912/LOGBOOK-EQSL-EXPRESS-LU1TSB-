@@ -25,6 +25,7 @@ import { InfoHelpButton } from './InfoHelpButton';
 import { LogBookAssistant } from './LogBookAssistant';
 type ContestStationField = 'callsign' | 'sd' | 'name' | 'location' | 'province' | 'grid' | 'cqZone' | 'ituZone' | 'power' | 'category';
 interface ContestCustomField { id: string; label: string; required: boolean; }
+interface ContestOperator { id: string; name: string; callsign: string; sd: string; }
 interface ContestArchiveOption {
   id: string; name: string; type: string; finishedAt: string;
   stationCallsign?: string; stationType?: 'ham' | '11m'; config?: unknown; qsos?: QSO[];
@@ -38,6 +39,11 @@ interface ContestConfig {
   exchangeReceivedLabel: string;
   progressive: { enabled: boolean; start: number; digits: number; increment: number; perBand: boolean };
   customFields: ContestCustomField[];
+  optionalQsoFields: string[];
+  operatorMode: 'SINGLE' | 'MULTI';
+  operatorCount: number;
+  operators: ContestOperator[];
+  activeOperatorId: string;
 }
 
 
@@ -224,7 +230,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       exchangeSentLabel: 'Progresivo / intercambio enviado',
       exchangeReceivedLabel: 'Progresivo / intercambio recibido',
       progressive: { enabled: false, start: 1, digits: 3, increment: 1, perBand: false },
-      customFields: [],
+      customFields: [], optionalQsoFields: [], operatorMode: 'SINGLE', operatorCount: 1,
+      operators: [{ id: 'operator-1', name: '', callsign: identity, sd: getSavedCbStationCallsign() || '' }], activeOperatorId: 'operator-1',
     };
     try {
       const saved = JSON.parse(localStorage.getItem('logbook_contest_config') || 'null');
@@ -237,6 +244,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : defaults.requiredStationFields,
         requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : [],
         customFields: Array.isArray(saved.customFields) ? saved.customFields : [],
+        optionalQsoFields: Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : [],
+        operatorMode: saved.operatorMode === 'MULTI' ? 'MULTI' : 'SINGLE', operatorCount: Math.max(1, Math.min(20, Number(saved.operatorCount) || 1)),
+        operators: Array.isArray(saved.operators) && saved.operators.length ? saved.operators.slice(0,20).map((o:any,i:number)=>({id:String(o.id||`operator-${i+1}`),name:String(o.name||''),callsign:String(o.callsign||''),sd:String(o.sd||'')})) : defaults.operators,
+        activeOperatorId: String(saved.activeOperatorId || defaults.activeOperatorId),
       };
     } catch { return defaults; }
   });
@@ -287,12 +298,13 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (contestMode) return;
     const name = contestLogName.trim();
     if (!name) { setValidationError('Escribe un nombre para el log antes de activar el modo concurso.'); return; }
-    const missingStation = contestConfig.requiredStationFields.filter((key) => !String(contestConfig.station[key] || '').trim());
+    const identityField: ContestStationField = band === '11 metros' ? 'sd' : 'callsign';
+    const stationRequirements = contestConfig.requiredStationFields.filter((key) => !(band === '11 metros' && key === 'callsign'));
+    if (!stationRequirements.includes(identityField)) stationRequirements.push(identityField);
+    const missingStation = stationRequirements.filter((key) => !String(contestConfig.station[key] || '').trim());
     if (missingStation.length) { setValidationError('Completá los datos propios obligatorios: ' + missingStation.join(', ') + '.'); return; }
-    const configuredBand = contestConfig.qsoDefaults.band || band;
-    const configuredFrequency = contestConfig.qsoDefaults.frequency || frequency;
-    const configuredMode = contestConfig.qsoDefaults.mode || mode;
-    const configuredTimeMode = contestConfig.qsoDefaults.timeMode || timeMode;
+    const configuredBand = band, configuredFrequency = frequency, configuredMode = mode, configuredTimeMode = timeMode;
+    if (contestConfig.operatorMode === 'MULTI') { const ops=contestConfig.operators.slice(0,contestConfig.operatorCount); const invalid=ops.find((o)=>!o.name.trim() || !(band==='11 metros'?o.sd.trim():o.callsign.trim())); if(ops.length!==contestConfig.operatorCount || invalid){setValidationError('Completá nombre e identificación de cada operador multioperador antes de activar el concurso.');return;} }
     const configuredStationType = configuredBand === '11 metros' ? '11m' : 'ham';
     const id = contestLogId || `contest-${Date.now()}`;
     handleBandChange(configuredBand);
@@ -340,6 +352,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : contestConfig.requiredStationFields,
       requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : contestConfig.requiredQsoFields,
       customFields: Array.isArray(saved.customFields) ? saved.customFields : contestConfig.customFields,
+      optionalQsoFields: Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : contestConfig.optionalQsoFields,
+      operatorMode: saved.operatorMode === 'MULTI' ? 'MULTI' : 'SINGLE', operatorCount: Math.max(1,Math.min(20,Number(saved.operatorCount)||1)),
+      operators: Array.isArray(saved.operators)&&saved.operators.length?saved.operators:contestConfig.operators, activeOperatorId:String(saved.activeOperatorId||contestConfig.activeOperatorId),
     };
     if (log.stationCallsign) {
       if (stationType === '11m') restoredConfig.station.sd = log.stationCallsign;
@@ -430,6 +445,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       qsos: contestEntries,
     };
     // El formulario solo cierra el concurso si App confirma que el log quedó archivado.
+    if (!window.confirm(`¿Finalizar el concurso «${log.name}» y guardar definitivamente su log con ${contestEntries.length} QSO? El archivo quedará disponible para reabrirlo y exportarlo.`)) return;
     const archived = onFinishContest(log);
     if (!archived) return;
     setContestMode(false);
@@ -798,7 +814,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       return;
     }
     if (contestMode) {
-      const missingStation = contestConfig.requiredStationFields.filter((key) => !String(contestConfig.station[key] || '').trim());
+      const stationRequired = contestConfig.requiredStationFields.filter((key) => !(band === '11 metros' && key === 'callsign'));
+      const identityRequired: ContestStationField = band === '11 metros' ? 'sd' : 'callsign';
+      if (!stationRequired.includes(identityRequired)) stationRequired.push(identityRequired);
+      const missingStation = stationRequired.filter((key) => !String(contestConfig.station[key] || '').trim());
       const missingExchange = contestConfig.requiredQsoFields.filter((key) => {
         if (key === 'exchangeSent') return !String(progressiveSentValue || '').trim();
         if (key === 'exchangeReceived') return !String(exchangeReceived || '').trim();
@@ -807,9 +826,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         if (key === 'grid') return !String(grid || contestConfig.station.grid || '').trim();
         return false;
       });
+      const labels: Record<string,string>={province:'Provincia / estado / distrito',cqZone:'Zona CQ',ituZone:'Zona ITU',power:'Potencia',category:'Categoría',iotaReference:'Referencia IOTA',sotaReference:'Referencia SOTA'};
+      const missingConfigured=contestConfig.requiredQsoFields.filter((key)=>!['exchangeSent','exchangeReceived','rstSent','rstRcvd','grid'].includes(key)).filter((key)=>!String(customQsoValues[key]||'').trim()).map((key)=>labels[key]||key);
       const missingCustom = contestConfig.customFields.filter((field) => field.required && !String(customQsoValues[field.id] || '').trim()).map((field) => field.label);
-      if (missingStation.length || missingExchange.length || missingCustom.length) {
-        setValidationError('No se guardó el QSO. Completá los campos obligatorios: ' + [...missingStation, ...missingExchange, ...missingCustom].join(', ') + '.');
+      if (missingStation.length || missingExchange.length || missingConfigured.length || missingCustom.length) {
+        setValidationError('No se guardó el QSO. Completá los campos obligatorios: ' + [...missingStation, ...missingExchange, ...missingConfigured, ...missingCustom].join(', ') + '.');
         return;
       }
     }
@@ -902,8 +923,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       exchangeReceived: exchangeReceived.trim(),
       ...(contestMode ? {
         contestLogId, contestLogName: contestLogName.trim(), contestType,
-        contestData: { ...customQsoValues },
-        contestStationData: { ...contestConfig.station },
+        contestData: { ...customQsoValues,
+          __operatorId: contestConfig.operatorMode === 'MULTI' ? contestConfig.activeOperatorId : contestConfig.operators[0]?.id || 'operator-1',
+          __operatorName: (contestConfig.operators.find((o)=>o.id===contestConfig.activeOperatorId)||contestConfig.operators[0])?.name || contestConfig.station.name || '',
+          __operatorCallsign: band==='11 metros' ? ((contestConfig.operators.find((o)=>o.id===contestConfig.activeOperatorId)||contestConfig.operators[0])?.sd||contestConfig.station.sd||'') : ((contestConfig.operators.find((o)=>o.id===contestConfig.activeOperatorId)||contestConfig.operators[0])?.callsign||contestConfig.station.callsign||''),
+        }, contestStationData: { ...contestConfig.station },
       } : {}),
       ...(selectedLLOTAReference ? { llotaReference: selectedLLOTAReference.code, llotaReferenceName: selectedLLOTAReference.name, llotaActivityId: selectedLLOTAReference.activityId, llotaActivityType: 'LLOTA' } : {}),
       email: email.trim(),
@@ -1048,20 +1072,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       </div>
       {isExpanded && <div className={"lb-qso-form-content " + (contestMode ? "p-2 sm:p-3 pt-0" : "p-5 sm:p-6 pt-0")}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
-          <button
-            type="button"
-            onClick={() => handleTimeModeChange('LOCAL')}
-            aria-pressed={timeMode === 'LOCAL'}
-            className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${timeMode === 'LOCAL' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
-          >LOCAL</button>
-          <button
-            type="button"
-            onClick={() => handleTimeModeChange('UTC')}
-            aria-pressed={timeMode === 'UTC'}
-            className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${timeMode === 'UTC' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}
-          >UTC</button>
-        </div>
+        <div className="inline-flex shrink-0 items-center gap-3 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5"><label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200"><input type="checkbox" checked={timeMode==='LOCAL'} onChange={()=>handleTimeModeChange('LOCAL')} className="accent-amber-500"/> LOCAL</label><label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200"><input type="checkbox" checked={timeMode==='UTC'} onChange={()=>handleTimeModeChange('UTC')} className="accent-amber-500"/> UTC</label></div>
         <button
           type="button"
           onClick={handleUpdateToCurrentUTC}
@@ -1318,6 +1329,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               />
             </div>
           </div>
+          {contestConfig.optionalQsoFields.some((key)=>['province','cqZone','ituZone','power','category','iotaReference','sotaReference'].includes(key)) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+            {([['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).filter(([key])=>contestConfig.optionalQsoFields.includes(key)||contestConfig.requiredQsoFields.includes(key)).map(([key,label])=><label key={key} className="text-[11px] text-slate-400">{label}{contestConfig.requiredQsoFields.includes(key)?' *':''}<input value={customQsoValues[key]||''} required={contestConfig.requiredQsoFields.includes(key)} onChange={e=>setCustomQsoValues(c=>({...c,[key]:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white"/></label>)}
+          </div>}
           {contestConfig.customFields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
             {contestConfig.customFields.map((field) => <div key={field.id}>
               <label className="mb-1 block text-[11px] text-slate-400">{field.label}{field.required ? ' *' : ''}</label>
@@ -1457,22 +1471,22 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Datos del QSO · banda, frecuencia y modo</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <label className="text-[10px] text-slate-400">Banda
-                        <select value={contestConfig.qsoDefaults.band} onChange={(e) => handleBandChange(e.target.value)} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
-                          {HAM_BANDS.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
-                        </select>
-                      </label>
-                      <label className="text-[10px] text-slate-400">Frecuencia (MHz)
-                        <input value={contestConfig.qsoDefaults.frequency} onChange={(e) => { setFrequency(e.target.value); setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, frequency: e.target.value } })); }} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" />
-                      </label>
-                      <label className="text-[10px] text-slate-400">Modo
-                        <select value={contestConfig.qsoDefaults.mode} onChange={(e) => handleModeChange(e.target.value)} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
-                          {HAM_MODES.map((item) => <option key={item} value={item}>{item}</option>)}
-                        </select>
-                      </label>
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Operadores del concurso</h4>
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+                      <label><input type="radio" name="contest-operator-mode" checked={contestConfig.operatorMode==='SINGLE'} onChange={()=>setContestConfig(c=>({...c,operatorMode:'SINGLE',operatorCount:1,operators:c.operators.slice(0,1),activeOperatorId:c.operators[0]?.id||'operator-1'}))}/> Monoperador</label>
+                      <label><input type="radio" name="contest-operator-mode" checked={contestConfig.operatorMode==='MULTI'} onChange={()=>setContestConfig(c=>({...c,operatorMode:'MULTI',operatorCount:Math.max(2,c.operatorCount),operators:Array.from({length:Math.max(2,c.operatorCount)},(_,i)=>c.operators[i]||{id:`operator-${i+1}`,name:'',callsign:'',sd:''})}))}/> Multioperador</label>
+                      {contestConfig.operatorMode==='MULTI'&&<label>Cantidad <select value={contestConfig.operatorCount} onChange={e=>{const n=Math.max(2,Math.min(20,Number(e.target.value)||2));setContestConfig(c=>({...c,operatorCount:n,operators:Array.from({length:n},(_,i)=>c.operators[i]||{id:`operator-${i+1}`,name:'',callsign:'',sd:''})}))}} className="rounded-md bg-slate-900 text-white">{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n}>{n}</option>)}</select></label>}
                     </div>
+                    {(contestConfig.operatorMode==='SINGLE'?contestConfig.operators.slice(0,1):contestConfig.operators.slice(0,contestConfig.operatorCount)).map((o,i)=><div key={o.id} className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-md border border-slate-800 p-2">
+                      <label className="text-[10px] text-slate-400">Operador {i+1} · Nombre<input value={o.name} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,name:e.target.value}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
+                      <label className="text-[10px] text-slate-400">Indicativo<input value={o.callsign} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,callsign:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
+                      <label className="text-[10px] text-slate-400">SD / señal 11 metros<input value={o.sd} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,sd:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
+                    </div>)}
+                    {contestConfig.operatorMode==='MULTI'&&<label className="block text-[10px] text-slate-400">Operador del próximo QSO<select value={contestConfig.activeOperatorId} onChange={e=>setContestConfig(c=>({...c,activeOperatorId:e.target.value}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white">{contestConfig.operators.slice(0,contestConfig.operatorCount).map((o,i)=><option key={o.id} value={o.id}>{i+1}. {o.name||o.callsign||o.sd||'Operador sin identificar'}</option>)}</select></label>}
+                  </section>
+                  <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Datos de cada QSO</h4>
+                    <p className="text-[10px] text-slate-400">Banda, frecuencia y modo se seleccionan en el Libro de Guardia al cargar cada QSO y quedan guardados en ese contacto.</p>
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Hora y progresivo</h4>
                     <div className="flex items-center gap-4">
                       <span className="text-[11px] text-slate-400">Hora del log:</span>
@@ -1501,18 +1515,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Campos obligatorios del QSO</h4>
-                    <div className="flex flex-wrap gap-x-4 gap-y-2">
-                      {([
-                        ['rstSent', 'RST enviado'],
-                        ['rstRcvd', 'RST recibido'],
-                        ['exchangeSent', 'Intercambio enviado'],
-                        ['exchangeReceived', 'Intercambio recibido'],
-                        ['grid', 'Locator del corresponsal'],
-                      ] as Array<[string, string]>).map(([key, label]) => <label key={key} className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
-                        <input type="checkbox" checked={contestConfig.requiredQsoFields.includes(key)} onChange={(e) => setContestConfig((current) => ({ ...current, requiredQsoFields: e.target.checked ? [...new Set([...current.requiredQsoFields, key])] : current.requiredQsoFields.filter((field) => field !== key) }))} />
-                        {label}
-                      </label>)}
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Campos del QSO · opcionales u obligatorios</h4>
+                    <p className="text-[10px] text-slate-400">El corresponsal siempre es obligatorio. Elegí si cada dato no se usa, es opcional o es obligatorio.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {([['rstSent','RST enviado'],['rstRcvd','RST recibido'],['exchangeSent','Progresivo / intercambio enviado'],['exchangeReceived','Progresivo / intercambio recibido'],['grid','Locator / Grid Square'],['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).map(([key,label])=>{const required=contestConfig.requiredQsoFields.includes(key);const optional=contestConfig.optionalQsoFields.includes(key)||required;return <div key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-800 px-2 py-2"><span className="text-[11px] text-slate-200">{label}</span><div className="flex items-center gap-3"><label className="inline-flex items-center gap-1 text-[10px] text-slate-400"><input type="checkbox" checked={optional} onChange={e=>setContestConfig(c=>({...c,optionalQsoFields:e.target.checked?[...new Set([...c.optionalQsoFields,key])]:c.optionalQsoFields.filter(v=>v!==key),requiredQsoFields:e.target.checked?c.requiredQsoFields:c.requiredQsoFields.filter(v=>v!==key)}))}/> Usar</label><label className="inline-flex items-center gap-1 text-[10px] text-amber-300"><input type="checkbox" checked={required} onChange={e=>setContestConfig(c=>({...c,optionalQsoFields:e.target.checked?[...new Set([...c.optionalQsoFields,key])]:c.optionalQsoFields,requiredQsoFields:e.target.checked?[...new Set([...c.requiredQsoFields,key])]:c.requiredQsoFields.filter(v=>v!==key)}))}/> Obligatorio</label></div></div>})}
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
@@ -1535,7 +1541,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 </div>}
                 {contestMode && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <p className="text-xs text-amber-300">Concurso activo: {contestLogName}. Los próximos QSO se vincularán a este log.</p>
-                  <button type="button" onClick={finishContest} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-sm font-bold text-white">Finalizar concurso y guardar log</button>
+                  <button type="button" onClick={finishContest} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-sm font-bold text-white">FINALIZAR CONCURSO Y GUARDAR LOG</button>
                 </div>}
                 {!contestMode && !contestSetupOpen && <p className="text-xs text-slate-400">Abrí este apartado para configurar el log de concurso.</p>}
                 {!contestMode && <div className="flex justify-end border-t border-slate-800 pt-3"><button type="button" className="lb-disclosure-close" onClick={(event) => { const panel = event.currentTarget.closest('details'); if (panel) panel.open = false; setContestSetupOpen(false); }}>CERRAR</button></div>}
