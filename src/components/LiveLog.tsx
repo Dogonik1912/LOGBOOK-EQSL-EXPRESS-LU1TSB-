@@ -29,7 +29,7 @@ import {
   ArrowRightLeft
 } from 'lucide-react';
 
-interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; qsos?: QSO[]; }
+interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; stationCallsign?: string; stationType?: 'ham' | '11m'; updatedAt?: string; deletedAt?: string | null; config?: Record<string, unknown>; qsos?: QSO[]; }
 interface LLOTAActivityLog { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string; qsos: QSO[]; }
 
 interface LiveLogProps {
@@ -72,7 +72,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   }, []);
   const [filterBand, setFilterBand] = useState('ALL');
   const [filterMode, setFilterMode] = useState('ALL');
-  const [selectedContestLogName, setSelectedContestLogName] = useState('');
+  const [selectedContestLogId, setSelectedContestLogId] = useState('');
   const [selectedLLOTAId, setSelectedLLOTAId] = useState('');
   const selectedLLOTALog = llotaLogs.find(log => log.id === selectedLLOTAId);
   const [importCabrilloInputKey, setImportCabrilloInputKey] = useState(0);
@@ -80,7 +80,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const hamQSOs = qsos.filter((q) => !q.llotaActivityId && !isCitizenBand(q));
   const cbQSOs = qsos.filter((q) => !q.llotaActivityId && isCitizenBand(q));
   const categoryQSOs = activeLog === 'cb' ? cbQSOs : hamQSOs;
-  const selectedContestLog = contestLogs.find((log) => log.name.trim().toLocaleLowerCase() === selectedContestLogName.trim().toLocaleLowerCase());
+  const activeContestType = activeLog === 'cb' ? '11m' : 'ham';
+  const contestLogsForActive = contestLogs.filter((log) => (log.stationType || (log.qsos?.some((q) => isCitizenBand(q)) ? '11m' : 'ham')) === activeContestType);
+  const selectedContestLog = contestLogsForActive.find((log) => log.id === selectedContestLogId);
   // Un archivo LLOTA solo puede mostrar contactos vinculados al ID exacto
   // de esa actividad. No confiar únicamente en el array archivado: puede contener
   // registros antiguos mezclados por versiones previas del log.
@@ -125,7 +127,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       const count = exportQSOs.length;
       if (!window.confirm(`¿Eliminar el archivo «${selectedContestLog.name}» y sus ${count} contactos? Esta acción no se puede deshacer.`)) return;
       onDeleteArchivedLog('contest', selectedContestLog.id);
-      setSelectedContestLogName('');
+      setSelectedContestLogId('');
       setSelectedQsoIds([]);
     }
   };
@@ -586,14 +588,13 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           </select>
 
           <div className="flex flex-col gap-1 min-w-[220px]"><label className="text-[11px] text-teal-300">Archivo independiente LLOTA</label><select value={selectedLLOTAId} onChange={e => { setSelectedLLOTAId(e.target.value); setSelectedContestLogName(''); }} className="rounded-lg border border-teal-500/50 bg-slate-950 px-2.5 py-1.5 text-xs text-teal-100"><option value="">Seleccionar log LLOTA…</option>{llotaLogs.map(log => <option key={log.id} value={log.id}>{log.name} · {log.reference} · {log.finishedAt.slice(0,10)}</option>)}</select></div>
-          <input
-            type="text"
-            value={selectedContestLogName}
-            onChange={(e) => { setSelectedContestLogName(e.target.value); setSelectedLLOTAId(''); }}
-            placeholder="Nombre del concurso (opcional)"
-            aria-label="Escribir nombre del concurso libremente"
-            className="min-w-0 max-w-full rounded-lg border border-amber-500/50 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
-          />
+          <div className="flex min-w-[220px] flex-col gap-1">
+            <label className="text-[11px] text-amber-300">Logs de concurso · {activeLog === 'ham' ? 'Radioafición' : '11 metros'}</label>
+            <select value={selectedContestLogId} onChange={(e) => { setSelectedContestLogId(e.target.value); setSelectedLLOTAId(''); }} className="max-w-full rounded-lg border border-amber-500/50 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="">Seleccionar log de concurso…</option>
+              {contestLogsForActive.map((log) => <option key={log.id} value={log.id}>{log.name} · {log.finishedAt.slice(0, 10)} · {log.qsos?.length || 0} QSO</option>)}
+            </select>
+          </div>
           {selectedLLOTALog && <span className="text-xs text-teal-300">Actividad LLOTA «{selectedLLOTALog.name} · {selectedLLOTALog.reference}» ({exportQSOs.length} QSO).</span>}
           {selectedContestLog && !selectedLLOTALog && <span className="text-xs text-amber-300">Exportando el registro guardado «{selectedContestLog.name}» ({exportQSOs.length} QSO). Verifica las reglas oficiales del concurso antes de enviar el Cabrillo.</span>}
           {!selectedContestLog && !selectedLLOTALog && <span className="text-xs text-slate-400">Exportación: registro completo por categoría.</span>}
