@@ -1196,7 +1196,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                   aria-expanded={previousContactsExpanded}
                 >
                   <span className="min-w-0 text-[11px] text-sky-200">
-                    **Antecedentes con {normalizedContestCall}**
+                    <strong>Antecedentes con {normalizedContestCall}</strong>
                     {previousStationQSOs.length > 0
                       ? <span className="ml-1 text-slate-400">· {previousStationQSOs.length} contacto(s)</span>
                       : <span className="ml-1 text-slate-400">· sin contactos anteriores en este log</span>}
