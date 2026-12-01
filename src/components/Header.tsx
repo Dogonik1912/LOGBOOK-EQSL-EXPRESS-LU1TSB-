@@ -12,6 +12,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { countryForCallsign, flagForCallsign } from '../services/callsignCountry';
 
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
+type OnlineIdentity = { callsign: string; room: 'ham' | '11m' };
 
 interface HeaderProps {
   onOpenSettings: () => void;
@@ -351,6 +352,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [isInstalled, setIsInstalled] = useState(false);
   const [appUserCount, setAppUserCount] = useState<number | null>(null);
   const [onlineUserCount, setOnlineUserCount] = useState<number>(0);
+  const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
+  const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
   const shareUrl = 'https://logbook-eqsl-express-lu-1-tsb.vercel.app/';
@@ -722,16 +725,29 @@ export const Header: React.FC<HeaderProps> = ({
     void registerInstallation();
     return () => { cancelled = true; };
   }, []);
-  // Receive the live count calculated by CommunityChat's single Presence channel.
-  // This avoids opening a second channel with the same topic.
+  // La presencia global representa sesiones activas en LogBook, no participantes del chat ni de LB COMUNICACIÓN.
+  // El roster contiene identidades activas únicas y se filtra según las modalidades vinculadas a esta cuenta.
   useEffect(() => {
-    const handleOnlineCount = (event: Event) => {
-      const count = Number((event as CustomEvent<{ count?: number }>).detail?.count);
-      setOnlineUserCount(Number.isFinite(count) && count >= 0 ? count : 0);
+    const handleOnlineUsers = (event: Event) => {
+      const detail = (event as CustomEvent<{ users?: OnlineIdentity[] }>).detail;
+      const unique = new Map<string, OnlineIdentity>();
+      (Array.isArray(detail?.users) ? detail.users : []).forEach((user) => {
+        const callsign = String(user?.callsign || '').trim().toUpperCase();
+        if (!callsign) return;
+        const room: 'ham' | '11m' = user.room === '11m' ? '11m' : 'ham';
+        unique.set(callsign, { callsign, room });
+      });
+      const users = Array.from(unique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
+      setOnlineIdentities(users);
+      setOnlineUserCount(users.length);
     };
-    window.addEventListener('logbook-online-user-count', handleOnlineCount);
-    return () => window.removeEventListener('logbook-online-user-count', handleOnlineCount);
+    window.addEventListener('logbook-online-users', handleOnlineUsers);
+    return () => window.removeEventListener('logbook-online-users', handleOnlineUsers);
   }, []);
+  const allowedOnlineTypes = new Set(accountIdentities.map((identity) => identity.identity_type));
+  const onlineHamIdentities = onlineIdentities.filter((identity) => identity.room === 'ham' && allowedOnlineTypes.has('ham'));
+  const online11mIdentities = onlineIdentities.filter((identity) => identity.room === '11m' && allowedOnlineTypes.has('11m'));
+  const visibleOnlineIdentityCount = onlineHamIdentities.length + online11mIdentities.length;
 
 
 
@@ -932,12 +948,29 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="font-semibold tracking-wide text-sky-300">USUARIOS</span>
           <span className="font-bold tabular-nums text-white" aria-live="polite">{appUserCount === null ? '—' : appUserCount.toLocaleString('es-ES')}</span>
           <span className="mx-1 h-3 w-px bg-slate-400/60" aria-hidden="true" />
-          <span className="font-semibold tracking-wide text-emerald-300">EN LÍNEA</span>
-          <span className="inline-flex items-center gap-1 font-bold tabular-nums text-white" aria-live="polite">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            {onlineUserCount.toLocaleString('es-ES')}
-          </span>
+          <button type="button" onClick={() => setOnlineRosterOpen((open) => !open)} aria-expanded={onlineRosterOpen} aria-controls="logbook-online-roster" className="inline-flex items-center gap-1 font-semibold tracking-wide text-emerald-300 hover:text-emerald-200 focus:outline-none focus:ring-1 focus:ring-emerald-300 rounded">
+            EN LÍNEA
+            <span className="inline-flex items-center gap-1 font-bold tabular-nums text-white" aria-live="polite">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              {visibleOnlineIdentityCount.toLocaleString('es-ES')}
+            </span>
+          </button>
         </div>
+        {onlineRosterOpen && <div id="logbook-online-roster" className="absolute right-2 top-full z-[80] mt-1 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-slate-600 bg-slate-950 p-3 text-xs text-white shadow-2xl">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <strong className="text-sm text-emerald-300">Usuarios en línea en LogBook</strong>
+            <button type="button" onClick={() => setOnlineRosterOpen(false)} className="rounded px-2 py-1 text-slate-300 hover:bg-slate-800" aria-label="Cerrar lista">✕</button>
+          </div>
+          {allowedOnlineTypes.has('ham') && <section className="mb-3">
+            <h3 className="mb-1 font-bold text-sky-300">Radioaficionados en línea ({onlineHamIdentities.length})</h3>
+            {onlineHamIdentities.length ? <ul className="flex flex-wrap gap-1.5">{onlineHamIdentities.map((identity) => <li key={'ham-'+identity.callsign} className="rounded-full border border-slate-700 bg-slate-800 px-2 py-1 font-mono">{flagForCallsign(identity.callsign)} {identity.callsign}</li>)}</ul> : <p className="text-slate-400">No hay radioaficionados conectados.</p>}
+          </section>}
+          {allowedOnlineTypes.has('11m') && <section>
+            <h3 className="mb-1 font-bold text-amber-300">11 metros en línea ({online11mIdentities.length})</h3>
+            {online11mIdentities.length ? <ul className="flex flex-wrap gap-1.5">{online11mIdentities.map((identity) => <li key={'11m-'+identity.callsign} className="rounded-full border border-slate-700 bg-slate-800 px-2 py-1 font-mono">{flagForCallsign(identity.callsign)} {identity.callsign}</li>)}</ul> : <p className="text-slate-400">No hay estaciones de 11 metros conectadas.</p>}
+          </section>}
+          {!allowedOnlineTypes.size && <p className="text-slate-400">Cargando las identidades de esta cuenta…</p>}
+        </div>}
       </div>
     </header>
       {/* Controles esenciales: permanecen accesibles al desplazarse por la página. */}
