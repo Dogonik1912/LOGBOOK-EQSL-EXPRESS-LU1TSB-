@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { LocateFixed } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { LocateFixed, MapPin, Search } from 'lucide-react';
 import { isValidMaidenheadLocator } from '../services/dxDistance';
+import { loadLeaflet } from '../services/leaflet';
 import { supabase } from '../services/supabaseClient';
 import { getLocalizedWelcome, getRecipientLanguage } from '../services/appLanguage';
 
@@ -156,6 +157,14 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   const [profileAssistant, setProfileAssistant] = useState(false);
   const [profileThenInstall, setProfileThenInstall] = useState(false);
   const [profileGrid, setProfileGrid] = useState('');
+  const [profilePlaceQuery, setProfilePlaceQuery] = useState('');
+  const [profilePlaceResults, setProfilePlaceResults] = useState<Array<{ name: string; lat: number; lon: number }>>([]);
+  const [profilePlaceBusy, setProfilePlaceBusy] = useState(false);
+  const [profileMapLoading, setProfileMapLoading] = useState(false);
+  const [profileLocationHelpOpen, setProfileLocationHelpOpen] = useState(false);
+  const profileMapRef = useRef<HTMLDivElement>(null);
+  const profileMapInstanceRef = useRef<any>(null);
+  const profileMapMarkerRef = useRef<any>(null);
   const [profileQra, setProfileQra] = useState('');
   const [profileGpsBusy, setProfileGpsBusy] = useState(false);
   const [profileSaveBusy, setProfileSaveBusy] = useState(false);
@@ -508,9 +517,53 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
 
+  const applyProfileCoordinates = (latitude: number, longitude: number) => {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) { setProfileError('La ubicación seleccionada no es válida. Elegí otro punto del mapa.'); return; }
+    const locator = gridPointToMaidenhead(latitude, longitude);
+    if (!locator) return;
+    setProfileGrid(locator); setProfileError('');
+    const map = profileMapInstanceRef.current; const L = (window as any).L;
+    if (map && L) { map.setView([latitude, longitude], Math.max(map.getZoom(), 8)); if (profileMapMarkerRef.current) profileMapMarkerRef.current.setLatLng([latitude, longitude]); else profileMapMarkerRef.current = L.marker([latitude, longitude]).addTo(map); }
+  };
+
+  const searchProfilePlaces = async () => {
+    const term = profilePlaceQuery.trim();
+    if (term.length < 2) { setProfileError('Escribí una localidad, ciudad o dirección para buscar.'); return; }
+    setProfilePlaceBusy(true); setProfileError(''); setProfilePlaceResults([]);
+    try {
+      const params = new URLSearchParams({ q: term, format: 'jsonv2', limit: '6', addressdetails: '1', 'accept-language': 'es' });
+      const response = await fetch('https://nominatim.openstreetmap.org/search?' + params.toString(), { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('El buscador de localidades no está disponible. Intentá nuevamente.');
+      const rows = await response.json();
+      const places = (Array.isArray(rows) ? rows : []).map((row: any) => ({ name: String(row.display_name || '').split(',').slice(0, 4).join(', '), lat: Number(row.lat), lon: Number(row.lon) })).filter((place: { name: string; lat: number; lon: number }) => place.name && Number.isFinite(place.lat) && Number.isFinite(place.lon));
+      setProfilePlaceResults(places); if (!places.length) setProfileError('No encontramos ese lugar. Probá agregando provincia y país.');
+    } catch (error) { setProfileError(error instanceof Error ? error.message : 'No se pudo buscar la localidad.'); } finally { setProfilePlaceBusy(false); }
+  };
+
+  useEffect(() => {
+    if (!profileAssistant || !profileMapRef.current) return;
+    let cancelled = false;
+    const initializeMap = async () => {
+      setProfileMapLoading(true);
+      try {
+        const L = await loadLeaflet();
+        if (cancelled || !profileMapRef.current || profileMapInstanceRef.current) return;
+        const map = L.map(profileMapRef.current, { zoomControl: true, scrollWheelZoom: true, dragging: true, touchZoom: true }).setView([-34.6037, -58.3816], 3);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap', crossOrigin: true }).addTo(map);
+        profileMapInstanceRef.current = map;
+        map.on('click', (event: any) => applyProfileCoordinates(Number(event.latlng.lat), Number(event.latlng.lng)));
+        setProfileMapLoading(false);
+        [150, 400, 800].forEach((delay) => window.setTimeout(() => { if (!cancelled && profileMapInstanceRef.current) map.invalidateSize({ pan: false }); }, delay));
+      } catch (error) { if (!cancelled) { setProfileMapLoading(false); setProfileError(error instanceof Error ? error.message : 'No se pudo abrir el mapa.'); } }
+    };
+    void initializeMap();
+    return () => { cancelled = true; if (profileMapInstanceRef.current) profileMapInstanceRef.current.remove(); profileMapInstanceRef.current = null; profileMapMarkerRef.current = null; };
+  }, [profileAssistant]);
+
   const detectProfileGrid = () => {
     if (!navigator.geolocation) {
-      setProfileError('Este navegador no ofrece geolocalización. Podés introducir el Grid Locator manualmente o pedir ayuda por correo.');
+      setProfileLocationHelpOpen(true);
+      setProfileError('Este navegador no ofrece geolocalización. Busquemos tu localidad o elegí el punto en el mapa.');
       return;
     }
     setProfileGpsBusy(true);
@@ -520,8 +573,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       if (finished) return;
       finished = true;
       const locator = gridPointToMaidenhead(position.coords.latitude, position.coords.longitude);
-      if (locator) setProfileGrid(locator);
-      else setProfileError('El dispositivo informó una posición que no pudimos convertir. Volvé a intentarlo o escribinos al correo de asistencia.');
+      if (locator) { setProfileGrid(locator); setProfileLocationHelpOpen(false); }
+      else { setProfileLocationHelpOpen(true); setProfileError('No pudimos convertir la posición. Busquemos tu localidad o elegí el punto en el mapa.'); }
       setProfileGpsBusy(false);
     };
     const retryWithStandardAccuracy = () => {
@@ -533,9 +586,10 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         (reason) => {
           if (finished) return;
           finished = true;
+          setProfileLocationHelpOpen(true);
           setProfileError(reason.code === reason.PERMISSION_DENIED
-            ? 'El navegador o la aplicación no concedió permiso de ubicación. Revisá los permisos del sitio y, si sigue fallando, contactanos por correo.'
-            : 'No pudimos leer tu ubicación después de dos intentos. Podés introducir el locator si ya lo conocés o pedir ayuda por correo.');
+            ? 'No se concedió permiso de ubicación. No pasa nada: buscá tu localidad o elegí tu punto en el mapa.'
+            : 'No pudimos obtener tu ubicación por GPS. Pasemos a buscar tu localidad o elegir el punto en el mapa.');
           setProfileGpsBusy(false);
         },
         { enableHighAccuracy: false, timeout: 25000, maximumAge: 120000 }
@@ -631,9 +685,17 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         <h2 id="profile-assistant-title" className="mt-2 text-center text-xl font-black">Completemos tus datos de operador</h2>
         <p className="mt-3 text-sm leading-relaxed text-slate-200">El Grid Locator es obligatorio para que las distancias y tu ubicación de estación sean precisas. La forma más sencilla es detectarlo con el GPS de tu dispositivo.</p>
         <button type="button" onClick={detectProfileGrid} disabled={profileGpsBusy} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-black text-white disabled:opacity-60"><LocateFixed size={19}/>{profileGpsBusy ? 'Obteniendo ubicación GPS…' : 'DETECTAR GRID LOCATOR CON GPS'}</button>
-        <label htmlFor="assistant-grid" className="mt-4 block text-sm font-bold text-amber-200">Tu Grid Locator</label>
-        <input id="assistant-grid" value={profileGrid} onChange={(event) => setProfileGrid(event.target.value.toUpperCase().replace(/\s+/g, ''))} maxLength={10} placeholder="Se completará con el GPS · Ej. IN83ka" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3 font-mono text-lg font-bold text-amber-200" />
-        <p className="mt-2 text-xs leading-relaxed text-slate-300">También podés conseguir tu Grid Locator desde Ajustes → Perfil del usuario: buscar una localidad o dirección, elegir tu punto en el mapa o introducir coordenadas manualmente.</p>
+        <label htmlFor="assistant-grid" className="mt-4 block text-sm font-bold text-amber-200">Grid Locator calculado</label>
+        <input id="assistant-grid" value={profileGrid} onChange={(event) => setProfileGrid(event.target.value.toUpperCase().replace(/\s+/g, ''))} maxLength={10} placeholder="Se calcula al elegir tu ubicación" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-3 font-mono text-lg font-bold text-amber-200" />
+        <button type="button" onClick={() => { setProfileLocationHelpOpen(true); setProfileError(''); }} className="mt-3 w-full rounded-xl border border-sky-400/50 bg-sky-950/40 px-3 py-2.5 text-sm font-bold text-sky-200">{profileLocationHelpOpen ? 'OPCIONES DE UBICACIÓN' : '¿NO FUNCIONA EL GPS? BUSCAR MI LOCALIDAD O USAR EL MAPA'}</button>
+        {profileLocationHelpOpen && <div className="mt-3 space-y-3 rounded-xl border border-sky-500/30 bg-slate-800 p-3">
+          <p className="text-sm font-bold text-sky-100">1. Escribí dónde está tu estación</p>
+          <div className="flex gap-2"><input value={profilePlaceQuery} onChange={(event) => setProfilePlaceQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void searchProfilePlaces(); } }} placeholder="Localidad, ciudad o dirección" className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-white" /><button type="button" onClick={() => void searchProfilePlaces()} disabled={profilePlaceBusy} aria-label="Buscar localidad" className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600 px-3 py-2 font-bold text-white disabled:opacity-50"><Search size={16}/>{profilePlaceBusy ? 'Buscando…' : 'Buscar'}</button></div>
+          {profilePlaceResults.length > 0 && <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-2">{profilePlaceResults.map((place, index) => <button key={place.name + index} type="button" onClick={() => { applyProfileCoordinates(place.lat, place.lon); setProfilePlaceResults([]); }} className="flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-xs text-slate-200 hover:bg-slate-800"><MapPin size={15} className="mt-0.5 shrink-0 text-sky-300"/><span>{place.name}</span></button>)}</div>}
+          <p className="text-sm font-bold text-sky-100">2. O elegí directamente el punto en el mapa</p>
+          <div className="relative overflow-hidden rounded-lg border border-slate-600"><div ref={profileMapRef} className="h-52 w-full bg-slate-950"/>{profileMapLoading && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/60 text-xs text-sky-100">Cargando mapa…</div>}</div>
+          <p className="text-xs text-slate-300">Tocá el mapa en el lugar aproximado de tu estación. LogBook calculará el Grid Locator automáticamente. Podés mover el punto tocando otra zona.</p>
+        </div>}
         <div className="mt-4 rounded-xl border border-sky-500/30 bg-slate-800 p-3">
           <label htmlFor="assistant-qra" className="block text-sm font-bold text-sky-200">Nombre de operador (QRA) · opcional</label>
           <input id="assistant-qra" value={profileQra} onChange={(event) => setProfileQra(event.target.value)} maxLength={80} placeholder="Tu nombre de operador" autoComplete="name" className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white" />
