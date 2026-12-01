@@ -1374,6 +1374,16 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
                 <summary className="cursor-pointer list-none text-sm font-semibold text-white">{contestMode ? `Modo concurso · Activo: ${contestLogName}` : 'Modo concurso - Configurar log'}</summary>
                 {contestSetupOpen && !contestMode && <div className="space-y-4 rounded-lg border border-slate-800 p-3">
+                  <section className="space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-950/10 p-3">
+                    <label className="block text-xs font-bold text-amber-300">Reabrir un log archivado · sin mover ni borrar sus QSO</label>
+                    <select value={reopenContestId} onChange={(e) => { setReopenContestId(e.target.value); if (e.target.value) reopenArchivedContest(e.target.value); }} className="w-full rounded-lg border border-amber-500/40 bg-slate-900 px-3 py-2 text-sm text-white">
+                      <option value="">Crear un log nuevo…</option>
+                      {contestLogs.filter((log) => {
+                        const type = log.stationType || (log.stationCallsign && is11MeterStationIdentifier(log.stationCallsign) ? '11m' : log.qsos?.some((q) => q.band === '11 metros' || (Number(String(q.frequency || '').replace(',', '.')) >= 26.965 && Number(String(q.frequency || '').replace(',', '.')) <= 27.999)) ? '11m' : 'ham');
+                        return type === (contestConfig.qsoDefaults.band === '11 metros' ? '11m' : 'ham');
+                      }).map((log) => <option key={log.id} value={log.id}>{log.name} · {log.finishedAt.slice(0, 10)} · {log.qsos?.length || 0} QSO</option>)}
+                    </select>
+                  </section>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-slate-300 mb-1">Nombre del log</label>
