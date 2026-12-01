@@ -23,10 +23,22 @@ import {
 } from 'lucide-react';
 import { InfoHelpButton } from './InfoHelpButton';
 import { LogBookAssistant } from './LogBookAssistant';
+type ContestStationField = 'callsign' | 'sd' | 'name' | 'location' | 'province' | 'grid' | 'cqZone' | 'ituZone' | 'power' | 'category';
+interface ContestCustomField { id: string; label: string; required: boolean; }
+interface ContestConfig {
+  station: Record<ContestStationField, string>;
+  requiredStationFields: ContestStationField[];
+  requiredQsoFields: string[];
+  exchangeSentLabel: string;
+  exchangeReceivedLabel: string;
+  progressive: { enabled: boolean; start: number; digits: number; increment: number; perBand: boolean };
+  customFields: ContestCustomField[];
+}
+
 
 interface NewQSOFormProps {
   onAddQSO: (qso: QSO, openEQSL?: boolean, publishSpot?: boolean, allowDuplicate?: boolean) => void;
-  onFinishContest: (log: { id: string; name: string; type: string; finishedAt: string }) => boolean;
+  onFinishContest: (log: { id: string; name: string; type: string; finishedAt: string; stationCallsign: string; stationType: 'ham' | '11m'; config: ContestConfig }) => boolean;
   onFinishLLOTA: (log: { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string }) => boolean;
   hasDuplicateQSO: (qso: QSO) => boolean;
   contestQsos: QSO[];
@@ -180,6 +192,51 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const [contestLogId, setContestLogId] = useState(() => localStorage.getItem('logbook_contest_id') || '');
   const [contestLogName, setContestLogName] = useState(() => localStorage.getItem('logbook_contest_name') || '');
   const [contestType, setContestType] = useState(() => localStorage.getItem('logbook_contest_type') || 'GENERIC');
+  const [contestConfig, setContestConfig] = useState<ContestConfig>(() => {
+    const identity = getRegisteredStationIdentity();
+    const defaults: ContestConfig = {
+      station: {
+        callsign: identity,
+        sd: getSavedCbStationCallsign() || (is11MeterStationIdentifier(identity) ? identity : ''),
+        name: '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
+      },
+      requiredStationFields: ['callsign'],
+      requiredQsoFields: [],
+      exchangeSentLabel: 'Progresivo / intercambio enviado',
+      exchangeReceivedLabel: 'Progresivo / intercambio recibido',
+      progressive: { enabled: false, start: 1, digits: 3, increment: 1, perBand: false },
+      customFields: [],
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem('logbook_contest_config') || 'null');
+      if (!saved || typeof saved !== 'object') return defaults;
+      return {
+        ...defaults, ...saved,
+        station: { ...defaults.station, ...(saved.station || {}) },
+        progressive: { ...defaults.progressive, ...(saved.progressive || {}) },
+        requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : defaults.requiredStationFields,
+        requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : [],
+        customFields: Array.isArray(saved.customFields) ? saved.customFields : [],
+      };
+    } catch { return defaults; }
+  });
+  const [newContestFieldLabel, setNewContestFieldLabel] = useState('');
+  const [customQsoValues, setCustomQsoValues] = useState<Record<string, string>>({});
+  useEffect(() => {
+    try { localStorage.setItem('logbook_contest_config', JSON.stringify(contestConfig)); } catch (error) { console.warn('No se pudo guardar la configuración del concurso:', error); }
+  }, [contestConfig]);
+  const progressiveCounterKey = contestLogId || `draft-${contestLogName.trim().toUpperCase() || 'contest'}`;
+  const progressiveBucket = contestConfig.progressive.perBand ? band : 'ALL';
+  const getProgressiveNumber = () => {
+    try {
+      const counters = JSON.parse(localStorage.getItem('logbook_contest_progressive_counters') || '{}');
+      const value = Number(counters?.[progressiveCounterKey]?.[progressiveBucket]);
+      return Number.isFinite(value) && value > 0 ? value : Math.max(1, Number(contestConfig.progressive.start) || 1);
+    } catch { return Math.max(1, Number(contestConfig.progressive.start) || 1); }
+  };
+  const progressiveSentValue = contestConfig.progressive.enabled
+    ? String(getProgressiveNumber()).padStart(Math.max(1, Math.min(8, Number(contestConfig.progressive.digits) || 3)), '0')
+    : exchangeSent;
   const [contestSetupOpen, setContestSetupOpen] = useState(false);
   const [contestHistoryExpanded, setContestHistoryExpanded] = useState(false);
   const contestListRef = useRef<HTMLDivElement>(null);
@@ -200,6 +257,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (contestMode) return;
     const name = contestLogName.trim();
     if (!name) { setValidationError('Escribe un nombre para el log antes de activar el modo concurso.'); return; }
+    const missingStation = contestConfig.requiredStationFields.filter((key) => !String(contestConfig.station[key] || '').trim());
+    if (missingStation.length) { setValidationError('Completá los datos propios obligatorios: ' + missingStation.join(', ') + '.'); return; }
     const id = contestLogId || `contest-${Date.now()}`;
     setContestLogId(id);
     setContestLogName(name);
@@ -213,7 +272,18 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   };
   const finishContest = () => {
     if (!contestMode || !contestLogName.trim()) return;
-    const log = { id: contestLogId || `contest-${Date.now()}`, name: contestLogName.trim(), type: contestType, finishedAt: new Date().toISOString() };
+    const activeStation = band === '11 metros'
+      ? (cbStationCallsign || getSavedCbStationCallsign() || contestConfig.station.sd || getRegisteredStationIdentity())
+      : (hamStationCallsign || contestConfig.station.callsign || getRegisteredStationIdentity());
+    const log = {
+      id: contestLogId || `contest-${Date.now()}`,
+      name: contestLogName.trim(),
+      type: contestType,
+      finishedAt: new Date().toISOString(),
+      stationCallsign: String(activeStation || '').trim().toUpperCase(),
+      stationType: band === '11 metros' ? '11m' as const : 'ham' as const,
+      config: contestConfig,
+    };
     // El formulario solo cierra el concurso si App confirma que el log quedó archivado.
     const archived = onFinishContest(log);
     if (!archived) return;
@@ -556,6 +626,27 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       if (band === '11 metros' && !cleanCBStationCallsign) document.getElementById('cb-station-callsign')?.focus();
       return;
     }
+    if (contestMode && contestDuplicate) {
+      setValidationError('DUPLICADO: este corresponsal ya está registrado en la misma banda de este concurso. No se guardó el QSO ni avanzó el progresivo.');
+      callsignInputRef.current?.focus();
+      return;
+    }
+    if (contestMode) {
+      const missingStation = contestConfig.requiredStationFields.filter((key) => !String(contestConfig.station[key] || '').trim());
+      const missingExchange = contestConfig.requiredQsoFields.filter((key) => {
+        if (key === 'exchangeSent') return !String(progressiveSentValue || '').trim();
+        if (key === 'exchangeReceived') return !String(exchangeReceived || '').trim();
+        if (key === 'rstSent') return !String(rstSent || '').trim();
+        if (key === 'rstRcvd') return !String(rstRcvd || '').trim();
+        if (key === 'grid') return !String(grid || contestConfig.station.grid || '').trim();
+        return false;
+      });
+      const missingCustom = contestConfig.customFields.filter((field) => field.required && !String(customQsoValues[field.id] || '').trim()).map((field) => field.label);
+      if (missingStation.length || missingExchange.length || missingCustom.length) {
+        setValidationError('No se guardó el QSO. Completá los campos obligatorios: ' + [...missingStation, ...missingExchange, ...missingCustom].join(', ') + '.');
+        return;
+      }
+    }
 
     if (needsHamIdentity) {
       const primary11m = getRegisteredStationIdentity();
@@ -641,9 +732,13 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       mode,
       rstSent: rstSent.trim() || '59',
       rstRcvd: rstRcvd.trim() || '59',
-      exchangeSent: exchangeSent.trim(),
+      exchangeSent: String(progressiveSentValue || '').trim(),
       exchangeReceived: exchangeReceived.trim(),
-      ...(contestMode ? { contestLogId, contestLogName: contestLogName.trim(), contestType } : {}),
+      ...(contestMode ? {
+        contestLogId, contestLogName: contestLogName.trim(), contestType,
+        contestData: { ...customQsoValues },
+        contestStationData: { ...contestConfig.station },
+      } : {}),
       ...(selectedLLOTAReference ? { llotaReference: selectedLLOTAReference.code, llotaReferenceName: selectedLLOTAReference.name, llotaActivityId: selectedLLOTAReference.activityId, llotaActivityType: 'LLOTA' } : {}),
       email: email.trim(),
       whatsapp: whatsapp.trim(),
@@ -686,6 +781,15 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (duplicateLLOTA && !allowDuplicate) return;
     // La tarjeta eQSL recibe el canal elegido por el usuario cuando corresponde.
     onAddQSO(newQSO, shouldOpenEQSL, true, allowDuplicate);
+    if (contestMode && contestConfig.progressive.enabled) {
+      try {
+        const counters = JSON.parse(localStorage.getItem('logbook_contest_progressive_counters') || '{}');
+        const current = getProgressiveNumber();
+        const increment = Math.max(1, Number(contestConfig.progressive.increment) || 1);
+        counters[progressiveCounterKey] = { ...(counters[progressiveCounterKey] || {}), [progressiveBucket]: current + increment };
+        localStorage.setItem('logbook_contest_progressive_counters', JSON.stringify(counters));
+      } catch (error) { console.warn('No se pudo actualizar el progresivo del concurso:', error); }
+    }
 
     // PRIORIDAD 5: Guardar el último QSO en localStorage ('last_qso')
     // Manteniendo hora (UTC), fecha, banda, frecuencia, modo
@@ -708,6 +812,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     // El enviado queda preestablecido hasta que el operador lo cambie manualmente.
     // El recibido corresponde a cada corresponsal y se limpia después de guardar.
     setExchangeReceived('');
+    setCustomQsoValues({});
     setEmail('');
     setWhatsapp('');
     setTelegram('');
