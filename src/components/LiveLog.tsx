@@ -66,6 +66,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const onIdentityChanged = (event: Event) => {
       const next = String((event as CustomEvent<{ callsign?: string }>).detail?.callsign || '').trim().toUpperCase();
       setActiveLog(is11MeterStationIdentifier(next) ? 'cb' : 'ham');
+      setSelectedContestLogId('');
+      setSelectedLLOTAId('');
     };
     window.addEventListener('community-active-identity-changed', onIdentityChanged);
     return () => window.removeEventListener('community-active-identity-changed', onIdentityChanged);
@@ -539,10 +541,10 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         </div>
 
         <div className="flex gap-2 mb-3" role="tablist" aria-label="Listas de contactos">
-          <button type="button" role="tab" aria-selected={activeLog === 'ham'} onClick={() => { setActiveLog('ham'); setFilterBand('ALL'); }} className={`flex-1 rounded-xl border px-3 py-3 text-sm font-bold transition-colors ${activeLog === 'ham' ? 'border-amber-400 bg-amber-500 text-slate-950' : 'border-slate-700 bg-slate-950 text-slate-300'}`}>
+          <button type="button" role="tab" aria-selected={activeLog === 'ham'} onClick={() => { setActiveLog('ham'); setFilterBand('ALL'); setSelectedContestLogId(''); setSelectedLLOTAId(''); }} className={`flex-1 rounded-xl border px-3 py-3 text-sm font-bold transition-colors ${activeLog === 'ham' ? 'border-amber-400 bg-amber-500 text-slate-950' : 'border-slate-700 bg-slate-950 text-slate-300'}`}>
             Radioafición <span className="ml-1 rounded-md bg-black/15 px-2 py-0.5">{hamQSOs.length}</span>
           </button>
-          <button type="button" role="tab" aria-selected={activeLog === 'cb'} onClick={() => { setActiveLog('cb'); setFilterBand('ALL'); }} className={`flex-1 rounded-xl border px-3 py-3 text-sm font-bold transition-colors ${activeLog === 'cb' ? 'border-emerald-400 bg-emerald-400 text-slate-950' : 'border-slate-700 bg-slate-950 text-slate-300'}`}>
+          <button type="button" role="tab" aria-selected={activeLog === 'cb'} onClick={() => { setActiveLog('cb'); setFilterBand('ALL'); setSelectedContestLogId(''); setSelectedLLOTAId(''); }} className={`flex-1 rounded-xl border px-3 py-3 text-sm font-bold transition-colors ${activeLog === 'cb' ? 'border-emerald-400 bg-emerald-400 text-slate-950' : 'border-slate-700 bg-slate-950 text-slate-300'}`}>
             11m <span className="ml-1 rounded-md bg-black/15 px-2 py-0.5">{cbQSOs.length}</span>
           </button>
         </div>
