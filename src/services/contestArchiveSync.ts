@@ -7,7 +7,7 @@ export interface ContestArchiveRecord {
   stationType?: 'ham' | '11m';
   updatedAt?: string;
   deletedAt?: string | null;
-  config?: Record<string, unknown>;
+  config?: unknown;
   qsos?: unknown[];
 }
 
