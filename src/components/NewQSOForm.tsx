@@ -274,17 +274,27 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (!name) { setValidationError('Escribe un nombre para el log antes de activar el modo concurso.'); return; }
     const missingStation = contestConfig.requiredStationFields.filter((key) => !String(contestConfig.station[key] || '').trim());
     if (missingStation.length) { setValidationError('Completá los datos propios obligatorios: ' + missingStation.join(', ') + '.'); return; }
+    const configuredBand = contestConfig.qsoDefaults.band || band;
+    const configuredFrequency = contestConfig.qsoDefaults.frequency || frequency;
+    const configuredMode = contestConfig.qsoDefaults.mode || mode;
+    const configuredTimeMode = contestConfig.qsoDefaults.timeMode || timeMode;
+    const configuredStationType = configuredBand === '11 metros' ? '11m' : 'ham';
     const id = contestLogId || `contest-${Date.now()}`;
+    handleBandChange(configuredBand);
+    setFrequency(configuredFrequency);
+    setMode(configuredMode);
+    if (configuredTimeMode !== timeMode) handleTimeModeChange(configuredTimeMode);
+    setContestConfig((current) => ({ ...current, qsoDefaults: { band: configuredBand, frequency: configuredFrequency, mode: configuredMode, timeMode: configuredTimeMode } }));
     setContestLogId(id);
     setContestLogName(name);
     setContestMode(true);
     setContestSetupOpen(false);
     localStorage.setItem('logbook_contest_active', 'true');
-    localStorage.setItem('logbook_contest_station_type', band === '11 metros' ? '11m' : 'ham');
-    localStorage.setItem('logbook_contest_band', band);
-    localStorage.setItem('logbook_contest_frequency', frequency);
-    localStorage.setItem('logbook_contest_mode', mode);
-    localStorage.setItem('logbook_contest_time_mode', timeMode);
+    localStorage.setItem('logbook_contest_station_type', configuredStationType);
+    localStorage.setItem('logbook_contest_band', configuredBand);
+    localStorage.setItem('logbook_contest_frequency', configuredFrequency);
+    localStorage.setItem('logbook_contest_mode', configuredMode);
+    localStorage.setItem('logbook_contest_time_mode', configuredTimeMode);
     localStorage.setItem('logbook_contest_id', id);
     localStorage.setItem('logbook_contest_name', name);
     localStorage.setItem('logbook_contest_type', contestType);
