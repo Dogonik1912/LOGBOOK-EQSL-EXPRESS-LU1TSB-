@@ -541,7 +541,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   useEffect(() => {
-    if (!profileAssistant || !profileMapRef.current) return;
+    if (!profileAssistant || !profileLocationHelpOpen || !profileMapRef.current) return;
     let cancelled = false;
     const initializeMap = async () => {
       setProfileMapLoading(true);
@@ -558,7 +558,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
     };
     void initializeMap();
     return () => { cancelled = true; if (profileMapInstanceRef.current) profileMapInstanceRef.current.remove(); profileMapInstanceRef.current = null; profileMapMarkerRef.current = null; };
-  }, [profileAssistant]);
+  }, [profileAssistant, profileLocationHelpOpen]);
 
   const detectProfileGrid = () => {
     if (!navigator.geolocation) {
