@@ -593,6 +593,7 @@ export const LBComunica: React.FC = () => {
   const playbackNodesRef = useRef<{tone:BiquadFilterNode;high:BiquadFilterNode;low:BiquadFilterNode;compressor:DynamicsCompressorNode;gate:GainNode;rf:GainNode;analyser:AnalyserNode;noiseGain:GainNode;noiseSource:AudioBufferSourceNode;qrmGain:GainNode;qrmSource:AudioBufferSourceNode;gateFrame:number|null}>({} as any);
   const iceServersRef = useRef<RTCIceServer[]>([{ urls: 'stun:stun.l.google.com:19302' }]);
   const iceServersExpiresAtRef = useRef<number|null>(null);
+  const iceConfigFailureRef = useRef('');
 
   useEffect(()=>{
     if(!isOpen||!audioPlayerRef.current)return;
@@ -1382,7 +1383,9 @@ export const LBComunica: React.FC = () => {
         && urls.some((value: unknown) => typeof value === 'string' && /^turns?:/i.test(value));
     });
     if (!hasAuthenticatedTurn) {
-      setPttError('No se pudo preparar TURN para esta sala. Cierra y vuelve a abrir la comunicación para reintentar.');
+      setPttError(iceConfigFailureRef.current === 'identity_mismatch'
+        ? 'Esta PC no tiene sincronizada la identidad de tu cuenta. Recuperá la identidad desde el otro dispositivo y volvé a entrar a la sala.'
+        : 'No se pudo preparar TURN para esta sala. Cierra y vuelve a abrir la comunicación para reintentar.');
       return;
     }
     lbAudioDiag('ptt-press',{room,callsign:activeCallsign,connection});
@@ -1675,9 +1678,11 @@ export const LBComunica: React.FC = () => {
                 return urls.some((value: unknown) => typeof value === 'string' && /^stuns?:/i.test(value));
               });
               iceServersRef.current = [...stunServers, ...turnServers];
+              iceConfigFailureRef.current = '';
               const expiry = iceConfig.expiresAt ? Date.parse(iceConfig.expiresAt) : NaN;
               iceServersExpiresAtRef.current = Number.isFinite(expiry) ? expiry : null;
             } catch (iceError) {
+              iceConfigFailureRef.current = iceError instanceof Error ? iceError.message : 'turn_unavailable';
               iceServersRef.current = [{ urls: 'stun:stun.l.google.com:19302' }];
               iceServersExpiresAtRef.current = null;
               console.error('LB COMUNICACION ICE inicial: TURN no está disponible o no es válido.', iceError);
