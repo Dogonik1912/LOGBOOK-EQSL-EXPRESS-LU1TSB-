@@ -510,7 +510,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         />
         <button
           type="button"
-          onClick={() => setIsExpanded((expanded) => { if (!expanded) setShareLanguage('auto'); return !expanded; })}
+          onClick={() => setIsExpanded((expanded) => !expanded)}
           aria-expanded={isExpanded}
           className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-3 text-left text-sm font-semibold text-white"
         >
