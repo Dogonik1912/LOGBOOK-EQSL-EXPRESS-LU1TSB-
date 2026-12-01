@@ -396,21 +396,30 @@ export const CommunityChat: React.FC = () => {
           identities?: Array<{ callsign?: string; room?: string; identity_type?: string }>;
         }>>;
         const allUnique = new Map<string, OnlineUser>();
-        Object.values(state).flat().forEach((entry) => {
-          const advertised = Array.isArray(entry.identities) && entry.identities.length
-            ? entry.identities
-            : [{ callsign: entry.callsign, room: entry.room }];
-          advertised.forEach((identity) => {
-            const clean = String(identity?.callsign || '').trim().toUpperCase();
-            if (!clean) return;
-            const room: 'ham' | '11m' = identity.room === '11m' || identity.identity_type === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
-            allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
+        const uniqueOnlinePeople = new Set<string>();
+        Object.entries(state).forEach(([presenceKey, entries]) => {
+          entries.forEach((entry) => {
+            // Presence uses the account identity token as its key. Count that token once,
+            // even when the same account advertises both ham and 11m callsigns.
+            const personKey = String(entry.identityToken || presenceKey || entry.callsign || '').trim();
+            if (personKey) uniqueOnlinePeople.add(personKey);
+
+            const advertised = Array.isArray(entry.identities) && entry.identities.length
+              ? entry.identities
+              : [{ callsign: entry.callsign, room: entry.room }];
+            advertised.forEach((identity) => {
+              const clean = String(identity?.callsign || '').trim().toUpperCase();
+              if (!clean) return;
+              const room: 'ham' | '11m' = identity.room === '11m' || identity.identity_type === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
+              allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
+            });
           });
         });
         const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
+        const onlinePeopleCount = uniqueOnlinePeople.size;
         setOnlineUsers(allUsers);
-        window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: allUsers.length } }));
-        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUsers.length } }));
+        window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: onlinePeopleCount } }));
+        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: onlinePeopleCount } }));
       };
 
       resumeHandler = () => {
