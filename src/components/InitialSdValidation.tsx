@@ -429,6 +429,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       }
       try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* La copia IndexedDB/cookie ya conserva el token. */ }
       window.dispatchEvent(new Event('user-profile-updated'));
+      window.dispatchEvent(new CustomEvent('community-identity-token-updated', { detail: { token } }));
       setIdentityNotice('');
       setCallsign(clean);
       setRecoveryCode('');
