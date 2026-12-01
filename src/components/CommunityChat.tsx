@@ -7,7 +7,7 @@ import { parseDistanceShareImage } from '../services/distanceShare';
 import { DistanceShareMessage } from './DistanceShareMessage';
 import { InfoHelpButton } from './InfoHelpButton';
 
-type OnlineUser = { callsign: string; identityToken?: string };
+type OnlineUser = { callsign: string; identityToken?: string; room?: 'ham' | '11m' };
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
 
 const openPrivateMessage = (rawCallsign: string) => {
@@ -379,12 +379,15 @@ export const CommunityChat: React.FC = () => {
         Object.values(state).flat().forEach((entry) => {
           const clean = String(entry?.callsign || '').trim().toUpperCase();
           if (!clean) return;
-          const user = { callsign: clean, identityToken: entry.identityToken };
+          const room = entry.room === '11m' ? '11m' : 'ham';
+          const user = { callsign: clean, identityToken: entry.identityToken, room };
           allUnique.set(clean, user);
-          if (entry.room === activeRoom) roomUnique.set(clean, user);
+          if (room === activeRoom) roomUnique.set(clean, user);
         });
         setOnlineUsers(Array.from(roomUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign)));
-        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUnique.size } }));
+        const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
+        window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: allUsers.length } }));
+        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUsers.length } }));
       };
 
       resumeHandler = () => {
@@ -400,7 +403,7 @@ export const CommunityChat: React.FC = () => {
         .on('presence', { event: 'leave' }, refreshOnlineUsers)
         .subscribe(async (status) => {
           if (status === 'SUBSCRIBED' && active) {
-            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken });
+            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom });
             refreshOnlineUsers();
           }
         });
@@ -845,12 +848,12 @@ export const CommunityChat: React.FC = () => {
       {(moderationDialog || accountBlockedNotice) && <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-slate-950/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="chat-moderation-dialog-title"><section className="w-full max-w-md rounded-2xl border border-red-400 bg-slate-900 p-6 text-white shadow-2xl"><h2 id="chat-moderation-dialog-title" className="text-xl font-black text-red-300">{accountBlockedNotice ? 'Acceso bloqueado' : moderationDialog?.title}</h2><p className="mt-3 text-sm leading-relaxed text-slate-200">{accountBlockedNotice ? <>La SD/indicativo <strong>{blockedCallsign || callsign}</strong> está bloqueada y no puede ingresar a LogBook. Para regularizar la situación y solicitar la modificación de tu SD/indicativo, comunicate con la administración por correo.</> : moderationDialog?.body}</p><p className="mt-4 text-sm font-semibold">Correo de administración:</p><a className="block break-all text-sky-300 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a><p className="mt-4 text-sm font-semibold">Atentamente,<br/>La Administración de LogBook eQSL EXPRESS.</p>{accountBlockedNotice ? <a href="mailto:lu1tsb.4rc978@gmail.com?subject=Solicitud%20de%20modificacion%20de%20SD%20-%20LogBook" className="mt-5 block w-full rounded-xl bg-sky-600 px-4 py-3 text-center font-bold text-white">Contactar a la administración</a> : <button type="button" onClick={() => setModerationDialog(null)} className="mt-5 w-full rounded-xl bg-sky-600 px-4 py-3 font-bold text-white">Cerrar</button>}</section></div>}
       {supabase && <div className={`border-t px-4 py-3 sm:px-5 ${darkChat ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`} aria-label="Indicativos en línea">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className={`text-xs font-bold ${darkChat ? 'text-slate-100' : 'text-slate-700'}`}>Indicativos en línea</h3>
+          <h3 className={`text-xs font-bold ${darkChat ? 'text-slate-100' : 'text-slate-700'}`}>{activeRoom === 'ham' ? 'SD conectadas' : 'Indicativos conectados'}</h3>
           <span className={`text-[10px] ${darkChat ? 'text-slate-300' : 'text-slate-500'}`}>{visibleOnlineUsers.length}</span>
         </div>
         {visibleOnlineUsers.length > 0 ? <ul className="flex flex-wrap gap-2">
           {visibleOnlineUsers.map((user) => <li key={user.identityToken || user.callsign}><button type="button" onClick={() => openPrivateMessage(user.callsign)} aria-label={`Escribir mensaje privado a ${user.callsign}`} title={`Escribir mensaje privado a ${user.callsign}`} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs font-semibold transition hover:border-sky-400 hover:ring-2 hover:ring-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400 ${darkChat ? 'border-slate-700 bg-slate-800 text-slate-100' : 'border-slate-200 bg-white text-slate-700'}`}><span aria-label="Bandera del país" title="País estimado por prefijo de indicativo">{callsignCountryFlag(user.callsign)}</span>{user.callsign}</button></li>)}
-        </ul> : <p className={`text-xs ${darkChat ? 'text-slate-300' : 'text-slate-500'}`}>No hay indicativos conectados en este momento.</p>}
+        </ul> : <p className={`text-xs ${darkChat ? 'text-slate-300' : 'text-slate-500'}`}>activeRoom === 'ham' ? 'No hay SD conectadas en este momento.' : 'No hay indicativos conectados en este momento.'</p>}
       </div>}
       <div className={`lb-panel-close-row border-t px-4 py-3 sm:px-5 ${darkChat ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
         <button type="button" onClick={() => setChatCollapsed(true)} className="lb-panel-close" aria-label="Cerrar chat comunitario">
