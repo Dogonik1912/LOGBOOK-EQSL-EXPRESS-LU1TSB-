@@ -454,6 +454,7 @@ export const LBComunica: React.FC = () => {
   const isElevenMeters = room === '11m';
   const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
   const [deviceToken, setDeviceToken] = useState('');
+  useEffect(() => { setDeviceToken(identityTokenForDevice()); }, []);
 
   // La recuperación/sincronización de identidad puede renovar el token después
   // de montar LB COMUNICACION. Actualizarlo aquí fuerza una nueva sesión Realtime
