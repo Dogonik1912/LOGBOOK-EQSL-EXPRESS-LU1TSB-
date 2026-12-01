@@ -496,10 +496,11 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El paso de instalación también puede omitirse. */ }
       setCallsign(clean);
       setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
-      // El Grid Locator nunca debe bloquear el primer ingreso. Se completa luego desde Inicio con GPS.
-      setProfileThenInstall(false);
-      setProfileAssistant(false);
-      setInstallAssistant(true);
+      // El nuevo registro completa y guarda el Grid Locator antes de finalizar.
+      // La instalación sigue siendo opcional y se ofrece después del perfil.
+      setProfileThenInstall(true);
+      setProfileAssistant(true);
+      setInstallAssistant(false);
       setRequired(false);
     } finally {
       setBusy(false);
@@ -508,17 +509,43 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
 
 
   const detectProfileGrid = () => {
-    if (!navigator.geolocation) { setProfileError('Este dispositivo no ofrece GPS. Podés usar las otras opciones para obtener tu Grid Locator.'); return; }
-    setProfileGpsBusy(true); setProfileError('');
-    navigator.geolocation.getCurrentPosition((position) => {
+    if (!navigator.geolocation) {
+      setProfileError('Este navegador no ofrece geolocalización. Podés introducir el Grid Locator manualmente o pedir ayuda por correo.');
+      return;
+    }
+    setProfileGpsBusy(true);
+    setProfileError('');
+    let finished = false;
+    const acceptPosition = (position: GeolocationPosition) => {
+      if (finished) return;
+      finished = true;
       const locator = gridPointToMaidenhead(position.coords.latitude, position.coords.longitude);
       if (locator) setProfileGrid(locator);
-      else setProfileError('No se pudo calcular el Grid Locator con esa ubicación.');
+      else setProfileError('El dispositivo informó una posición que no pudimos convertir. Volvé a intentarlo o escribinos al correo de asistencia.');
       setProfileGpsBusy(false);
-    }, (reason) => {
-      setProfileError(reason.code === reason.PERMISSION_DENIED ? 'No se concedió permiso de GPS. Permití la ubicación o usá las otras opciones de la aplicación.' : 'No se pudo obtener la ubicación. Activá el GPS o usá las otras opciones de la aplicación.');
-      setProfileGpsBusy(false);
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+    };
+    const retryWithStandardAccuracy = () => {
+      if (finished) return;
+      // En algunos Android/WebView el modo de alta precisión no responde aunque
+      // la ubicación esté activada. Reintentamos con el proveedor estándar.
+      navigator.geolocation.getCurrentPosition(
+        acceptPosition,
+        (reason) => {
+          if (finished) return;
+          finished = true;
+          setProfileError(reason.code === reason.PERMISSION_DENIED
+            ? 'El navegador o la aplicación no concedió permiso de ubicación. Revisá los permisos del sitio y, si sigue fallando, contactanos por correo.'
+            : 'No pudimos leer tu ubicación después de dos intentos. Podés introducir el locator si ya lo conocés o pedir ayuda por correo.');
+          setProfileGpsBusy(false);
+        },
+        { enableHighAccuracy: false, timeout: 25000, maximumAge: 120000 }
+      );
+    };
+    navigator.geolocation.getCurrentPosition(
+      acceptPosition,
+      retryWithStandardAccuracy,
+      { enableHighAccuracy: true, timeout: 18000, maximumAge: 60000 }
+    );
   };
 
   const saveProfileAndContinue = async () => {
@@ -613,6 +640,9 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           <p className="mt-1 text-xs text-slate-400">La foto de perfil también podés añadirla más adelante desde Perfil del usuario.</p>
         </div>
         {profileError && <p role="alert" className="mt-3 rounded-lg border border-red-500/40 bg-red-950/60 p-3 text-sm text-red-200">{profileError}</p>}
+        <div className="mt-3 rounded-lg border border-sky-500/30 bg-sky-950/30 p-3 text-xs leading-relaxed text-sky-100">
+          ¿No podés obtener o guardar tu Grid Locator? Te ayudamos: <a className="font-bold underline" href="mailto:lu1tsb.4rc978@gmail.com?subject=Ayuda%20con%20Grid%20Locator%20en%20LogBook">lu1tsb.4rc978@gmail.com</a>.
+        </div>
         <button type="button" onClick={() => void saveProfileAndContinue()} disabled={profileSaveBusy || !isValidMaidenheadLocator(profileGrid)} className="mt-4 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">{profileSaveBusy ? 'Guardando tus datos…' : 'GUARDAR GRID Y CONTINUAR'}</button>
         <p className="mt-3 text-center text-xs text-slate-400">No podrás finalizar el asistente sin guardar un Grid Locator válido.</p>
       </section>
