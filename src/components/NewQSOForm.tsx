@@ -1120,30 +1120,41 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         </div>}
 
         {/* Los progresivos solo se muestran al activar el modo concurso. */}
-        {contestMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Progresivo / intercambio enviado (opcional)</label>
-            <input
-              type="text"
-              value={exchangeSent}
-              onChange={(e) => {
-                setExchangeSent(e.target.value);
-                localStorage.setItem('logbook_exchange_sent_default', e.target.value);
-              }}
-              placeholder="Ej. 001, GF05, JUJUY"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden"
-            />
+        {contestMode && <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-[11px] text-slate-400 mb-1">{contestConfig.exchangeSentLabel}{contestConfig.requiredQsoFields.includes('exchangeSent') ? ' *' : ''}</label>
+              <input
+                type="text"
+                value={progressiveSentValue}
+                required={contestConfig.requiredQsoFields.includes('exchangeSent') && !contestConfig.progressive.enabled}
+                readOnly={contestConfig.progressive.enabled}
+                onChange={(e) => {
+                  setExchangeSent(e.target.value);
+                  localStorage.setItem('logbook_exchange_sent_default', e.target.value);
+                }}
+                placeholder="Ej. 001, GF05, JUJUY"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden read-only:text-emerald-300"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-400 mb-1">{contestConfig.exchangeReceivedLabel}{contestConfig.requiredQsoFields.includes('exchangeReceived') ? ' *' : ''}</label>
+              <input
+                type="text"
+                value={exchangeReceived}
+                required={contestConfig.requiredQsoFields.includes('exchangeReceived')}
+                onChange={(e) => setExchangeReceived(e.target.value)}
+                placeholder="Ej. 014, GF05, CORDOBA"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Progresivo / intercambio recibido (opcional)</label>
-            <input
-              type="text"
-              value={exchangeReceived}
-              onChange={(e) => setExchangeReceived(e.target.value)}
-              placeholder="Ej. 014, GF05, CORDOBA"
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden"
-            />
-          </div>
+          {contestConfig.customFields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+            {contestConfig.customFields.map((field) => <div key={field.id}>
+              <label className="mb-1 block text-[11px] text-slate-400">{field.label}{field.required ? ' *' : ''}</label>
+              <input type="text" value={customQsoValues[field.id] || ''} required={field.required} onChange={(e) => setCustomQsoValues((current) => ({ ...current, [field.id]: e.target.value }))} className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white" />
+            </div>)}
+          </div>}
         </div>}
 
         {/* El QSO se puede guardar solo o preparar la eQSL tras guardarlo. */}
@@ -1221,26 +1232,104 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
         {/* Controles opcionales al final del formulario: no se altera su lógica ni sus estados. */}
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
-                <summary className="cursor-pointer list-none text-sm font-semibold text-white">Modo concurso {contestMode ? `· Activo: ${contestLogName}` : ' - Configurar log'}</summary>
-                {contestSetupOpen && !contestMode && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-800 p-3">
-                  <div>
-                    <label className="block text-xs text-slate-300 mb-1">Nombre del log</label>
-                    <input value={contestLogName} onChange={(e) => { setContestLogName(e.target.value); localStorage.setItem('logbook_contest_name', e.target.value); }} placeholder="Ej. CQ WW SSB 2026" className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+                <summary className="cursor-pointer list-none text-sm font-semibold text-white">{contestMode ? `Modo concurso · Activo: ${contestLogName}` : 'Modo concurso - Configurar log'}</summary>
+                {contestSetupOpen && !contestMode && <div className="space-y-4 rounded-lg border border-slate-800 p-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-slate-300 mb-1">Nombre del log</label>
+                      <input value={contestLogName} onChange={(e) => { setContestLogName(e.target.value); localStorage.setItem('logbook_contest_name', e.target.value); }} placeholder="Ej. CQ WW SSB 2026" className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-300 mb-1">Tipo / plantilla de concurso</label>
+                      <select value={contestType} onChange={(e) => { setContestType(e.target.value); localStorage.setItem('logbook_contest_type', e.target.value); }} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
+                        <option value="GENERIC">Cabrillo genérico 3.0</option>
+                        <option value="CQ-WW">CQ World Wide DX</option>
+                        <option value="CQ-WPX">CQ WPX</option>
+                        <option value="ARRL-FIELD-DAY">ARRL Field Day</option>
+                        <option value="ARRL-SS">ARRL Sweepstakes</option>
+                        <option value="ADIF">ADIF</option>
+                        <option value="EDI">EDI (concursos VHF/UHF)</option>
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-xs text-slate-300 mb-1">Tipo / plantilla de concurso</label>
-                    <select value={contestType} onChange={(e) => { setContestType(e.target.value); localStorage.setItem('logbook_contest_type', e.target.value); }} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
-                      <option value="GENERIC">Cabrillo genérico 3.0</option>
-                      <option value="CQ-WW">CQ World Wide DX</option>
-                      <option value="CQ-WPX">CQ WPX</option>
-                      <option value="ARRL-FIELD-DAY">ARRL Field Day</option>
-                      <option value="ARRL-SS">ARRL Sweepstakes</option>
-                      <option value="ADIF">ADIF</option>
-                      <option value="EDI">EDI (concursos VHF/UHF)</option>
-                    </select>
-                  </div>
-                  <div className="sm:col-span-2 flex justify-end">
-                    <button type="button" onClick={beginContest} disabled={!contestLogName.trim()} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">Guardar y activar concurso</button>
+                  <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Datos propios de la estación</h4>
+                    <p className="text-[10px] text-slate-400">Estos datos se guardan en la configuración y dentro del log finalizado. Marcá qué campos son obligatorios.</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {([
+                        ['callsign', 'Indicativo'],
+                        ['sd', 'SD / señal de 11 metros'],
+                        ['name', 'Nombre del operador'],
+                        ['location', 'Ubicación / QTH'],
+                        ['province', 'Provincia / distrito'],
+                        ['grid', 'Locator'],
+                        ['cqZone', 'Zona CQ'],
+                        ['ituZone', 'Zona ITU'],
+                        ['power', 'Potencia (W)'],
+                        ['category', 'Categoría'],
+                      ] as Array<[ContestStationField, string]>).map(([key, label]) => <div key={key} className="rounded-md border border-slate-800 p-2">
+                        <label className="mb-1 block text-[11px] text-slate-300">{label}{contestConfig.requiredStationFields.includes(key) ? ' *' : ''}</label>
+                        <input value={contestConfig.station[key] || ''} onChange={(e) => setContestConfig((current) => ({ ...current, station: { ...current.station, [key]: e.target.value } }))} className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" />
+                        <label className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-slate-400">
+                          <input type="checkbox" checked={contestConfig.requiredStationFields.includes(key)} onChange={(e) => setContestConfig((current) => ({ ...current, requiredStationFields: e.target.checked ? [...new Set([...current.requiredStationFields, key])] : current.requiredStationFields.filter((field) => field !== key) }))} />
+                          Obligatorio
+                        </label>
+                      </div>)}
+                    </div>
+                  </section>
+                  <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Hora y progresivo</h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-slate-400">Hora del log:</span>
+                      <button type="button" onClick={() => handleTimeModeChange('LOCAL')} aria-pressed={timeMode === 'LOCAL'} className={`rounded-md px-3 py-1.5 text-xs font-bold ${timeMode === 'LOCAL' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>LOCAL</button>
+                      <button type="button" onClick={() => handleTimeModeChange('UTC')} aria-pressed={timeMode === 'UTC'} className={`rounded-md px-3 py-1.5 text-xs font-bold ${timeMode === 'UTC' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}`}>UTC</button>
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-slate-300">
+                      <input type="checkbox" checked={contestConfig.progressive.enabled} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, enabled: e.target.checked } }))} />
+                      Generar progresivo enviado automáticamente
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <label className="text-[10px] text-slate-400">Inicio<input type="number" min="1" value={contestConfig.progressive.start} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, start: Math.max(1, Number(e.target.value) || 1) } }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
+                      <label className="text-[10px] text-slate-400">Dígitos<input type="number" min="1" max="8" value={contestConfig.progressive.digits} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, digits: Math.max(1, Math.min(8, Number(e.target.value) || 3)) } }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
+                      <label className="text-[10px] text-slate-400">Incremento<input type="number" min="1" value={contestConfig.progressive.increment} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, increment: Math.max(1, Number(e.target.value) || 1) } }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
+                      <label className="flex items-end gap-1.5 pb-1 text-[10px] text-slate-400"><input type="checkbox" checked={contestConfig.progressive.perBand} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, perBand: e.target.checked } }))} /> Secuencia por banda</label>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="text-[10px] text-slate-400">Etiqueta intercambio enviado<input value={contestConfig.exchangeSentLabel} onChange={(e) => setContestConfig((current) => ({ ...current, exchangeSentLabel: e.target.value }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
+                      <label className="text-[10px] text-slate-400">Etiqueta intercambio recibido<input value={contestConfig.exchangeReceivedLabel} onChange={(e) => setContestConfig((current) => ({ ...current, exchangeReceivedLabel: e.target.value }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
+                    </div>
+                  </section>
+                  <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Campos obligatorios del QSO</h4>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2">
+                      {([
+                        ['rstSent', 'RST enviado'],
+                        ['rstRcvd', 'RST recibido'],
+                        ['exchangeSent', 'Intercambio enviado'],
+                        ['exchangeReceived', 'Intercambio recibido'],
+                        ['grid', 'Locator del corresponsal'],
+                      ] as Array<[string, string]>).map(([key, label]) => <label key={key} className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                        <input type="checkbox" checked={contestConfig.requiredQsoFields.includes(key)} onChange={(e) => setContestConfig((current) => ({ ...current, requiredQsoFields: e.target.checked ? [...new Set([...current.requiredQsoFields, key])] : current.requiredQsoFields.filter((field) => field !== key) }))} />
+                        {label}
+                      </label>)}
+                    </div>
+                  </section>
+                  <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Campos personalizados</h4>
+                    <div className="flex gap-2">
+                      <input value={newContestFieldLabel} onChange={(e) => setNewContestFieldLabel(e.target.value)} placeholder="Nombre del campo (ej. Zona, provincia, número de estación)" className="min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white" />
+                      <button type="button" onClick={() => { const label = newContestFieldLabel.trim(); if (!label) return; setContestConfig((current) => ({ ...current, customFields: [...current.customFields, { id: `custom-${Date.now()}`, label, required: false }] })); setNewContestFieldLabel(''); }} className="rounded-md bg-sky-700 px-3 py-2 text-xs font-bold text-white">AÑADIR</button>
+                    </div>
+                    {contestConfig.customFields.map((field) => <div key={field.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-800 px-2 py-1.5">
+                      <span className="text-xs text-slate-200">{field.label}</span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1 text-[10px] text-slate-400"><input type="checkbox" checked={field.required} onChange={(e) => setContestConfig((current) => ({ ...current, customFields: current.customFields.map((item) => item.id === field.id ? { ...item, required: e.target.checked } : item) }))} /> Obligatorio</label>
+                        <button type="button" onClick={() => setContestConfig((current) => ({ ...current, customFields: current.customFields.filter((item) => item.id !== field.id) }))} className="text-xs font-bold text-rose-400">Quitar</button>
+                      </div>
+                    </div>)}
+                  </section>
+                  <div className="flex justify-end">
+                    <button type="button" onClick={beginContest} disabled={!contestLogName.trim()} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">GUARDAR Y ACTIVAR CONCURSO</button>
                   </div>
                 </div>}
                 {contestMode && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
