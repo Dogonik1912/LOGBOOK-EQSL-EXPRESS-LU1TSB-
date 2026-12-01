@@ -97,10 +97,12 @@ export default async function handler(req, res) {
         updatedAt: row.client_updated_at,
         deletedAt: row.deleted_at,
       }));
-      return json(res, 200, { ok: true, logs });
+      return json(res, 200, { ok: true, ownerCallsign: owner, logs });
     }
 
     const action = String(req.body?.action || '');
+    const requestedOwner = clean(req.body?.ownerCallsign, 40);
+    if (requestedOwner && requestedOwner !== owner) return json(res, 409, { error: 'La cuenta activa cambió. Se protegieron los logs locales de la otra cuenta.' });
     if (action === 'upsert') {
       const input = Array.isArray(req.body?.logs) ? req.body.logs.slice(0, 100) : [];
       const bytes = Buffer.byteLength(JSON.stringify(input), 'utf8');
