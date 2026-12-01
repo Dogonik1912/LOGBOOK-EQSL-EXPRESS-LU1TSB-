@@ -443,7 +443,12 @@ function MainApp() {
       String(item.mode || '').trim().toUpperCase(),
     ].join('|');
     const key = makeQsoKey(qso);
-    const existing = qsos.find((item) => makeQsoKey(item) === key);
+    const existing = qsos.find((item) => {
+      if (makeQsoKey(item) !== key) return false;
+      if (qso.contestLogId) return item.contestLogId === qso.contestLogId;
+      if (qso.contestLogName) return !item.contestLogId && item.contestLogName === qso.contestLogName;
+      return !item.contestLogId && !item.contestLogName;
+    });
     const trackedQSO: QSO = existing && !allowDuplicate && !qso.llotaActivityId
       ? {
           ...existing,
