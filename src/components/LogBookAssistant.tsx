@@ -162,7 +162,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     id: 'id-ID', th: 'th-TH',
   };
 
-  const speak = async (message: ChatMessage) => {
+  const speak = async (message: ChatMessage | string) => {
     // La voz reproduce exactamente el texto guardado y mostrado en el mismo mensaje; nunca genera ni traduce una segunda respuesta.
     setIsSpeaking(false);
     if (!('speechSynthesis' in window)) {
@@ -190,7 +190,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     const selectedLanguage = language.toLowerCase().replace('_', '-');
     const lang = selectedLanguage.split('-')[0];
     const speechTag = speechLanguageTags[selectedLanguage] || speechLanguageTags[lang] || 'en-US';
-    const utterance = new SpeechSynthesisUtterance(message.text);
+    const utterance = new SpeechSynthesisUtterance(typeof message === 'string' ? message : message.text);
     utterance.lang = speechTag;
     utterance.rate = 0.94;
     utterance.onstart = () => setIsSpeaking(true);
