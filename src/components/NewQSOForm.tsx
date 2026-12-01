@@ -1322,6 +1322,22 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+                    <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Datos del QSO · banda, frecuencia y modo</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <label className="text-[10px] text-slate-400">Banda
+                        <select value={contestConfig.qsoDefaults.band} onChange={(e) => handleBandChange(e.target.value)} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
+                          {HAM_BANDS.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="text-[10px] text-slate-400">Frecuencia (MHz)
+                        <input value={contestConfig.qsoDefaults.frequency} onChange={(e) => { setFrequency(e.target.value); setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, frequency: e.target.value } })); }} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" />
+                      </label>
+                      <label className="text-[10px] text-slate-400">Modo
+                        <select value={contestConfig.qsoDefaults.mode} onChange={(e) => handleModeChange(e.target.value)} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
+                          {HAM_MODES.map((item) => <option key={item} value={item}>{item}</option>)}
+                        </select>
+                      </label>
+                    </div>
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Hora y progresivo</h4>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] text-slate-400">Hora del log:</span>
