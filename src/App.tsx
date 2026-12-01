@@ -577,7 +577,7 @@ function MainApp() {
       String(q.frequency || '').trim().replace(',', '.'),
       q.mode.trim().toUpperCase(),
     ].join('|');
-    const existingKeys = new Set(qsos.map(makeQsoKey));
+    const existingKeys = new Set(qsos.filter((q) => !q.contestLogId && !q.contestLogName && !q.llotaActivityId).map(makeQsoKey));
     const uniqueImported = importedQsos.filter((q) => {
       const key = makeQsoKey(q);
       if (existingKeys.has(key)) return false;
