@@ -351,7 +351,6 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
   const [isInstalled, setIsInstalled] = useState(false);
   const [appUserCount, setAppUserCount] = useState<number | null>(null);
-  const [onlineUserCount, setOnlineUserCount] = useState<number>(0);
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
@@ -739,7 +738,6 @@ export const Header: React.FC<HeaderProps> = ({
       });
       const users = Array.from(unique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
       setOnlineIdentities(users);
-      setOnlineUserCount(users.length);
     };
     window.addEventListener('logbook-online-users', handleOnlineUsers);
     return () => window.removeEventListener('logbook-online-users', handleOnlineUsers);
@@ -855,7 +853,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-    <header className="bg-slate-900/90 border-b border-slate-800">
+    <header className="relative bg-slate-900/90 border-b border-slate-800">
       <div className="relative w-full px-2 sm:px-4 pt-3.5 pb-3.5 flex flex-col gap-0">
         {/* Fila superior reservada para reloj, clima e indicativo; no se superpone con el logo. */}
         <div className="w-full flex items-center justify-between gap-3 rounded-t-xl border-b border-sky-500/70 bg-black px-3 py-2 sm:px-5 sm:py-3 shadow-[0_4px_18px_rgba(0,170,255,0.18)]">
