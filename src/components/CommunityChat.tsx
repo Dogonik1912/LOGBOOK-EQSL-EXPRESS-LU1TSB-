@@ -393,11 +393,12 @@ export const CommunityChat: React.FC = () => {
     container.scrollTop = container.scrollHeight;
   }, [messages]);
 
-  // Publish presence for the whole LogBook session, even while the chat panel is collapsed.
-  // A single shared topic counts operators from both HAM and 11m rooms; the roster stays room-specific.
+  // La presencia global se mantiene durante toda la sesión de LogBook, aunque el chat esté cerrado.
+  // Un único canal compartido anuncia solamente la identidad activa de este dispositivo.
   useEffect(() => {
     const client = supabase;
-    if (!client || !(activeCallsign || callsign).trim() || !identityToken) {
+    const currentCallsign = (activeCallsign || callsign).trim().toUpperCase();
+    if (!client || !currentCallsign || !identityToken) {
       setOnlineUsers([]);
       window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: [], count: 0 } }));
       window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: 0 } }));
@@ -405,98 +406,70 @@ export const CommunityChat: React.FC = () => {
     }
 
     let active = true;
-    let presenceChannel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
-    let resumeHandler: (() => void) | undefined;
+    const channel = client.channel('logbook-community-presence', {
+      config: { presence: { key: identityToken } },
+    });
 
-    const connectPresence = async () => {
-      // React StrictMode and fast identity changes can briefly leave the previous
-      // channel registered. Remove it before creating/reusing this topic, otherwise
-      // Realtime may return an already-subscribed channel that rejects new callbacks.
-      const previousChannels = client.getChannels().filter(
-        (channel) => channel.topic.startsWith('realtime:logbook-community-presence:')
-      );
-      if (previousChannels.length) {
-        await Promise.all(previousChannels.map((channel) => client.removeChannel(channel)));
-      }
+    const refreshOnlineUsers = () => {
       if (!active) return;
-
-      const channel = client.channel('logbook-community-presence', {
-        config: { presence: { key: identityToken } },
+      const state = channel.presenceState() as Record<string, Array<{
+        callsign?: string;
+        identityToken?: string;
+        room?: string;
+      }>>;
+      const allUnique = new Map<string, OnlineUser>();
+      Object.values(state).forEach((entries) => {
+        entries.forEach((entry) => {
+          const clean = String(entry.callsign || '').trim().toUpperCase();
+          if (!clean) return;
+          const room: 'ham' | '11m' = entry.room === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
+          allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
+        });
       });
-      presenceChannel = channel;
-
-      // Publicar exclusivamente la identidad activa; nunca anunciar todas las identidades
-      // vinculadas. Así los demás dispositivos la retiran de la sala anterior al cambiar.
-      const activePresenceIdentity: PresenceIdentity = {
-        callsign: (activeCallsign || callsign).trim().toUpperCase(),
-        room: activeRoom,
-      };
-
-      const refreshOnlineUsers = () => {
-        if (!active) return;
-        const state = channel.presenceState() as Record<string, Array<{
-          callsign?: string;
-          identityToken?: string;
-          room?: string;
-          identities?: Array<{ callsign?: string; room?: string; identity_type?: string }>;
-        }>>;
-        const allUnique = new Map<string, OnlineUser>();
-        Object.entries(state).forEach(([presenceKey, entries]) => {
-          entries.forEach((entry) => {
-            // Cada estado de presencia publica únicamente la identidad que esa sesión tiene activa.
-            const clean = String(entry.callsign || '').trim().toUpperCase();
-            if (!clean) return;
-            const room: 'ham' | '11m' = entry.room === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
-            allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
-          });
-        });
-        const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
-        setOnlineUsers(allUsers);
-        // Contar identidades activas únicas, no cuentas/personas ni participantes de una sala.
-        window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: allUsers.length } }));
-        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUsers.length } }));
-      };
-
-      resumeHandler = () => {
-        if (document.hidden || !active) return;
-        void channel.track({
-          callsign: (activeCallsign || callsign).trim().toUpperCase(),
-          identityToken,
-          room: activeRoom,
-          identities: [activePresenceIdentity],
-        }).then(refreshOnlineUsers).catch(() => {});
-      };
-      window.addEventListener('logbook-app-resumed', resumeHandler);
-
-      // All Presence callbacks are registered before subscribe().
-      channel
-        .on('presence', { event: 'sync' }, refreshOnlineUsers)
-        .on('presence', { event: 'join' }, refreshOnlineUsers)
-        .on('presence', { event: 'leave' }, refreshOnlineUsers)
-        .subscribe(async (status) => {
-          if (status === 'SUBSCRIBED' && active) {
-            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom, identities: [activePresenceIdentity] });
-            refreshOnlineUsers();
-          }
-        });
+      const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
+      setOnlineUsers(allUsers);
+      window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: allUsers.length } }));
+      window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUsers.length } }));
     };
 
-    void connectPresence();
+    const trackActiveIdentity = async () => {
+      if (!active) return;
+      try {
+        await channel.track({
+          callsign: currentCallsign,
+          identityToken,
+          room: activeRoom,
+        });
+        refreshOnlineUsers();
+      } catch (trackError) {
+        console.warn('[LogBook presencia global] No se pudo publicar la identidad activa:', trackError);
+      }
+    };
+
+    // Los callbacks se registran antes de suscribirse. Supabase vuelve a emitir
+    // SUBSCRIBED al recuperar la conexión; solo entonces se vuelve a publicar presencia.
+    channel
+      .on('presence', { event: 'sync' }, refreshOnlineUsers)
+      .on('presence', { event: 'join' }, refreshOnlineUsers)
+      .on('presence', { event: 'leave' }, refreshOnlineUsers)
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === 'SUBSCRIBED') {
+          void trackActiveIdentity();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          console.warn('[LogBook presencia global] Estado del canal:', status);
+        }
+      });
 
     return () => {
       active = false;
-      if (resumeHandler) window.removeEventListener('logbook-app-resumed', resumeHandler);
-      window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: [], count: 0 } }));
-      window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: 0 } }));
-      const channelToRemove = presenceChannel;
-      if (channelToRemove) {
-        void (async () => {
-          await channelToRemove.untrack();
-          await client.removeChannel(channelToRemove);
-        })();
-      }
+      // No publicar una lista vacía al desmontar/recrear el efecto: eso borraba
+      // momentáneamente el contador compartido aunque los demás usuarios siguieran conectados.
+      void channel.untrack().finally(() => {
+        void client.removeChannel(channel);
+      });
     };
-  }, [activeCallsign, callsign, identityToken, activeRoom, accountIdentities]);
+  }, [activeCallsign, callsign, identityToken, activeRoom]);
 
   // Load shared profile photos for the callsigns visible in the community chat.
   const profileCallsignKey = Array.from(new Set(messages.map((message) => message.callsign.trim().toUpperCase()).filter(Boolean))).join('|');
