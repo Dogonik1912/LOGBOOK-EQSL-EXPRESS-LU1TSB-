@@ -562,6 +562,7 @@ function MainApp() {
           onFinishContest={handleFinishContest}
           onFinishLLOTA={handleFinishLLOTA}
           hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode)}
+          contestQsos={qsos}
         >
           <DeferredMount><LiveLog
             qsos={qsos}

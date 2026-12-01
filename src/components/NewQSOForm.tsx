@@ -29,10 +29,11 @@ interface NewQSOFormProps {
   onFinishContest: (log: { id: string; name: string; type: string; finishedAt: string }) => boolean;
   onFinishLLOTA: (log: { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string }) => boolean;
   hasDuplicateQSO: (qso: QSO) => boolean;
+  contestQsos: QSO[];
   children?: React.ReactNode;
 }
 
-export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, onFinishLLOTA, hasDuplicateQSO, children }) => {
+export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, onFinishLLOTA, hasDuplicateQSO, contestQsos, children }) => {
   const formatDateTime = (date: Date, utc: boolean) => ({
     date: `${utc ? date.getUTCFullYear() : date.getFullYear()}-${String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0')}-${String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0')}`,
     time: `${String(utc ? date.getUTCHours() : date.getHours()).padStart(2, '0')}:${String(utc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0')}`,
@@ -180,6 +181,18 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const [contestLogName, setContestLogName] = useState(() => localStorage.getItem('logbook_contest_name') || '');
   const [contestType, setContestType] = useState(() => localStorage.getItem('logbook_contest_type') || 'GENERIC');
   const [contestSetupOpen, setContestSetupOpen] = useState(false);
+  const [contestHistoryExpanded, setContestHistoryExpanded] = useState(false);
+  const contestListRef = useRef<HTMLDivElement>(null);
+  const contestDuplicateRowRef = useRef<HTMLDivElement>(null);
+  const contestEntries = contestQsos.filter((item) => contestMode && item.contestLogId === contestLogId).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
+  const normalizedContestCall = callsign.trim().toUpperCase();
+  const contestDuplicate = normalizedContestCall ? contestEntries.find((item) => String(item.callsign || '').trim().toUpperCase() === normalizedContestCall && String(item.band || '').toUpperCase() === String(band).toUpperCase()) : undefined;
+  useEffect(() => {
+    if (!contestMode || !contestDuplicate || !contestListRef.current || !contestDuplicateRowRef.current) return;
+    const list = contestListRef.current;
+    const row = contestDuplicateRowRef.current;
+    list.scrollTo({ top: Math.max(0, row.offsetTop - list.offsetTop), behavior: 'smooth' });
+  }, [contestMode, contestDuplicate?.id]);
   const beginContest = () => {
     // El modo concurso solo puede cerrarse desde "Finalizar concurso y guardar log".
     // Nunca permitir que una segunda activación o un cambio accidental lo desactive.
@@ -763,7 +776,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">LIBRO DE GUARDIA</span><ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
         </button>
       </div>
-      {isExpanded && <div className="lb-qso-form-content p-5 sm:p-6 pt-0">
+      {isExpanded && <div className={"lb-qso-form-content " + (contestMode ? "p-2 sm:p-3 pt-0" : "p-5 sm:p-6 pt-0")}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
           <button
@@ -804,7 +817,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </select>
         </label>
       </div>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <div className={contestMode ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.9fr)] lg:items-start lg:gap-4' : ''}>
+      <form onSubmit={handleSubmit} className={contestMode ? 'min-w-0 space-y-2' : 'space-y-4'}>
 
         {band !== '11 metros' && showHamStationCallsignPrompt && !hasSavedHamStationCallsign && (
           <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-3">
@@ -874,6 +888,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 className="w-full px-3 py-2 bg-slate-950 border border-amber-500/40 rounded-xl text-lg font-mono font-black text-amber-300 uppercase tracking-widest placeholder:text-slate-600 focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
               />
               {recipientRegistration === 'registered' && <p className="mt-1 text-[11px] font-semibold text-emerald-400">Usuario registrado en la app</p>}
+              {contestDuplicate && <p role="alert" className="mt-1 animate-pulse text-xs font-black text-rose-400">DUPLICADO EN ESTE CONCURSO</p>}
               {recipientRegistration === 'not_registered' && <p className="mt-1 text-[11px] font-semibold text-rose-400">Usuario no registrado en la app</p>}
               {recipientRegistration === 'checking' && <p className="mt-1 text-[10px] text-slate-400">Comprobando registro…</p>}
             </div>
@@ -1047,8 +1062,56 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </button>
         </div>
       </form>
+      {contestMode && <section aria-label="Contactos del concurso" className="mt-3 min-w-0 rounded-xl border border-slate-700 bg-slate-950 p-2 lg:mt-0">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="truncate text-xs font-bold uppercase tracking-wide text-slate-100">Contactos del concurso</h3>
+            <p className="text-[10px] text-slate-400">{contestLogName}</p>
+          </div>
+          <div className="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1 text-center">
+            <span className="block text-[9px] uppercase tracking-wide text-emerald-300">Cargados</span>
+            <strong className="block text-xl leading-5 tabular-nums text-emerald-300">{contestEntries.length}</strong>
+          </div>
+        </div>
+        {contestDuplicate && <div className="mb-2 rounded-lg border-2 border-rose-500 bg-rose-950/70 px-2 py-2 text-rose-100 animate-pulse">
+          <p className="text-sm font-black tracking-wider">⚠ DUPLICADO — {contestDuplicate.callsign}</p>
+          <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+            <span>Fecha: <b>{contestDuplicate.date}</b></span>
+            <span>Día: <b>{new Date(contestDuplicate.date + 'T00:00:00Z').toLocaleDateString('es', { weekday: 'long', timeZone: 'UTC' })}</b></span>
+            <span>Hora UTC: <b>{contestDuplicate.time || '—'}</b></span>
+            <span>Banda: <b>{contestDuplicate.band || '—'}</b></span>
+            <span>Frecuencia: <b>{contestDuplicate.frequency || '—'} MHz</b></span>
+            <span>Modo: <b>{contestDuplicate.mode || '—'}</b></span>
+            <span>Prog. enviado: <b>{contestDuplicate.exchangeSent || '—'}</b></span>
+            <span>Prog. recibido: <b>{contestDuplicate.exchangeReceived || '—'}</b></span>
+            <span>RST E/R: <b>{contestDuplicate.rstSent || '—'} / {contestDuplicate.rstRcvd || '—'}</b></span>
+          </div>
+        </div>}
+        <div ref={contestListRef} className={contestHistoryExpanded ? 'max-h-64 overflow-y-auto overscroll-contain' : 'overflow-hidden'}>
+          {(contestHistoryExpanded ? contestEntries : contestEntries.slice(0, 5)).map((item) => {
+            const isDuplicate = Boolean(contestDuplicate && item.id === contestDuplicate.id);
+            return <div key={item.id} ref={isDuplicate ? contestDuplicateRowRef : null} className={'grid grid-cols-[58px_minmax(0,1fr)_48px_42px] items-center gap-1 border-b border-slate-800 px-1.5 py-1.5 text-[10px] last:border-b-0 ' + (isDuplicate ? 'rounded-md border-2 border-rose-500 bg-rose-950 text-rose-100 animate-pulse' : 'text-slate-200')}>
+              <span className="font-mono text-slate-400">{item.time || '—'}</span>
+              <span className="min-w-0 truncate font-bold">{item.callsign}{isDuplicate ? ' · DUPLICADO' : ''}</span>
+              <span className="text-center">{item.band || '—'}</span>
+              <span className="text-right font-mono">{item.exchangeSent || '—'}</span>
+              {contestHistoryExpanded && <div className="col-span-4 grid grid-cols-2 gap-x-2 text-[9px] text-slate-400">
+                <span>{item.date} · {item.frequency || '—'} MHz</span>
+                <span>{item.mode || '—'} · RST {item.rstSent || '—'}/{item.rstRcvd || '—'}</span>
+                <span>Enviado: {item.exchangeSent || '—'}</span>
+                <span>Recibido: {item.exchangeReceived || '—'}</span>
+              </div>}
+            </div>;
+          })}
+          {contestEntries.length === 0 && <p className="px-2 py-4 text-center text-xs text-slate-500">Todavía no hay contactos guardados en este concurso.</p>}
+        </div>
+        {contestEntries.length > 5 && <button type="button" onClick={() => setContestHistoryExpanded((open) => !open)} className="mt-2 w-full rounded-md border border-slate-700 px-2 py-1.5 text-[11px] font-semibold text-cyan-300 hover:bg-slate-800">
+          {contestHistoryExpanded ? 'Mostrar solo los últimos 5' : 'Ver todos los contactos (' + contestEntries.length + ')'}
+        </button>}
+      </section>}
+      </div>
 
-      {children && <div className="mt-4 mb-4">{children}</div>}
+      {children && !contestMode && <div className="mt-4 mb-4">{children}</div>}
 
         {/* Controles opcionales al final del formulario: no se altera su lógica ni sus estados. */}
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
