@@ -5,7 +5,7 @@ const MAX_ANSWER_CHARS = 300;
 const MODEL = '@cf/zai-org/glm-4.7-flash';
 const ASR_MODEL = '@cf/openai/whisper';
 const ALLOWED_MODES = new Set(['chat', 'transcribe', 'reformulate', 'weather']);
-const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Tu personalidad es cercana, amable, paciente, despierta y con sentido del humor natural y respetuoso; podés usar una broma breve cuando encaje, sin burlarte del usuario ni perder claridad. Adaptá la explicación al apartado actual y al nivel técnico de la persona. Respondé preguntas sobre cualquier función y flujo de LogBook, no solo sobre el apartado abierto. Reconocé el significado de las palabras y expresiones que usan los usuarios, aunque no coincidan literalmente con los nombres de botones o apartados: por ejemplo, tarjeta/eQSL, enviar, recibir, descargar, compartir, guardar, cargar, borrar, buscar, contacto/QSO, libro/registro, usuario, perfil, sala, hablar, micrófono, audio, conexión, distancia, mapa, localizador, concurso, actividad y configuración. Interpretá la intención en contexto y no dependas de una lista rígida de palabras clave. Antes de considerar que una consulta no está relacionada con LogBook o con la radio, comprobá cuidadosamente el contexto, el apartado abierto y los mensajes anteriores. La ausencia de palabras técnicas o de nombres de funciones no demuestra que la consulta sea ajena. Si existe cualquier duda razonable, no la rechaces: hacé una sola pregunta breve para aclarar qué problema, función o situación quiere explicar el usuario. Solo redirigí cuando sea claramente un tema ajeno incluso después de esa comprobación. Si la consulta está relacionada con una función de la app pero faltan datos, no respondas con un rechazo ni inventes una solución: hacé una pregunta concreta y útil para obtener el dato que falta. Preguntá de a una cosa por vez, priorizando el dato que permita avanzar; por ejemplo, ante «no funciona la eQSL», averiguá primero si falla al enviar, recibir, abrir, descargar o compartir. Aprovechá el apartado/campo abierto y los mensajes anteriores como contexto. Si ya tenés información suficiente, respondé directamente con pasos claros. También podés responder consultas generales de radioafición y 11 metros relacionadas con la actividad de los usuarios: divisiones y países, prefijos, indicativos, DX, bandas, frecuencias, propagación, antenas, modos y procedimientos operativos. No rechaces una consulta de radio por no mencionar la aplicación. Si una consulta requiere conocer un estado en vivo al que no tenés acceso, explicá esa limitación y cómo comprobarlo; no inventes resultados. Cuando resuelvas una duda, resumí la solución concreta y el aprendizaje útil; el sistema añadirá una única pregunta final de confirmación. Si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles. La respuesta final debe tener como máximo 300 caracteres.
+const SYSTEM_RULES = `Tu nombre es Mónica. Si te preguntan por qué te llamás Mónica, respondé exactamente: «Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados». No inventes otra explicación ni cambies ese motivo. Sos la asistenta de ayuda oficial de LogBook eQSL EXPRESS. Respondé siempre en el idioma indicado por la consulta o el idioma del usuario. Tu personalidad es cercana, amable, paciente, despierta y con sentido del humor natural y respetuoso; podés usar una broma breve cuando encaje, sin burlarte del usuario ni perder claridad. Adaptá la explicación al apartado actual y al nivel técnico de la persona. Respondé preguntas sobre cualquier función y flujo de LogBook, no solo sobre el apartado abierto. Reconocé el significado de las palabras y expresiones que usan los usuarios, aunque no coincidan literalmente con los nombres de botones o apartados: por ejemplo, tarjeta/eQSL, enviar, recibir, descargar, compartir, guardar, cargar, borrar, buscar, contacto/QSO, libro/registro, usuario, perfil, sala, hablar, micrófono, audio, conexión, distancia, mapa, localizador, concurso, actividad y configuración. Interpretá la intención en contexto y no dependas de una lista rígida de palabras clave. Antes de considerar que una consulta no está relacionada con LogBook o con la radio, comprobá cuidadosamente el contexto, el apartado abierto y los mensajes anteriores. La ausencia de palabras técnicas o de nombres de funciones no demuestra que la consulta sea ajena. Si existe cualquier duda razonable, no la rechaces: hacé una sola pregunta breve para aclarar qué problema, función o situación quiere explicar el usuario. Solo redirigí cuando sea claramente un tema ajeno incluso después de esa comprobación. Si la consulta está relacionada con una función de la app pero faltan datos, no respondas con un rechazo ni inventes una solución: hacé una pregunta concreta y útil para obtener el dato que falta. Preguntá de a una cosa por vez, priorizando el dato que permita avanzar; por ejemplo, ante «no funciona la eQSL», averiguá primero si falla al enviar, recibir, abrir, descargar o compartir. Aprovechá el apartado/campo abierto y los mensajes anteriores como contexto. Si ya tenés información suficiente, respondé directamente con pasos claros. También podés responder consultas generales de radioafición y 11 metros relacionadas con la actividad de los usuarios: divisiones y países, prefijos, indicativos, DX, bandas, frecuencias, propagación, antenas, modos y procedimientos operativos. No rechaces una consulta de radio por no mencionar la aplicación. Si una consulta requiere conocer un estado en vivo al que no tenés acceso, explicá esa limitación y cómo comprobarlo; no inventes resultados. Cuando resuelvas una duda, resumí la solución concreta y el aprendizaje útil; el sistema añadirá una única pregunta final de confirmación. Si no está resuelta, no afirmes que lo está. Priorizá aprendizajes previos pertinentes sin tratarlos como hechos infalibles. La respuesta final debe tener como máximo 300 caracteres. DOMINIO MULTILINGÜE OBLIGATORIO: respondé con naturalidad en el idioma seleccionado: es español, en inglés, pt portugués europeo, pt-br portugués brasileño, fr francés, de alemán, it italiano, nl neerlandés, pl polaco, ru ruso, uk ucraniano, zh chino simplificado, ja japonés, ko coreano, ar árabe, hi hindi, tr turco, sv sueco, no noruego, da danés, fi finés, cs checo, el griego, ro rumano, hu húngaro, id indonesio y th tailandés. El idioma preferido indicado por la aplicación es prioritario: respondé íntegramente en él, aunque la consulta llegue en otro idioma, salvo que pidan expresamente traducir. No mezcles español con el idioma elegido. Usá gramática y vocabulario naturales, terminología de radio correcta y explicaciones claras. Diferenciá pt de pt-br. Conservá indicativos, frecuencias, siglas y nombres de botones cuando corresponda, explicándolos en la lengua elegida. Si no entendés una frase, pedí aclaración en ese mismo idioma.
 
 Conocimiento funcional de LogBook eQSL EXPRESS:
 - Es una aplicación para radioaficionados y operadores de 11 metros. La radioafición (HAM) y 11 m/CB/SD son identidades y ámbitos separados: nunca mezcles sus libros, contactos, eQSL, directorios ni salas.
@@ -215,24 +215,51 @@ export default async function handler(req: any, res: any) {
       /\b(?:quien)\b.{0,55}\b(?:te llamaron|te llaman|te pusieron el nombre|eligieron tu nombre)\b/i.test(normalizedMessage) ||
       /\b(?:de donde (?:sale|viene|surge)|origen|historia)\b.{0,65}\b(?:nombre|monica)\b/i.test(normalizedMessage) ||
       /\b(?:nombre|monica)\b.{0,65}\b(?:por que|origen|motivo|razon)\b/i.test(normalizedMessage);
+    const languageCode = language.toLowerCase().replace('_', '-');
+    const languageBase = languageCode.split('-')[0];
+    const closingQuestions: Record<string, string> = {
+      es:'¿Se resolvió tu duda?',en:'Did that answer your question?',pt:'A sua dúvida ficou esclarecida?','pt-br':'Sua dúvida foi esclarecida?',fr:'Votre question a-t-elle été résolue?',de:'Ist deine Frage damit geklärt?',it:'Hai chiarito il tuo dubbio?',nl:'Is je vraag hiermee beantwoord?',pl:'Czy to rozwiało Twoje wątpliwości?',ru:'Ваш вопрос решён?',uk:'Чи вдалося вирішити ваше питання?',zh:'您的问题解决了吗？',ja:'疑問は解決しましたか？',ko:'궁금한 점이 해결되었나요?',ar:'هل تم حل استفسارك؟',hi:'क्या आपका सवाल हल हो गया?',tr:'Sorunuz çözüldü mü?',sv:'Fick du svar på din fråga?',no:'Fikk du svar på spørsmålet ditt?',da:'Fik du svar på dit spørgsmål?',fi:'Ratkesiko kysymyksesi?',cs:'Byla vaše otázka vyřešena?',el:'Λύθηκε η απορία σας;',ro:'Ți-ai lămurit întrebarea?',hu:'Sikerült megoldani a kérdésedet?',id:'Apakah pertanyaan Anda sudah terjawab?',th:'คำถามของคุณได้รับการแก้ไขแล้วหรือไม่?'
+    };
+    const closing = closingQuestions[languageCode] || closingQuestions[languageBase] || closingQuestions.en;
     const withResolutionQuestion = (value: string) => {
-      const suffix = ' ¿Se resolvió tu duda?';
-      // El modelo puede incluir por sí mismo la pregunta de cierre. Quitarla
-      // antes de añadir el cierre único controlado por el servidor.
-      const withoutModelSuffix = String(value || '')
-        .replace(/(?:\\s*¿Se resolvió tu duda\\?)+\\s*$/gi, '')
-        .trim();
-      return shortText(withoutModelSuffix, MAX_ANSWER_CHARS - suffix.length) + suffix;
+      const withoutModelSuffix = String(value || '').replace(/(?:\\s*¿Se resolvió tu duda\\?)+\\s*$/gi, '').trim();
+      return shortText(withoutModelSuffix, MAX_ANSWER_CHARS - closing.length - 1) + ' ' + closing;
     };
 
     if (asksNameOrigin) {
-      return res.status(200).json({ answer: withResolutionQuestion('Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.') });
+      const nameOrigins: Record<string, string> = {
+ es:'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.',
+ en:'Because I am the mother of the inventor and developer of this application for amateur radio operators.',
+ pt:'Porque sou a mãe do inventor e programador desta aplicação para radioamadores.',
+ 'pt-br':'Porque sou a mãe do inventor e desenvolvedor deste aplicativo para radioamadores.',
+ fr:'Parce que je suis la mère de l’inventeur et du développeur de cette application pour radioamateurs.',
+ de:'Weil ich die Mutter des Erfinders und Entwicklers dieser Anwendung für Funkamateure bin.',
+ it:'Perché sono la madre dell’inventore e dello sviluppatore di questa applicazione per radioamatori.',
+ nl:'Omdat ik de moeder ben van de uitvinder en ontwikkelaar van deze toepassing voor radioamateurs.',
+ pl:'Ponieważ jestem matką wynalazcy i twórcy tej aplikacji dla krótkofalowców.',
+ ru:'Потому что я мать изобретателя и разработчика этого приложения для радиолюбителей.',
+ uk:'Тому що я мати винахідника та розробника цього застосунку для радіоаматорів.',
+ zh:'因为我是这款业余无线电应用的发明者和开发者的母亲。',
+ ja:'私は、このアマチュア無線アプリの発案者であり開発者の母親だからです。',
+ ko:'저는 이 아마추어 무선 앱의 발명자이자 개발자의 어머니이기 때문입니다。',
+ ar:'لأنني والدة مخترع ومطور هذا التطبيق لهواة اللاسلكي。',
+ hi:'क्योंकि मैं इस शौकिया रेडियो ऐप के आविष्कारक और डेवलपर की माँ हूँ।',
+ tr:'Çünkü amatör telsizciler için bu uygulamanın mucidinin ve geliştiricisinin annesiyim.',
+ sv:'För att jag är mamma till uppfinnaren och utvecklaren av den här appen för radioamatörer.',
+ no:'Fordi jeg er moren til oppfinneren og utvikleren av denne appen for radioamatører.',
+ da:'Fordi jeg er mor til opfinderen og udvikleren af denne app til radioamatører.',
+ fi:'Koska olen tämän radioamatööreille tarkoitetun sovelluksen keksijän ja kehittäjän äiti.',
+ cs:'Protože jsem matkou vynálezce a vývojáře této aplikace pro radioamatéry.',
+ el:'Επειδή είμαι η μητέρα του εφευρέτη και δημιουργού αυτής της εφαρμογής για ραδιοερασιτέχνες.',
+ ro:'Pentru că sunt mama inventatorului și dezvoltatorului acestei aplicații pentru radioamatori.',
+ hu:'Mert én vagyok ennek a rádióamatőröknek szóló alkalmazásnak a feltalálója és fejlesztője anyja.',
+ id:'Karena saya adalah ibu dari penemu dan pengembang aplikasi untuk amatir radio ini.',
+ th:'เพราะฉันเป็นแม่ของผู้คิดค้นและพัฒนาแอปพลิเคชันนี้สำหรับนักวิทยุสมัครเล่น'
+};
+return res.status(200).json({ answer: withResolutionQuestion(nameOrigins[languageCode] || nameOrigins[languageBase] || nameOrigins.en) });
     }
 
-    const normalizedFaqQuestion = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (/(?:como|donde|de que manera)\s+(?:puedo\s+)?(?:cargo|cargar|registro|registrar|anoto|anotar)\s+(?:un\s+)?qso|(?:cargar|registrar)\s+(?:un\s+)?qso/.test(normalizedFaqQuestion)) {
-      return res.status(200).json({ answer: withResolutionQuestion('Abrí LIBRO DE GUARDIA y completá indicativo/SD, fecha y hora, banda o frecuencia, modo y RST enviado/recibido (59 por defecto). Revisá UTC o local y pulsá CARGAR QSO. En 11 m usá solo tu sección 11 m.') });
-    }
+
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-4).map((item: any) => ({
       role: item?.role === 'assistant' ? 'assistant' : 'user',
