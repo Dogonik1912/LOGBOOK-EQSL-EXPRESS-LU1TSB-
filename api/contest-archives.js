@@ -74,9 +74,7 @@ export default async function handler(req, res) {
     allowed.add(owner);
 
     if (req.method === 'GET') {
-      const { data, error } = await admin.from('logbook_contest_archives')
-        .select('log_id,station_callsign,station_type,payload,client_updated_at,deleted_at')
-        .eq('owner_callsign', owner).order('client_updated_at', { ascending: false }).limit(1000);
+      const { data, error } = await admin.rpc('logbook_contest_archives_list', { p_owner_callsign: owner });
       if (error) throw error;
       const logs = (data || []).filter(row => allowed.has(clean(row.station_callsign, 40))).map(row => ({
         ...(row.payload || {}),
@@ -97,16 +95,16 @@ export default async function handler(req, res) {
       const rows = input.map(log => normalizeLog(log, owner, allowed));
       let saved = 0, skipped = 0;
       for (const row of rows) {
-        const { data: current, error: readError } = await admin.from('logbook_contest_archives')
-          .select('client_updated_at').eq('owner_callsign', owner).eq('log_id', row.log_id).maybeSingle();
-        if (readError) throw readError;
-        if (current?.client_updated_at && new Date(current.client_updated_at).getTime() > new Date(row.client_updated_at).getTime()) {
-          skipped++;
-          continue;
-        }
-        const { error } = await admin.from('logbook_contest_archives').upsert(row, { onConflict: 'owner_callsign,log_id' });
+        const { data: didSave, error } = await admin.rpc('logbook_contest_archive_upsert', {
+          p_owner_callsign: row.owner_callsign,
+          p_log_id: row.log_id,
+          p_station_callsign: row.station_callsign,
+          p_station_type: row.station_type,
+          p_payload: row.payload,
+          p_client_updated_at: row.client_updated_at,
+        });
         if (error) throw error;
-        saved++;
+        if (didSave === true) saved++; else skipped++;
       }
       return json(res, 200, { ok: true, saved, skipped });
     }
@@ -114,12 +112,9 @@ export default async function handler(req, res) {
     if (action === 'delete') {
       const id = String(req.body?.id || '').trim().slice(0, 128);
       if (!id) return json(res, 400, { error: 'Falta el identificador del log.' });
-      const now = new Date().toISOString();
-      const { error } = await admin.from('logbook_contest_archives').update({
-        deleted_at: now, client_updated_at: now,
-      }).eq('owner_callsign', owner).eq('log_id', id);
+      const { data: deletedAt, error } = await admin.rpc('logbook_contest_archive_delete', { p_owner_callsign: owner, p_log_id: id });
       if (error) throw error;
-      return json(res, 200, { ok: true, deletedAt: now });
+      return json(res, 200, { ok: true, deletedAt: deletedAt || null });
     }
     return json(res, 400, { error: 'Acción no válida.' });
   } catch (error) {
