@@ -453,6 +453,28 @@ export const LBComunica: React.FC = () => {
   const isElevenMeters = room === '11m';
   const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
   const [deviceToken, setDeviceToken] = useState('');
+
+  // La recuperación/sincronización de identidad puede renovar el token después
+  // de montar LB COMUNICACION. Actualizarlo aquí fuerza una nueva sesión Realtime
+  // y evita que el dispositivo siga autenticándose con un token obsoleto.
+  useEffect(() => {
+    const refreshIdentityToken = (event?: Event) => {
+      const eventToken = event instanceof CustomEvent
+        ? String((event.detail as { token?: string } | undefined)?.token || '')
+        : '';
+      const nextToken = eventToken || localStorage.getItem('community_chat_identity_token') || '';
+      if (nextToken && nextToken !== deviceToken) {
+        if (talkingRef.current || beginningRef.current || pttIntentRef.current) void releaseTurn();
+        setDeviceToken(nextToken);
+      }
+    };
+    window.addEventListener('community-identity-token-updated', refreshIdentityToken);
+    window.addEventListener('storage', refreshIdentityToken);
+    return () => {
+      window.removeEventListener('community-identity-token-updated', refreshIdentityToken);
+      window.removeEventListener('storage', refreshIdentityToken);
+    };
+  }, [deviceToken]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [connection, setConnection] = useState<'idle'|'connecting'|'connected'|'error'>('idle');
   const [channelGeneration,setChannelGeneration] = useState(0);
