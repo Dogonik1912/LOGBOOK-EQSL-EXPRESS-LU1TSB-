@@ -1349,7 +1349,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                       </label>
                     </div>
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Hora y progresivo</h4>
-                    <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-4">
                       <span className="text-[11px] text-slate-400">Hora del log:</span>
                       <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
                         <input type="checkbox" checked={timeMode === 'LOCAL'} onChange={(e) => handleTimeModeChange(e.target.checked ? 'LOCAL' : 'UTC')} />
