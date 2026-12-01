@@ -187,6 +187,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const contestEntries = contestQsos.filter((item) => contestMode && item.contestLogId === contestLogId).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
   const normalizedContestCall = callsign.trim().toUpperCase();
   const contestDuplicate = normalizedContestCall ? contestEntries.find((item) => String(item.callsign || '').trim().toUpperCase() === normalizedContestCall && String(item.band || '').toUpperCase() === String(band).toUpperCase()) : undefined;
+  const displayContestEntries = contestDuplicate ? [contestDuplicate, ...contestEntries.filter((item) => item.id !== contestDuplicate.id)] : contestEntries;
   useEffect(() => {
     if (!contestMode || !contestDuplicate || !contestListRef.current || !contestDuplicateRowRef.current) return;
     const list = contestListRef.current;
@@ -1088,7 +1089,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </div>
         </div>}
         <div ref={contestListRef} className={contestHistoryExpanded ? 'max-h-64 overflow-y-auto overscroll-contain' : 'overflow-hidden'}>
-          {(contestHistoryExpanded ? contestEntries : contestEntries.slice(0, 5)).map((item) => {
+          {(contestHistoryExpanded ? displayContestEntries : displayContestEntries.slice(0, 5)).map((item) => {
             const isDuplicate = Boolean(contestDuplicate && item.id === contestDuplicate.id);
             return <div key={item.id} ref={isDuplicate ? contestDuplicateRowRef : null} className={'grid grid-cols-[58px_minmax(0,1fr)_48px_42px] items-center gap-1 border-b border-slate-800 px-1.5 py-1.5 text-[10px] last:border-b-0 ' + (isDuplicate ? 'rounded-md border-2 border-rose-500 bg-rose-950 text-rose-100 animate-pulse' : 'text-slate-200')}>
               <span className="font-mono text-slate-400">{item.time || '—'}</span>
