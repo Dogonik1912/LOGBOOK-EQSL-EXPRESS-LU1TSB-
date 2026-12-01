@@ -166,6 +166,7 @@ function MainApp() {
       const ownerCallsign = firstRemote.ownerCallsign;
       if (!ownerCallsign) throw new Error('El servidor no devolvió la identidad dueña del archivo.');
       let storedOwner = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+      const legacyTombstonesBelongToOwner = !storedOwner || storedOwner === ownerCallsign;
       let localLogs: ContestLogRecord[] = [];
       try { localLogs = JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
 
@@ -173,6 +174,7 @@ function MainApp() {
         localStorage.setItem(`logbook_contest_logs_local_${storedOwner}`, JSON.stringify(localLogs));
         const oldTombstones = localStorage.getItem(`logbook_contest_log_tombstones_${storedOwner}`) || localStorage.getItem('logbook_contest_log_tombstones') || '[]';
         localStorage.setItem(`logbook_contest_log_tombstones_${storedOwner}`, oldTombstones);
+        localStorage.removeItem('logbook_contest_log_tombstones');
         try { localLogs = JSON.parse(localStorage.getItem(`logbook_contest_logs_local_${ownerCallsign}`) || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
         localStorage.setItem('logbook_contest_logs', JSON.stringify(localLogs));
       }
@@ -181,7 +183,7 @@ function MainApp() {
       const tombstoneKey = `logbook_contest_log_tombstones_${ownerCallsign}`;
       const legacyTombstones = localStorage.getItem('logbook_contest_log_tombstones') || '[]';
       const pendingDeletes = (() => {
-        try { return JSON.parse(localStorage.getItem(tombstoneKey) || (storedOwner === ownerCallsign ? legacyTombstones : '[]')) as string[]; }
+        try { return JSON.parse(localStorage.getItem(tombstoneKey) || (legacyTombstonesBelongToOwner ? legacyTombstones : '[]')) as string[]; }
         catch { return []; }
       })();
       const completedDeletes: string[] = [];
