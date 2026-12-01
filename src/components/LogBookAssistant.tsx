@@ -349,9 +349,41 @@ export function LogBookAssistant({ section }: { section: string }) {
     }
   };
 
+  const greetingByLanguage: Record<string, string> = {
+    es: 'Hola, soy Mónica, ¿en qué puedo ayudarte?',
+    en: 'Hello, I’m Monica. How can I help you?',
+    pt: 'Olá, sou a Mónica. Em que posso ajudar?',
+    'pt-br': 'Olá, sou a Mônica. Como posso ajudar?',
+    fr: 'Bonjour, je suis Monica. Comment puis-je vous aider ?',
+    de: 'Hallo, ich bin Monica. Wie kann ich dir helfen?',
+    it: 'Ciao, sono Monica. Come posso aiutarti?',
+    nl: 'Hallo, ik ben Monica. Waarmee kan ik je helpen?',
+    pl: 'Cześć, jestem Monica. W czym mogę pomóc?',
+    ru: 'Здравствуйте, я Моника. Чем могу вам помочь?',
+    uk: 'Вітаю, я Моніка. Чим можу вам допомогти?',
+    zh: '你好，我是莫妮卡。有什么可以帮你？',
+    ja: 'こんにちは、モニカです。どのようなお手伝いができますか？',
+    ko: '안녕하세요, 저는 모니카예요. 무엇을 도와드릴까요?',
+    ar: 'مرحبًا، أنا مونيكا. كيف يمكنني مساعدتك؟',
+    hi: 'नमस्ते, मैं मोनिका हूँ। मैं आपकी कैसे मदद कर सकती हूँ?',
+    tr: 'Merhaba, ben Monica. Size nasıl yardımcı olabilirim?',
+    sv: 'Hej, jag heter Monica. Vad kan jag hjälpa dig med?',
+    no: 'Hei, jeg heter Monica. Hva kan jeg hjelpe deg med?',
+    da: 'Hej, jeg hedder Monica. Hvad kan jeg hjælpe dig med?',
+    fi: 'Hei, olen Monica. Miten voin auttaa?',
+    cs: 'Dobrý den, jsem Monica. Jak vám mohu pomoci?',
+    el: 'Γεια σας, είμαι η Μόνικα. Πώς μπορώ να σας βοηθήσω;',
+    ro: 'Bună, sunt Monica. Cu ce te pot ajuta?',
+    hu: 'Szia, Monica vagyok. Miben segíthetek?',
+    id: 'Halo, saya Monica. Ada yang bisa saya bantu?',
+    th: 'สวัสดีค่ะ ฉันชื่อโมนิกา มีอะไรให้ช่วยไหมคะ?',
+  };
+  const greetingLanguage = language.toLowerCase().replace('_', '-');
+  const greeting = greetingByLanguage[greetingLanguage] || greetingByLanguage[greetingLanguage.split('-')[0]] || greetingByLanguage.es;
+
   return (
     <>
-      <button type="button" onClick={() => { setOpen(true); speak("Hola, soy Mónica, ¿en qué puedo ayudarte?"); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
+      <button type="button" onClick={() => { setOpen(true); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
         className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
         <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
       </button>
@@ -376,7 +408,7 @@ export function LogBookAssistant({ section }: { section: string }) {
             <p className={`mt-1 text-[10px] ${isSpeaking ? 'text-cyan-300' : 'text-slate-500'}`} aria-live="polite">{isSpeaking ? 'Mónica está hablando…' : 'Mónica'}</p>
           </div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
-            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">Hola, soy Mónica, ¿en qué puedo ayudarte?</p>}
+            {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">{greeting}</p>}
             {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
             {busy && <p className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 className="h-4 w-4 animate-spin" /> Procesando consulta…</p>}
           </div>
