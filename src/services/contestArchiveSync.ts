@@ -37,7 +37,11 @@ export async function saveContestArchives(logs: ContestArchiveRecord[]): Promise
   if (!logs.length) return;
   const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
   if (!ownerCallsign) throw new Error('No se pudo identificar la cuenta dueña del archivo de concursos.');
-  await request<{ ok: boolean; saved: number; skipped: number }>('POST', { action: 'upsert', ownerCallsign, logs });
+  for (let offset = 0; offset < logs.length; offset += 10) {
+    await request<{ ok: boolean; saved: number; skipped: number }>('POST', {
+      action: 'upsert', ownerCallsign, logs: logs.slice(offset, offset + 10),
+    });
+  }
 }
 
 export async function deleteContestArchive(id: string): Promise<void> {
