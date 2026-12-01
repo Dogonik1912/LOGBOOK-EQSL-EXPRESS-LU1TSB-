@@ -73,11 +73,9 @@ export const CommunityChat: React.FC = () => {
   const [chatCollapsed, setChatCollapsed] = useState(true);
   const [unreadByRoom, setUnreadByRoom] = useState<{ham:number; '11m':number}>({ham:0,'11m':0});
   const toggleCommunityChat = () => {
-    if (chatCollapsed) {
-      const room = activeRoom;
-      localStorage.setItem('community_chat_last_read_' + identityToken + '_' + room, new Date().toISOString());
-      setUnreadByRoom(current => ({ ...current, [room]: 0 }));
-    }
+    const room = activeRoom;
+    localStorage.setItem('community_chat_last_read_' + identityToken + '_' + room, new Date().toISOString());
+    setUnreadByRoom(current => ({ ...current, [room]: 0 }));
     setChatCollapsed((current) => !current);
   };
 
@@ -219,6 +217,11 @@ export const CommunityChat: React.FC = () => {
     let mounted = true;
     const keyFor = (target: 'ham'|'11m') => 'community_chat_last_read_' + identityToken + '_' + target;
     const refresh = async (target: 'ham'|'11m') => {
+      if (!chatCollapsed) {
+        localStorage.setItem(keyFor(target), new Date().toISOString());
+        if (mounted) setUnreadByRoom(current => ({ ...current, [target]: 0 }));
+        return;
+      }
       let cursor = localStorage.getItem(keyFor(target));
       if (!cursor) {
         cursor = new Date().toISOString();

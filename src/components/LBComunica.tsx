@@ -1157,7 +1157,7 @@ export const LBComunica: React.FC = () => {
 
   const loadArchive = async () => {
     try {
-      const data = await api('list');
+      const data = await api('list', { mark_active: true });
       setRoomTxAdmin(data.is_admin===true);
       setRecordings((data.recordings || []) as Recording[]);
       setArchiveUnreadCount(Number(data.unread_count || 0));
@@ -2117,7 +2117,7 @@ export const LBComunica: React.FC = () => {
                 </div>
                 <details open={historyOpen} onToggle={(e)=>setHistoryOpen(e.currentTarget.open)} className="md:col-start-1 md:row-start-1 md:min-h-0 md:overflow-y-auto rounded-xl border border-white/10 bg-slate-900/70">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-100 hover:bg-white/5">
-                    <span className="flex min-w-0 items-center gap-1.5"><ListMusic className="h-3.5 w-3.5 shrink-0 text-emerald-300"/><span className="truncate">Historial · {roomTitle}</span><span className="rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">{recordings.length}</span></span>
+                    <span className="flex min-w-0 items-center gap-1.5"><ListMusic className="h-3.5 w-3.5 shrink-0 text-emerald-300"/><span className="truncate">Historial · {roomTitle}</span><span className="rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">{recordings.length}</span>{archiveUnreadCount>0&&<span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">{archiveUnreadCount>99?'99+':archiveUnreadCount} nuevos</span>}</span>
                     <span className="shrink-0 text-[10px] font-semibold text-emerald-300">Ver ▾</span>
                   </summary>
                   <div className="border-t border-white/10 p-3">
