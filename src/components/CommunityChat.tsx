@@ -346,6 +346,7 @@ export const CommunityChat: React.FC = () => {
     const client = supabase;
     if (!client || !(activeCallsign || callsign).trim() || !identityToken) {
       setOnlineUsers([]);
+      window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: [], count: 0 } }));
       window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: 0 } }));
       return;
     }
@@ -853,7 +854,7 @@ export const CommunityChat: React.FC = () => {
         </div>
         {visibleOnlineUsers.length > 0 ? <ul className="flex flex-wrap gap-2">
           {visibleOnlineUsers.map((user) => <li key={user.identityToken || user.callsign}><button type="button" onClick={() => openPrivateMessage(user.callsign)} aria-label={`Escribir mensaje privado a ${user.callsign}`} title={`Escribir mensaje privado a ${user.callsign}`} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs font-semibold transition hover:border-sky-400 hover:ring-2 hover:ring-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400 ${darkChat ? 'border-slate-700 bg-slate-800 text-slate-100' : 'border-slate-200 bg-white text-slate-700'}`}><span aria-label="Bandera del país" title="País estimado por prefijo de indicativo">{callsignCountryFlag(user.callsign)}</span>{user.callsign}</button></li>)}
-        </ul> : <p className={`text-xs ${darkChat ? 'text-slate-300' : 'text-slate-500'}`}>activeRoom === 'ham' ? 'No hay SD conectadas en este momento.' : 'No hay indicativos conectados en este momento.'</p>}
+        </ul> : <p className={`text-xs ${darkChat ? 'text-slate-300' : 'text-slate-500'}`}>{activeRoom === 'ham' ? 'No hay SD conectadas en este momento.' : 'No hay indicativos conectados en este momento.'}</p>}
       </div>}
       <div className={`lb-panel-close-row border-t px-4 py-3 sm:px-5 ${darkChat ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}>
         <button type="button" onClick={() => setChatCollapsed(true)} className="lb-panel-close" aria-label="Cerrar chat comunitario">
