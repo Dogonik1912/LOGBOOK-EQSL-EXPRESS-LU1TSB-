@@ -1300,6 +1300,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         </div>}
 
         {/* Los progresivos solo se muestran al activar el modo concurso. */}
+        {contestMode && contestConfig.operatorMode === 'MULTI' && <label className="block rounded-lg border border-cyan-500/30 bg-cyan-950/20 px-3 py-2 text-[11px] font-semibold text-cyan-200">OPERADOR QUE REALIZA ESTE QSO
+          <select value={contestConfig.activeOperatorId} onChange={(e) => setContestConfig((current) => ({ ...current, activeOperatorId: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
+            {contestConfig.operators.slice(0, contestConfig.operatorCount).map((operator, index) => <option key={operator.id} value={operator.id}>{index + 1}. {operator.name || operator.callsign || operator.sd || 'Operador sin identificar'}</option>)}
+          </select>
+        </label>}
         {contestMode && <div className="space-y-2 pt-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -1329,8 +1334,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               />
             </div>
           </div>
-          {contestConfig.optionalQsoFields.some((key)=>['province','cqZone','ituZone','power','category','iotaReference','sotaReference'].includes(key)) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
-            {([['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).filter(([key])=>contestConfig.optionalQsoFields.includes(key)||contestConfig.requiredQsoFields.includes(key)).map(([key,label])=><label key={key} className="text-[11px] text-slate-400">{label}{contestConfig.requiredQsoFields.includes(key)?' *':''}<input value={customQsoValues[key]||''} required={contestConfig.requiredQsoFields.includes(key)} onChange={e=>setCustomQsoValues(c=>({...c,[key]:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white"/></label>)}
+          {contestConfig.optionalQsoFields.some((key)=>['grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference'].includes(key)) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+            {([['grid','Locator / Grid Square'],['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).filter(([key])=>contestConfig.optionalQsoFields.includes(key)||contestConfig.requiredQsoFields.includes(key)).map(([key,label])=><label key={key} className="text-[11px] text-slate-400">{label}{contestConfig.requiredQsoFields.includes(key)?' *':''}<input value={key==='grid'?grid:(customQsoValues[key]||'')} required={contestConfig.requiredQsoFields.includes(key)} onChange={e=>key==='grid'?setGrid(e.target.value.toUpperCase()):setCustomQsoValues(c=>({...c,[key]:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white"/></label>)}
           </div>}
           {contestConfig.customFields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
             {contestConfig.customFields.map((field) => <div key={field.id}>
@@ -1475,7 +1480,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
                       <label><input type="radio" name="contest-operator-mode" checked={contestConfig.operatorMode==='SINGLE'} onChange={()=>setContestConfig(c=>({...c,operatorMode:'SINGLE',operatorCount:1,operators:c.operators.slice(0,1),activeOperatorId:c.operators[0]?.id||'operator-1'}))}/> Monoperador</label>
                       <label><input type="radio" name="contest-operator-mode" checked={contestConfig.operatorMode==='MULTI'} onChange={()=>setContestConfig(c=>({...c,operatorMode:'MULTI',operatorCount:Math.max(2,c.operatorCount),operators:Array.from({length:Math.max(2,c.operatorCount)},(_,i)=>c.operators[i]||{id:`operator-${i+1}`,name:'',callsign:'',sd:''})}))}/> Multioperador</label>
-                      {contestConfig.operatorMode==='MULTI'&&<label>Cantidad <select value={contestConfig.operatorCount} onChange={e=>{const n=Math.max(2,Math.min(20,Number(e.target.value)||2));setContestConfig(c=>({...c,operatorCount:n,operators:Array.from({length:n},(_,i)=>c.operators[i]||{id:`operator-${i+1}`,name:'',callsign:'',sd:''})}))}} className="rounded-md bg-slate-900 text-white">{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n}>{n}</option>)}</select></label>}
+                      {contestConfig.operatorMode==='MULTI'&&<label>Cantidad <select value={contestConfig.operatorCount} onChange={e=>{const n=Math.max(2,Math.min(20,Number(e.target.value)||2));setContestConfig(c=>({...c,operatorCount:n,operators:Array.from({length:n},(_,i)=>c.operators[i]||{id:`operator-${i+1}`,name:'',callsign:'',sd:''}),activeOperatorId:c.operators.slice(0,n).some(o=>o.id===c.activeOperatorId)?c.activeOperatorId:(c.operators[0]?.id||'operator-1')}))}} className="rounded-md bg-slate-900 text-white">{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n}>{n}</option>)}</select></label>}
                     </div>
                     {(contestConfig.operatorMode==='SINGLE'?contestConfig.operators.slice(0,1):contestConfig.operators.slice(0,contestConfig.operatorCount)).map((o,i)=><div key={o.id} className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-md border border-slate-800 p-2">
                       <label className="text-[10px] text-slate-400">Operador {i+1} · Nombre<input value={o.name} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,name:e.target.value}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
