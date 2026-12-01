@@ -162,21 +162,44 @@ function MainApp() {
     if (contestSyncInFlight.current || !localStorage.getItem('community_chat_identity_token')) return;
     contestSyncInFlight.current = true;
     try {
+      const firstRemote = await fetchContestArchives();
+      const ownerCallsign = firstRemote.ownerCallsign;
+      if (!ownerCallsign) throw new Error('El servidor no devolvió la identidad dueña del archivo.');
+      let storedOwner = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
       let localLogs: ContestLogRecord[] = [];
       try { localLogs = JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
-      const pendingDeletes = (() => { try { return JSON.parse(localStorage.getItem('logbook_contest_log_tombstones') || '[]') as string[]; } catch { return []; } })();
+
+      if (storedOwner && storedOwner !== ownerCallsign) {
+        localStorage.setItem(`logbook_contest_logs_local_${storedOwner}`, JSON.stringify(localLogs));
+        const oldTombstones = localStorage.getItem(`logbook_contest_log_tombstones_${storedOwner}`) || localStorage.getItem('logbook_contest_log_tombstones') || '[]';
+        localStorage.setItem(`logbook_contest_log_tombstones_${storedOwner}`, oldTombstones);
+        try { localLogs = JSON.parse(localStorage.getItem(`logbook_contest_logs_local_${ownerCallsign}`) || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
+        localStorage.setItem('logbook_contest_logs', JSON.stringify(localLogs));
+      }
+      localStorage.setItem('logbook_contest_archive_owner', ownerCallsign);
+      storedOwner = ownerCallsign;
+      const tombstoneKey = `logbook_contest_log_tombstones_${ownerCallsign}`;
+      const legacyTombstones = localStorage.getItem('logbook_contest_log_tombstones') || '[]';
+      const pendingDeletes = (() => {
+        try { return JSON.parse(localStorage.getItem(tombstoneKey) || (storedOwner === ownerCallsign ? legacyTombstones : '[]')) as string[]; }
+        catch { return []; }
+      })();
       const completedDeletes: string[] = [];
       for (const id of pendingDeletes) {
-        try { await deleteContestArchive(id); completedDeletes.push(id); } catch (error) { console.warn('El borrado del log se sincronizará cuando vuelva la conexión:', error); }
+        try { await deleteContestArchive(id); completedDeletes.push(id); }
+        catch (error) { console.warn('El borrado del log se sincronizará cuando vuelva la conexión:', error); }
       }
-      if (completedDeletes.length) {
-        const remaining = pendingDeletes.filter((id) => !completedDeletes.includes(id));
-        localStorage.setItem('logbook_contest_log_tombstones', JSON.stringify(remaining));
+      const remainingDeletes = pendingDeletes.filter((id) => !completedDeletes.includes(id));
+      localStorage.setItem(tombstoneKey, JSON.stringify(remainingDeletes));
+      if (completedDeletes.length && localStorage.getItem('logbook_contest_log_tombstones')) {
+        localStorage.removeItem('logbook_contest_log_tombstones');
       }
-      const remoteLogs = await fetchContestArchives();
+
+      const remoteLogs = completedDeletes.length ? await fetchContestArchives().then((result) => result.logs) : firstRemote.logs;
       const byId = new Map<string, ContestLogRecord>();
       for (const log of localLogs) byId.set(log.id, log);
       for (const remote of remoteLogs) {
+        if (remainingDeletes.includes(remote.id)) { byId.delete(remote.id); continue; }
         const local = byId.get(remote.id);
         const localTime = new Date(local?.updatedAt || local?.finishedAt || 0).getTime();
         const remoteTime = new Date(remote.updatedAt || remote.finishedAt || 0).getTime();
@@ -189,6 +212,7 @@ function MainApp() {
       }
       const merged = Array.from(byId.values()).filter((log) => !log.deletedAt);
       localStorage.setItem('logbook_contest_logs', JSON.stringify(merged));
+      localStorage.setItem(`logbook_contest_logs_local_${ownerCallsign}`, JSON.stringify(merged));
       setContestLogs(merged);
       await saveContestArchives(merged as ContestArchiveRecord[]);
       contestSyncReady.current = true;
@@ -213,7 +237,10 @@ function MainApp() {
   }, []);
   useEffect(() => {
     if (!contestSyncReady.current) return;
+    const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+    if (!ownerCallsign) return;
     localStorage.setItem('logbook_contest_logs', JSON.stringify(contestLogs));
+    localStorage.setItem(`logbook_contest_logs_local_${ownerCallsign}`, JSON.stringify(contestLogs));
     void saveContestArchives(contestLogs as ContestArchiveRecord[]).catch((error) => console.warn('No se pudo subir el cambio del archivo de concursos:', error));
   }, [contestLogs]);
   const [llotaLogs, setLLOTALogs] = useState<LLOTAActivityLog[]>(() => { try { return JSON.parse(localStorage.getItem('logbook_llota_activity_logs') || '[]') as LLOTAActivityLog[]; } catch { return []; } });
@@ -496,8 +523,10 @@ function MainApp() {
     const updatedQSOs = qsos.filter((q) => !archivedIds.has(q.id) && !(q.contestLogId === id || (!q.contestLogId && q.contestLogName === log.name)));
     const updatedLogs = contestLogs.filter((item) => item.id !== id);
     try {
-      const pendingDeletes = (() => { try { return JSON.parse(localStorage.getItem('logbook_contest_log_tombstones') || '[]') as string[]; } catch { return []; } })();
-      localStorage.setItem('logbook_contest_log_tombstones', JSON.stringify([...new Set([...pendingDeletes, id])]));
+      const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+      const tombstoneKey = ownerCallsign ? `logbook_contest_log_tombstones_${ownerCallsign}` : 'logbook_contest_log_tombstones';
+      const pendingDeletes = (() => { try { return JSON.parse(localStorage.getItem(tombstoneKey) || '[]') as string[]; } catch { return []; } })();
+      localStorage.setItem(tombstoneKey, JSON.stringify([...new Set([...pendingDeletes, id])]));
       localStorage.setItem('logbook_contest_logs', JSON.stringify(updatedLogs));
       setContestLogs(updatedLogs);
       void syncContestArchives();
