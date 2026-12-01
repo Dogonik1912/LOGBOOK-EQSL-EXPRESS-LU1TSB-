@@ -231,7 +231,6 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           if (active) {
             setCallsign(fastCall);
             if (installPending) setInstallAssistant(true);
-            else if (navigator.onLine && !isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
             setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
             setReady(true);
           }
@@ -317,7 +316,6 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
             if (active) {
               setCallsign(canonicalCall);
               if (localStorage.getItem('logbook_install_assistant_pending') === '1') setInstallAssistant(true);
-              else if (navigator.onLine && !isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
               setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
               setReady(true);
             }
@@ -436,7 +434,6 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setRecoveryCode('');
       setRecoveryMode(false);
       setRequired(false);
-      if (navigator.onLine && !isValidMaidenheadLocator(localStorage.getItem('user_grid_locator') || '')) setProfileAssistant(true);
     } catch (recoveryFailure) {
       console.error('Error al persistir la recuperación del dispositivo:', recoveryFailure);
       setError('No se pudo confirmar y guardar la identidad en este dispositivo. Volvé a intentar; se conservará el mismo identificador para no duplicar el registro.');
@@ -498,8 +495,10 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El paso de instalación también puede omitirse. */ }
       setCallsign(clean);
       setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
-      setProfileThenInstall(true);
-      setProfileAssistant(true);
+      // El Grid Locator nunca debe bloquear el primer ingreso. Se completa luego desde Inicio con GPS.
+      setProfileThenInstall(false);
+      setProfileAssistant(false);
+      setInstallAssistant(true);
       setRequired(false);
     } finally {
       setBusy(false);
