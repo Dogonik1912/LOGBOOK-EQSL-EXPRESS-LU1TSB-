@@ -263,7 +263,7 @@ function MainApp() {
   const handleFinishContest = (log: ContestLogRecord): boolean => {
     // No cerrar el concurso si no podemos confirmar que hay QSO asociados y archivados.
     const snapshot = qsos
-      .filter((q) => q.contestLogId === log.id || q.contestLogName === log.name)
+      .filter((q) => q.contestLogId === log.id || (!q.contestLogId && q.contestLogName === log.name))
       .map((q) => ({ ...q }));
     if (snapshot.length === 0) {
       window.alert('No se encontraron QSO vinculados a este concurso. El concurso sigue activo para proteger sus datos.');
