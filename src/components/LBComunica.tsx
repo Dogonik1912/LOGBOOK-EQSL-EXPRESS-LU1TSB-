@@ -552,7 +552,6 @@ export const LBComunica: React.FC = () => {
         }
         if (entry.audio.paused) {
           void entry.audio.play().then(() => {
-            setPttError('');
             lbAudioDiag('audio-play-unlocked', {
               room, callsign: activeCallsign, peer: peerKey.slice(0, peerKey.indexOf(':')),
               paused: entry.audio.paused, readyState: entry.audio.readyState,
@@ -954,7 +953,7 @@ export const LBComunica: React.FC = () => {
         audio.muted = false;
         void audio.play().catch(()=>setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'));
       };
-      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:isolatedRxFilterTest|| 'processed-web-audio',paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>{setPttError('');lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio') });}).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio'), name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
+      lbAudioDiag('audio-play-requested',{room,callsign,playbackRoute:isolatedRxFilterTest|| 'processed-web-audio',paused:audio.paused,readyState:audio.readyState,networkState:audio.networkState,srcTracks:audio.srcObject instanceof MediaStream?audio.srcObject.getAudioTracks().map(track=>({id:track.id,readyState:track.readyState,muted:track.muted,enabled:track.enabled})):[]});void audio.play().then(()=>lbAudioDiag('audio-play-ok', { room, callsign, paused:audio.paused, muted:audio.muted, volume:audio.volume, readyState:audio.readyState, networkState:audio.networkState, currentTime:audio.currentTime, context:peerMapRef.current.get(key)?.context?.state || 'direct',playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio') })).catch(error=>{ lbAudioDiag('audio-play-failed', { room, callsign, playbackRoute:isolatedRxFilterTest|| (codecTestMode==='pcmu'?'direct-remote-track':'processed-web-audio'), name:error?.name || 'Error', message:String(error?.message || error).slice(0,160) }); setPttError('Toca la pantalla para permitir la reproducción del audio recibido.'); });
       setRemoteTalkers(current=>current.includes(callsign)?current:[...current,callsign]);
     };
     pc.onicecandidate = (event) => {
@@ -2049,7 +2048,7 @@ export const LBComunica: React.FC = () => {
                   </div>}
 
                   <button type="button" disabled={connection!=='connected'}
-                    onClick={()=>togglePtt()}
+                    onClick={()=>window.dispatchEvent(new Event('lb-native-ptt-toggle'))}
                     aria-label={isTalking?'Finalizar transmisión':'Iniciar transmisión'}
                     className={'sticky bottom-3 z-30 mx-auto mt-2 mb-2 flex h-24 min-h-24 w-[82%] max-w-[420px] shrink-0 md:static md:col-start-2 md:row-start-2 select-none flex-row items-center justify-center gap-3 rounded-[1.7rem] border-[3px] border-b-4 shadow-[inset_0_2px_5px_#ffffff22] transition touch-manipulation '+(isTalking?'border-red-300 bg-red-700 text-white':activeSpeaker||isQueued?'border-amber-300 bg-amber-900 text-white':'border-emerald-400 bg-emerald-950 text-emerald-100')+' disabled:cursor-not-allowed disabled:opacity-40'}>
                     <Mic className="h-9 w-9 shrink-0"/><span className="flex min-w-0 flex-col items-center leading-tight">{!isTalking&&activeSpeaker&&!pttPending&&<span className="max-w-full truncate px-2 text-xs font-extrabold tracking-wide">{activeSpeaker}</span>}{(isTalking||!!activeSpeaker)&&<span className="mt-1 rounded-md border border-white/30 bg-black/30 px-3 py-1 font-mono text-xl font-black tabular-nums">{formatDuration(Math.max(0,remainingSeconds)*1000)}</span>}{!isTalking&&!activeSpeaker&&<span className="max-w-full truncate px-2 text-xs font-extrabold tracking-wide">PULSA Y HABLA</span>}</span>
