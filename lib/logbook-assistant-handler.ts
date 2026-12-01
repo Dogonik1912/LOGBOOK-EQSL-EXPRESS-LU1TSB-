@@ -222,7 +222,7 @@ export default async function handler(req: any, res: any) {
     };
     const closing = closingQuestions[languageCode] || closingQuestions[languageBase] || closingQuestions.en;
     const withResolutionQuestion = (value: string) => {
-      const withoutModelSuffix = String(value || '').replace(/(?:\\s*¿Se resolvió tu duda\\?)+\\s*$/gi, '').trim();
+      const withoutModelSuffix = String(value || '').replace(/(?:\s*¿Se resolvió tu duda\\?)+\s*$/gi, '').trim();
       return shortText(withoutModelSuffix, MAX_ANSWER_CHARS - closing.length - 1) + ' ' + closing;
     };
 
