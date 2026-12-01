@@ -25,6 +25,10 @@ import { InfoHelpButton } from './InfoHelpButton';
 import { LogBookAssistant } from './LogBookAssistant';
 type ContestStationField = 'callsign' | 'sd' | 'name' | 'location' | 'province' | 'grid' | 'cqZone' | 'ituZone' | 'power' | 'category';
 interface ContestCustomField { id: string; label: string; required: boolean; }
+interface ContestArchiveOption {
+  id: string; name: string; type: string; finishedAt: string;
+  stationCallsign?: string; stationType?: 'ham' | '11m'; config?: unknown; qsos?: QSO[];
+}
 interface ContestConfig {
   station: Record<ContestStationField, string>;
   qsoDefaults: { band: string; frequency: string; mode: string; timeMode: 'UTC' | 'LOCAL' };
@@ -39,14 +43,15 @@ interface ContestConfig {
 
 interface NewQSOFormProps {
   onAddQSO: (qso: QSO, openEQSL?: boolean, publishSpot?: boolean, allowDuplicate?: boolean) => void;
-  onFinishContest: (log: { id: string; name: string; type: string; finishedAt: string; stationCallsign: string; stationType: 'ham' | '11m'; config: ContestConfig }) => boolean;
+  onFinishContest: (log: { id: string; name: string; type: string; finishedAt: string; stationCallsign: string; stationType: 'ham' | '11m'; config: ContestConfig; qsos?: QSO[] }) => boolean;
+  contestLogs: ContestArchiveOption[];
   onFinishLLOTA: (log: { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string }) => boolean;
   hasDuplicateQSO: (qso: QSO) => boolean;
   contestQsos: QSO[];
   children?: React.ReactNode;
 }
 
-export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, onFinishLLOTA, hasDuplicateQSO, contestQsos, children }) => {
+export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, contestLogs, onFinishLLOTA, hasDuplicateQSO, contestQsos, children }) => {
   const formatDateTime = (date: Date, utc: boolean) => ({
     date: `${utc ? date.getUTCFullYear() : date.getFullYear()}-${String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0')}-${String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0')}`,
     time: `${String(utc ? date.getUTCHours() : date.getHours()).padStart(2, '0')}:${String(utc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0')}`,
@@ -254,9 +259,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     : exchangeSent;
   const [contestSetupOpen, setContestSetupOpen] = useState(false);
   const [contestHistoryExpanded, setContestHistoryExpanded] = useState(false);
+  const [reopenContestId, setReopenContestId] = useState('');
+  const [reopenedContestQsos, setReopenedContestQsos] = useState<QSO[]>([]);
   const contestListRef = useRef<HTMLDivElement>(null);
   const contestDuplicateRowRef = useRef<HTMLDivElement>(null);
-  const contestEntries = contestQsos.filter((item) => contestMode && item.contestLogId === contestLogId).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
+  const contestEntryMap = new Map<string, QSO>();
+  reopenedContestQsos.filter((item) => item.contestLogId === contestLogId || (!item.contestLogId && item.contestLogName === contestLogName)).forEach((item) => contestEntryMap.set(item.id, item));
+  contestQsos.filter((item) => contestMode && item.contestLogId === contestLogId).forEach((item) => contestEntryMap.set(item.id, item));
+  const contestEntries = Array.from(contestEntryMap.values()).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time));
   const normalizedContestCall = callsign.trim().toUpperCase();
   const contestDuplicate = normalizedContestCall ? contestEntries.find((item) => String(item.callsign || '').trim().toUpperCase() === normalizedContestCall && String(item.band || '').toUpperCase() === String(band).toUpperCase()) : undefined;
   const displayContestEntries = contestDuplicate ? [contestDuplicate, ...contestEntries.filter((item) => item.id !== contestDuplicate.id)] : contestEntries;
@@ -313,6 +323,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       stationCallsign: String(activeStation || '').trim().toUpperCase(),
       stationType: (localStorage.getItem('logbook_contest_station_type') === '11m' ? '11m' : 'ham') as 'ham' | '11m',
       config: contestConfig,
+      qsos: contestEntries,
     };
     // El formulario solo cierra el concurso si App confirma que el log quedó archivado.
     const archived = onFinishContest(log);
@@ -322,6 +333,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setContestLogId('');
     setContestLogName('');
     setContestType('GENERIC');
+    setReopenedContestQsos([]);
+    setReopenContestId('');
     // Conservar el progresivo/intercambio enviado preestablecido para el próximo concurso.
     setExchangeReceived('');
     localStorage.setItem('logbook_contest_active', 'false');
