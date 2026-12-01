@@ -29,7 +29,7 @@ import {
   ArrowRightLeft
 } from 'lucide-react';
 
-interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; stationCallsign?: string; stationType?: 'ham' | '11m'; updatedAt?: string; deletedAt?: string | null; config?: Record<string, unknown>; qsos?: QSO[]; }
+interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; stationCallsign?: string; stationType?: 'ham' | '11m'; updatedAt?: string; deletedAt?: string | null; config?: unknown; qsos?: QSO[]; }
 interface LLOTAActivityLog { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string; qsos: QSO[]; }
 
 interface LiveLogProps {
