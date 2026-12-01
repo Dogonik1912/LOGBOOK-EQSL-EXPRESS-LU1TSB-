@@ -764,7 +764,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       </div>
       {isExpanded && <div className="lb-qso-form-content p-5 sm:p-6 pt-0">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+        <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-700 bg-slate-950 p-0.5">
           <button
             type="button"
             onClick={() => handleTimeModeChange('LOCAL')}
@@ -782,31 +782,28 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           type="button"
           onClick={handleUpdateToCurrentUTC}
           aria-label="Actualizar a la hora actual"
-          className="inline-flex items-center justify-center rounded-lg bg-slate-800 px-2 py-1.5 text-slate-300 transition-colors hover:bg-slate-700"
+          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-800 px-2 py-1.5 text-slate-300 transition-colors hover:bg-slate-700"
           title={timeMode === 'UTC' ? 'Actualizar a la hora UTC actual' : 'Actualizar a la hora local actual'}
         >
           <RefreshCw className="h-3.5 w-3.5" />
         </button>
+        <label className="inline-flex min-w-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-300">
+          <span>Banda</span>
+          <select
+            aria-label="Banda"
+            value={band}
+            onChange={(event) => handleBandChange(event.target.value)}
+            className="min-w-0 max-w-[120px] cursor-pointer border-0 bg-transparent pr-4 text-xs font-bold text-white outline-none"
+          >
+            {HAM_BANDS.map((b) => (
+              <option key={b.name} value={b.name} className="bg-slate-900 text-white">
+                {b.name === '11 metros' ? '11m' : b.name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Selector desplegable de banda */}
-        <div className="pb-1">
-          <label className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-300">
-            <span>Banda</span>
-            <select
-              aria-label="Banda"
-              value={band}
-              onChange={(event) => handleBandChange(event.target.value)}
-              className="min-w-0 max-w-[210px] cursor-pointer border-0 bg-transparent pr-5 text-sm font-bold text-white outline-none"
-            >
-              {HAM_BANDS.map((b) => (
-                <option key={b.name} value={b.name} className="bg-slate-900 text-white">
-                  {b.name === '11 metros' ? '11m' : b.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
 
         {band !== '11 metros' && showHamStationCallsignPrompt && !hasSavedHamStationCallsign && (
           <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-3">
