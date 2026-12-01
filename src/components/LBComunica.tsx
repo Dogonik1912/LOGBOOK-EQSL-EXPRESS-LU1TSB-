@@ -1174,8 +1174,9 @@ export const LBComunica: React.FC = () => {
     const refresh = async () => {
       if (document.hidden) return;
       try {
-        const data = await api('list');
+        const data = await api('list', { mark_active: sessionActive });
         if (!mounted) return;
+        if (sessionActive) setRecordings((data.recordings || []) as Recording[]);
         setArchiveUnreadCount(Number(data.unread_count || 0));
         setRetentionPolicy(data.preferences?.retention_policy === 'daily' || data.preferences?.retention_policy === 'manual' ? data.preferences.retention_policy : '7days');
         setSaveWhenAbsent(data.preferences?.save_when_absent !== false);
@@ -1186,7 +1187,7 @@ export const LBComunica: React.FC = () => {
     const resume = () => { if (!document.hidden) void refresh(); };
     window.addEventListener('logbook-app-resumed', resume);
     return () => { mounted = false; window.clearInterval(timer); window.removeEventListener('logbook-app-resumed', resume); };
-  }, [activeCallsign, deviceToken, room]);
+  }, [activeCallsign, deviceToken, room, sessionActive]);
 
 
   // Actualizar el archivo de audio al regresar, sin reiniciar ni alterar WebRTC/PTT.
@@ -2151,7 +2152,7 @@ export const LBComunica: React.FC = () => {
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-bold"><ListMusic className="h-4 w-4 text-emerald-300"/>Historial de audio — {roomTitle}</h3>
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" disabled={!recordings.some(recording=>!recording.is_listened)} onClick={()=>void markAllRecordingsAsSeen()} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${recordings.length > 0 && recordings.every(recording=>recording.is_listened) ? "bg-emerald-600 text-white border border-emerald-500" : "border border-emerald-400/50 text-emerald-200"} disabled:opacity-40`}>Marcar todos como vistos</button>
+                      <button type="button" disabled={!recordings.some(recording=>!recording.is_listened)} onClick={()=>void markAllRecordingsAsSeen()} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${recordings.length > 0 && recordings.every(recording=>recording.is_listened) ? "bg-emerald-600 text-white border border-emerald-500 disabled:opacity-100" : "border border-emerald-400/50 text-emerald-200 disabled:opacity-40"}`}>Marcar todos como vistos</button>
                       <button type="button" disabled={!recordings.length} onClick={()=>{setPlayAll(true);playRecording(0);}} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold disabled:opacity-40">Reproducir todo</button>
                       <label className="flex items-center gap-1 text-xs text-slate-300">Velocidad
                         <select value={playbackSpeed} onChange={e=>{const v=Number(e.target.value);setPlaybackSpeed(v);if(audioPlayerRef.current)audioPlayerRef.current.playbackRate=v;}} className="rounded-md border border-white/20 bg-slate-950 px-2 py-1 text-white">
