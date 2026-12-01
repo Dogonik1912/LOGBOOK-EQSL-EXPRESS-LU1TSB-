@@ -900,27 +900,22 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             />
             <button type="button" onClick={() => {
-              // En contenedores nativos, usar el puente si está disponible.
+              // En la aplicación nativa, cerrar directamente sin cuadros de "Aceptar".
               const nativeApp = (window as Window & { LogBookApp?: { closeApp?: () => void } }).LogBookApp;
               if (nativeApp?.closeApp) {
                 try {
                   nativeApp.closeApp();
                   return;
                 } catch (error) {
-                  console.warn('No se pudo cerrar desde el contenedor nativo; se usará la navegación web.', error);
+                  console.warn('No se pudo cerrar desde el contenedor nativo; se usará la salida reversible del navegador.', error);
                 }
               }
 
-              // Los navegadores no permiten cerrar por código una pestaña abierta
-              // manualmente. Intentamos cerrar cuando esté permitido y, si no,
-              // volvemos a la página anterior sin que la app intercepte Atrás.
-              const hasPreviousPage = window.history.length > 1;
+              // En una pestaña/PWA el navegador puede bloquear window.close().
+              // Salir a una página vacía sin reemplazar la entrada actual: Atrás
+              // devuelve a LogBook si el cierre se pulsó por error. No mostrar alertas.
               window.close();
-              if (hasPreviousPage) {
-                window.history.back();
-              } else {
-                window.alert('Para salir de LOGBOOK eQSL EXPRESS, cerrá esta pestaña del navegador. Si la instalaste como aplicación, usá el gesto o botón Inicio del dispositivo y cerrala desde las aplicaciones recientes. Los navegadores no permiten que una página cierre por la fuerza una pestaña abierta manualmente.');
-              }
+              window.location.href = 'about:blank';
             }} aria-label="Cerrar app" title="Cerrar" className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-700 bg-red-600 px-2.5 text-black hover:bg-red-500">
               <X className="h-4 w-4 stroke-[3]" />
               <span className="text-xs font-bold">Cerrar</span>
