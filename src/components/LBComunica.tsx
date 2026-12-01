@@ -442,9 +442,10 @@ const RadioKnob: React.FC<{label:string;value:number;onChange:(v:number)=>void}>
 export const LBComunica: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+  const [rxInLogBook, setRxInLogBook] = useState(false);
   // El control nativo solo existe dentro del APK Android; no mostrarlo en PC ni en la PWA.
   const isAndroidNativeApp = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && typeof (window as any).LogBookApp?.startBackgroundAudio === 'function';
-  const sessionActive = isOpen || backgroundEnabled;
+  const sessionActive = isOpen || backgroundEnabled || rxInLogBook;
 
   const [activeCallsign, setActiveCallsign] = useState(readCallsign);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
@@ -1825,6 +1826,13 @@ export const LBComunica: React.FC = () => {
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) setShareNotice('No se pudo compartir. Inténtalo de nuevo.'); } finally { setShareBusy(false); }
   };
 
+  const enterRxInLogBook = () => {
+    setRxInLogBook(true);
+    setIsOpen(false);
+    setShareOpen(false);
+    setShowConsent(false);
+  };
+
   const closeRoom = () => {
     void releaseTurn();
     setIsOpen(false);
@@ -1985,13 +1993,13 @@ export const LBComunica: React.FC = () => {
         </button>
       </div>
 
-      {backgroundEnabled && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-4 right-4 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-3 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0"><span className="block text-[10px] font-black tracking-wide">LB COMUNICACION · RX ACTIVA</span><span className="block truncate text-xs text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" onClick={()=>setIsOpen(true)} className="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold">Volver</button><button type="button" onClick={disableBackgroundAudio} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label="Cerrar y desactivar RX dentro de LogBook" title="Cerrar LB COMUNICACION"><X className="h-6 w-6 stroke-[3]"/></button></div>}
+      {(backgroundEnabled || rxInLogBook) && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-4 right-4 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-3 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0"><span className="block text-[10px] font-black tracking-wide">LB COMUNICACION · RX ACTIVA</span><span className="block truncate text-xs text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" onClick={()=>{setRxInLogBook(false);setIsOpen(true);}} className="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold">Volver</button><button type="button" onClick={()=>{setRxInLogBook(false);if(backgroundEnabled)disableBackgroundAudio();else{setConnection('idle');setParticipants([]);setRecordings([]);setPttError('');}}} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label="Cerrar y desactivar RX dentro de LogBook" title="Cerrar LB COMUNICACION"><X className="h-6 w-6 stroke-[3]"/></button></div>}
       {isOpen && (
         <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/80 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="lb-comunica-title">
           <section className={'flex h-[100dvh] max-h-[100dvh] min-h-0 w-full max-w-7xl sm:h-[94dvh] sm:max-h-[94dvh] flex-col overflow-hidden rounded-none border border-emerald-400/40 shadow-2xl sm:rounded-2xl '+(panelLight?'bg-slate-100 text-slate-900':'bg-slate-950 text-white')}>
             <header className={'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4 sm:py-3 '+(panelLight?'border-slate-300':'border-white/10')}>
               <div className="min-w-0 flex-1"><h2 id="lb-comunica-title" className="truncate text-base font-bold tracking-wide">LB COMUNICACION</h2><p className={'text-xs font-semibold '+(isElevenMeters&&panelLight?'text-emerald-700':'text-emerald-300')}>Sala {roomTitle}</p></div>
-              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button>{isAndroidNativeApp && <button type="button" aria-pressed={backgroundEnabled} onClick={toggleAndroidBackground} className={'inline-flex rounded-lg border px-2 py-2 text-[10px] font-bold md:hidden '+(backgroundEnabled?'border-emerald-300 bg-emerald-800 text-white':'border-sky-300/40 bg-sky-950/60 text-sky-100')}>{backgroundEnabled?'RX dentro de LogBook ✓':'RX dentro de LogBook'}</button>}</div>
+              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button>{isAndroidNativeApp && }</div>
               {backgroundEnabled && isAndroidNativeApp && <p className="border-b border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-center text-[10px] text-emerald-100 md:hidden">La recepción seguirá activa mientras navegas dentro de LogBook. Para escuchar y transmitir al usar otras aplicaciones se necesita el componente Android.</p>}
             </header>
             {!activeCallsign ? <div className="p-6 text-center font-semibold">Primero debes validar tu SD o indicativo en el chat general.</div> : (
@@ -2101,7 +2109,8 @@ export const LBComunica: React.FC = () => {
                 </details>
               </div>
             )}
-            <footer className="flex shrink-0 justify-center border-t border-white/10 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <footer className="flex shrink-0 justify-center gap-2 border-t border-white/10 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <button type="button" onClick={enterRxInLogBook} disabled={!activeCallsign || connection!=='connected'} className="inline-flex min-h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl border border-emerald-300/70 bg-emerald-700 px-4 py-3 text-sm font-black text-white shadow-md transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40" aria-label="RX dentro de LogBook: ocultar sala y seguir escuchando" title="Seguir escuchando mientras navegas por LogBook"><Headphones className="h-5 w-5"/>RX DENTRO DE LOGBOOK</button>
               <button type="button" onClick={closeRoom} className="inline-flex min-h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl border border-red-300/70 bg-red-700 px-5 py-3 text-sm font-black text-white shadow-md transition hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-300" aria-label="Cerrar LB COMUNICACION" title="Cerrar LB COMUNICACION"><X className="h-5 w-5"/>CERRAR</button>
             </footer>
           </section>
