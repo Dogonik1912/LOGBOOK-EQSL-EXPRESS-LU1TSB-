@@ -87,10 +87,10 @@ export const GridLocatorReminder: React.FC = () => {
         </div>
         <div className="min-w-0 flex-1">
           <h2 id="grid-locator-reminder-title" className="text-sm font-black uppercase tracking-wide text-amber-950 sm:text-base">
-            ¡Registrá tu Grid Locator!
+            Mejorá la precisión de tus distancias DX
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-slate-800">
-            Completá el campo Grid Locator (Maidenhead) en tu perfil. Si no lo registrás, las mediciones de distancia de tus QSO no serán exactas.
+            El Grid Locator no es necesario para entrar ni para usar LogBook. Cuando quieras, podés obtenerlo automáticamente con el GPS desde tu perfil; así las distancias de tus QSO serán más precisas.
           </p>
           <button
             type="button"
@@ -98,7 +98,7 @@ export const GridLocatorReminder: React.FC = () => {
             className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 sm:w-auto"
           >
             <Navigation className="h-4 w-4" aria-hidden="true" />
-            COMPLETAR GRID LOCATOR
+            OBTENER GRID LOCATOR CON GPS
           </button>
         </div>
       </div>
