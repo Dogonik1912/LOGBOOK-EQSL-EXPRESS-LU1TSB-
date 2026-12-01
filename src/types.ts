@@ -27,6 +27,8 @@ export interface QSO {
   qslRcvd?: boolean;     // eQSL recibida
   exchangeSent?: string;   // Progresivo/intercambio enviado en concursos
   exchangeReceived?: string; // Progresivo/intercambio recibido en concursos
+  contestData?: Record<string, string>; // Campos personalizados del corresponsal en el concurso
+  contestStationData?: Record<string, string>; // Datos propios de estación usados en el concurso
   contestLogId?: string; // Identificador del log de concurso
   contestLogName?: string; // Nombre del log de concurso
   contestType?: string; // Tipo/código del concurso para exportación Cabrillo
