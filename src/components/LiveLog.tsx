@@ -496,8 +496,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   });
 
   return (
-    <div className="lb-main-section-shell bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-      <div className="lb-main-section-row">
+    <div className="mb-4 rounded-xl border border-slate-700 bg-slate-950 shadow-lg overflow-hidden">
+      <div className="flex items-center gap-2 px-3 py-2">
         <InfoHelpButton
           title="Archivo de log"
           summary="Aquí se conservan los contactos registrados en tu Libro de Guardia y los registros de actividades o concursos que hayas finalizado."
@@ -514,13 +514,13 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           type="button"
           onClick={() => setIsExpanded((expanded) => { if (!expanded) setShareLanguage('auto'); return !expanded; })}
           aria-expanded={isExpanded}
-          className="lb-main-section-toggle flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+          className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-3 text-left text-sm font-semibold text-white"
         >
-          <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">ARCHIVO DE LOG ({qsos.length})</span><span className="lb-main-section-chevron text-xl leading-none" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
+          <span className="flex min-w-0 items-center gap-2"><Radio className="h-4 w-4 shrink-0 text-cyan-300" /><span>ARCHIVO DE LOG ({qsos.length})</span></span><span className="text-lg leading-none text-slate-300" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
         </button>
       </div>
       {isExpanded && (
-      <div className="p-5 sm:p-6 pt-0">
+      <div className="border-t border-slate-700 p-3 sm:p-4">
       {/* Barra superior de Live Log */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-4 mb-4 border-b border-slate-800 gap-4">
         <div>

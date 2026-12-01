@@ -29,9 +29,10 @@ interface NewQSOFormProps {
   onFinishContest: (log: { id: string; name: string; type: string; finishedAt: string }) => boolean;
   onFinishLLOTA: (log: { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string }) => boolean;
   hasDuplicateQSO: (qso: QSO) => boolean;
+  children?: React.ReactNode;
 }
 
-export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, onFinishLLOTA, hasDuplicateQSO }) => {
+export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, onFinishLLOTA, hasDuplicateQSO, children }) => {
   const formatDateTime = (date: Date, utc: boolean) => ({
     date: `${utc ? date.getUTCFullYear() : date.getFullYear()}-${String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0')}-${String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0')}`,
     time: `${String(utc ? date.getUTCHours() : date.getHours()).padStart(2, '0')}:${String(utc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0')}`,
@@ -1045,6 +1046,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             GUARDAR QSO Y ENVIAR eQSL
           </button>
         </div>
+      </form>
+
+      {children && <div className="mt-4 mb-4">{children}</div>}
 
         {/* Controles opcionales al final del formulario: no se altera su lógica ni sus estados. */}
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
@@ -1106,7 +1110,6 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                   </>}
                   <p className="text-[11px] text-slate-500">La referencia queda seleccionada para los próximos QSO, incluso al cambiar de banda o salir de la app. Cada contacto guarda una copia propia. Usá «Quitar» para desactivarla cuando quieras cargar contactos sin referencia.</p>
                 </details>}
-      </form>
       <div className="lb-panel-close-row mt-4 flex items-center justify-end gap-2 border-t border-slate-800 pt-4">
         <LogBookAssistant section="Libro de Guardia" />
         <button type="button" onClick={() => setIsExpanded(false)} className="lb-panel-close">CERRAR</button>

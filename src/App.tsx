@@ -562,7 +562,20 @@ function MainApp() {
           onFinishContest={handleFinishContest}
           onFinishLLOTA={handleFinishLLOTA}
           hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode)}
-        /></DeferredMount>
+        >
+          <DeferredMount><LiveLog
+            qsos={qsos}
+            contestLogs={contestLogs}
+            llotaLogs={llotaLogs}
+            onUpdateQSO={handleUpdateQSO}
+            onDeleteQSO={handleDeleteQSO}
+            onDeleteQSOs={handleDeleteQSOs}
+            onDeleteArchivedLog={handleDeleteArchivedLog}
+            onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
+            onImportADIF={handleImportADIF}
+            onOpenReply={handleOpenReplyForQSO}
+          /></DeferredMount>
+        </NewQSOForm></DeferredMount>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <DeferredMount><EQSLMailbox /></DeferredMount>
@@ -584,19 +597,6 @@ function MainApp() {
 
         {/* Formulario de Nuevo QSO (con precarga de banda, fecha, hora y modo) */}
 
-        {/* Tabla Live Log (con columna Email editable, filtros y acciones) */}
-        <DeferredMount><LiveLog
-          qsos={qsos}
-          contestLogs={contestLogs}
-          llotaLogs={llotaLogs}
-          onUpdateQSO={handleUpdateQSO}
-          onDeleteQSO={handleDeleteQSO}
-          onDeleteQSOs={handleDeleteQSOs}
-          onDeleteArchivedLog={handleDeleteArchivedLog}
-          onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
-          onImportADIF={handleImportADIF}
-          onOpenReply={handleOpenReplyForQSO}
-        /></DeferredMount>
         {/* Los últimos apartados usan el mismo contenedor y alineación que el resto. */}
         <DeferredMount><PropagationReport /></DeferredMount>
         <DeferredMount><PatentGenerator /></DeferredMount>
