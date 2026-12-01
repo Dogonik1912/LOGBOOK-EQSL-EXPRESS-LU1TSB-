@@ -511,6 +511,9 @@ export const LBComunica: React.FC = () => {
   const [shareNotice, setShareNotice] = useState('');
   const [remoteTalkers, setRemoteTalkers] = useState<string[]>([]);
   const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [archiveUnreadCount, setArchiveUnreadCount] = useState(0);
+  const [retentionPolicy, setRetentionPolicy] = useState<'daily'|'7days'|'manual'>('7days');
+  const [saveWhenAbsent, setSaveWhenAbsent] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [playingIndex, setPlayingIndex] = useState(-1);
   const [playAll, setPlayAll] = useState(false);
@@ -1157,10 +1160,33 @@ export const LBComunica: React.FC = () => {
       const data = await api('list');
       setRoomTxAdmin(data.is_admin===true);
       setRecordings((data.recordings || []) as Recording[]);
+      setArchiveUnreadCount(Number(data.unread_count || 0));
+      setRetentionPolicy(data.preferences?.retention_policy === 'daily' || data.preferences?.retention_policy === 'manual' ? data.preferences.retention_policy : '7days');
+      setSaveWhenAbsent(data.preferences?.save_when_absent !== false);
     } catch (error) {
       setPttError(error instanceof Error ? error.message : 'No se pudo abrir el archivo de audio.');
     }
   };
+  useEffect(() => {
+    if (!activeCallsign || !deviceToken) return;
+    let mounted = true;
+    const refresh = async () => {
+      if (document.hidden) return;
+      try {
+        const data = await api('list');
+        if (!mounted) return;
+        setArchiveUnreadCount(Number(data.unread_count || 0));
+        setRetentionPolicy(data.preferences?.retention_policy === 'daily' || data.preferences?.retention_policy === 'manual' ? data.preferences.retention_policy : '7days');
+        setSaveWhenAbsent(data.preferences?.save_when_absent !== false);
+      } catch { /* Preserve the last known badge while offline. */ }
+    };
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(); }, 20000);
+    const resume = () => { if (!document.hidden) void refresh(); };
+    window.addEventListener('logbook-app-resumed', resume);
+    return () => { mounted = false; window.clearInterval(timer); window.removeEventListener('logbook-app-resumed', resume); };
+  }, [activeCallsign, deviceToken, room]);
+
 
   // Actualizar el archivo de audio al regresar, sin reiniciar ni alterar WebRTC/PTT.
   useEffect(() => {
@@ -1883,6 +1909,12 @@ export const LBComunica: React.FC = () => {
     const request=++playbackRequestRef.current;
     setPlayingIndex(index);
     setPttError('');
+    if (!item.is_listened) {
+      void api('mark_listened', { recording_id: item.id }).then(() => {
+        setRecordings(current => current.map(recording => recording.id === item.id ? { ...recording, is_listened: true } : recording));
+        setArchiveUnreadCount(current => Math.max(0, current - 1));
+      }).catch(error => console.warn('LB COMUNICACION leído:', error));
+    }
     player.pause();
     // Desbloquear el AudioContext dentro del gesto del usuario, antes de esperar la red.
     // Si se espera a descargar el archivo, algunos navegadores móviles dejan el contexto suspendido.
@@ -1920,11 +1952,6 @@ export const LBComunica: React.FC = () => {
 
   const handlePlaybackEnded = () => {
     const finished=recordings[playingIndex];
-    if(roomTxAdmin && finished && !finished.is_listened) {
-      void api('mark_listened',{recording_id:finished.id}).then(()=>{
-        setRecordings(current=>current.map(item=>item.id===finished.id?{...item,is_listened:true}:item));
-      }).catch(error=>console.warn('LB COMUNICACION leído:',error));
-    }
     if (playAll && playingIndex>=0 && playingIndex<recordings.length-1) playRecording(playingIndex+1);
     else {setPlayingIndex(-1);setPlayAll(false);}
   };
@@ -1935,13 +1962,28 @@ export const LBComunica: React.FC = () => {
   };
 
   const deleteRecording = async (recording:Recording) => {
+    const deleteForEveryone = roomTxAdmin;
+    if (!window.confirm(deleteForEveryone ? '¿Borrar este audio para todos los participantes de la sala?' : '¿Borrar este audio solo de tu historial personal?')) return;
     try {
-      await api('delete_recording',{recording_id:recording.id});
+      await api(deleteForEveryone ? 'delete_recording' : 'delete_personal_recording',{recording_id:recording.id});
       if(recordings[playingIndex]?.id===recording.id) { audioPlayerRef.current?.pause(); setPlayingIndex(-1); }
       setRecordings(current=>current.filter(item=>item.id!==recording.id));
-      const activeChannel=channelRef.current;
-      if(activeChannel) await activeChannel.send({type:'broadcast',event:'archive-updated',payload:{room,origin:deviceToken}});
+      if(deleteForEveryone) {
+        const activeChannel=channelRef.current;
+        if(activeChannel) await activeChannel.send({type:'broadcast',event:'archive-updated',payload:{room,origin:deviceToken}});
+      } else setArchiveUnreadCount(current=>Math.max(0,current-(recording.is_listened?0:1)));
     } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo borrar el audio.'); }
+  };
+
+  const saveArchivePreferences = async (next: { retention_policy?: 'daily'|'7days'|'manual'; save_when_absent?: boolean }) => {
+    const retention = next.retention_policy || retentionPolicy;
+    const saveAbsent = next.save_when_absent ?? saveWhenAbsent;
+    try {
+      await api('save_preferences', { retention_policy: retention, save_when_absent: saveAbsent });
+      setRetentionPolicy(retention);
+      setSaveWhenAbsent(saveAbsent);
+      await loadArchive();
+    } catch(error) { setPttError(error instanceof Error ? error.message : 'No se pudo guardar la preferencia del historial.'); }
   };
 
   const moderateParticipant = async (target:string, moderation:'mute_temp'|'mute_permanent'|'unmute'|'block'|'unblock', minutes=5) => {
@@ -1989,7 +2031,7 @@ export const LBComunica: React.FC = () => {
           className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={isOpen}
           aria-label="LB COMUNICACION, abrir sala de comunicación">
-          <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
+          <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>{archiveUnreadCount > 0 && <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-black text-white" aria-label={archiveUnreadCount + ' audios nuevos'}>{archiveUnreadCount > 99 ? '99+' : archiveUnreadCount}</span>}
         </button>
       </div>
 
@@ -2079,6 +2121,14 @@ export const LBComunica: React.FC = () => {
                     <span className="shrink-0 text-[10px] font-semibold text-emerald-300">Ver ▾</span>
                   </summary>
                   <div className="border-t border-white/10 p-3">
+                  <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-950/30 p-2 text-[10px]">
+                    <label className="flex items-center gap-1.5 text-slate-200">Conservar en mi teléfono
+                      <select value={retentionPolicy} onChange={e=>void saveArchivePreferences({retention_policy:e.target.value as 'daily'|'7days'|'manual'})} className="rounded border border-white/20 bg-slate-950 px-2 py-1 text-white">
+                        <option value="daily">Borrar diariamente</option><option value="7days">Conservar 7 días</option><option value="manual">Borrar manualmente</option>
+                      </select>
+                    </label>
+                    <button type="button" onClick={()=>void saveArchivePreferences({save_when_absent:!saveWhenAbsent})} className={'rounded-md border px-2 py-1 font-semibold '+(saveWhenAbsent?'border-emerald-300 bg-emerald-800 text-white':'border-white/20 bg-slate-800 text-slate-200')}>Guardar historial incluso en mi ausencia: {saveWhenAbsent?'SÍ':'NO'}</button>
+                  </div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-bold"><ListMusic className="h-4 w-4 text-emerald-300"/>Historial de audio — {roomTitle}</h3>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2098,13 +2148,13 @@ export const LBComunica: React.FC = () => {
                           <div className="flex min-w-0 flex-wrap items-center gap-2"><span aria-label={recording.is_listened?'Escuchado':'No escuchado'} title={recording.is_listened?'Escuchado':'No escuchado'} className={'h-2.5 w-2.5 shrink-0 rounded-full '+(recording.is_listened?'bg-emerald-400':'bg-red-500')}/><div className="min-w-0"><b>{recording.callsign}</b><span className="ml-2 text-slate-400">{new Date(recording.created_at).toLocaleString()}</span><span className="ml-2 text-slate-500">{formatDuration(recording.duration_ms)}</span></div>{roomTxAdmin && recording.callsign.toUpperCase()!==activeCallsign.toUpperCase() && <details className="relative"><summary className="cursor-pointer list-none rounded px-1 text-sm leading-none" aria-label={'Administrar '+recording.callsign} title={'Administrar '+recording.callsign}>⋮</summary><div className="mt-1 flex min-w-40 flex-col gap-1 rounded-lg border border-slate-600 bg-slate-950 p-2 text-left text-[10px] text-white shadow-xl"><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'mute_temp',5)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 5 minutos</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'mute_temp',60)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 1 hora</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'mute_permanent')} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar permanente</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'unmute')} className="rounded px-2 py-1 text-left hover:bg-white/10">Quitar silencio</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'block')} className="rounded px-2 py-1 text-left text-red-300 hover:bg-red-950/70">Bloquear…</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'unblock')} className="rounded px-2 py-1 text-left hover:bg-white/10">Desbloquear</button></div></details>}</div>
                           <div className="flex items-center gap-1">
                             <button type="button" onClick={()=>{setPlayAll(false);playRecording(index);}} className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 px-2 py-1 text-emerald-200"><Play className="h-3 w-3"/>{playingIndex===index?'Reproduciendo':'Reproducir'}</button>
-                            {roomTxAdmin&&<button type="button" onClick={()=>void deleteRecording(recording)} aria-label="Borrar audio" title="Borrar audio" className="rounded-md border border-red-400/40 px-2 py-1 text-red-300 hover:bg-red-950/60">Borrar</button>}
+                            <button type="button" onClick={()=>void deleteRecording(recording)} aria-label={roomTxAdmin?'Borrar audio para todos':'Borrar audio de mi historial'} title={roomTxAdmin?'Borrar para todos':'Borrar solo de mi historial'} className="rounded-md border border-red-400/40 px-2 py-1 text-red-300 hover:bg-red-950/60">{roomTxAdmin?'Borrar para todos':'Borrar de mi historial'}</button>
                           </div>
                         </div>
                       ))}
                     </div>
-                  ):<p className="py-3 text-center text-xs text-slate-400">Todavía no hay intervenciones guardadas en esta sala. Se conservan durante siete días.</p>}
-                  <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3 w-3"/>Archivo privado de esta sala. Conservación de siete días; el administrador puede consultar todos los audios.</p>
+                  ):<p className="py-3 text-center text-xs text-slate-400">Todavía no hay intervenciones guardadas en esta sala. Se muestran según tu preferencia personal de conservación.</p>}
+                  <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3 w-3"/>Archivo compartido de esta sala. Tu política personal solo afecta a tu vista; el administrador puede borrar audios para todos.</p>
                   </div>
                 </details>
               </div>
@@ -2139,7 +2189,7 @@ export const LBComunica: React.FC = () => {
         <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/80 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="lb-ptt-consent-title">
           <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-emerald-400/40 bg-slate-900 p-5 text-white">
             <h3 id="lb-ptt-consent-title" className="text-lg font-bold">Activar PTT y archivo de voz</h3>
-            <p className="mt-3 text-sm text-slate-200">Esta aceptación se solicita una sola vez. Autorizas el uso del micrófono y que tus intervenciones se guarden en el archivo privado de esta sala. La limpieza diaria conservará siempre los cinco audios más recientes de cada sala. HAM y 11 metros tienen archivos separados.</p>
+            <p className="mt-3 text-sm text-slate-200">Esta aceptación se solicita una sola vez. Autorizas el uso del micrófono y que tus intervenciones se guarden en el archivo privado de esta sala. El historial compartido guarda todas las transmisiones para que puedas recuperarlas aunque estés ausente. Puedes configurar la conservación personal; solo el administrador puede borrar un audio para todos. Radioaficionados y 11 Metros mantienen archivos separados.</p>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={()=>setShowConsent(false)} className="rounded-lg border border-white/20 px-4 py-2 text-sm">Cancelar</button>
               <button type="button" onClick={()=>void acceptConsent()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold">Acepto una sola vez</button>

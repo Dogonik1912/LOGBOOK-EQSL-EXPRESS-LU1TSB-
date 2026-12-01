@@ -71,7 +71,15 @@ export const CommunityChat: React.FC = () => {
   // Por privacidad y para no ocupar espacio al entrar, el chat siempre inicia cerrado.
   // Al desplegarlo, los usuarios nuevos verán aquí mismo la validación de su señal distintiva.
   const [chatCollapsed, setChatCollapsed] = useState(true);
-  const toggleCommunityChat = () => setChatCollapsed((current) => !current);
+  const [unreadByRoom, setUnreadByRoom] = useState<{ham:number; '11m':number}>({ham:0,'11m':0});
+  const toggleCommunityChat = () => {
+    if (chatCollapsed) {
+      const room = activeRoom;
+      localStorage.setItem('community_chat_last_read_' + identityToken + '_' + room, new Date().toISOString());
+      setUnreadByRoom(current => ({ ...current, [room]: 0 }));
+    }
+    setChatCollapsed((current) => !current);
+  };
 
   // Los enlaces de invitación a LB COMUNICACION llevan primero al registro
   // de identidad cuando el destinatario todavía no tiene SD/indicativo validado.
@@ -204,6 +212,43 @@ export const CommunityChat: React.FC = () => {
     || (is11MeterStationIdentifier(activeCallsign || callsign) ? '11m' : 'ham');
   const isDogonDualAccount = (callsign || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase() === 'DOGON1K';
   const activeRoom: 'ham'|'11m' = isDogonDualAccount ? dogonSelectedRoom : activeIdentityType;
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !identityToken || !activeRoom) return;
+    let mounted = true;
+    const keyFor = (target: 'ham'|'11m') => 'community_chat_last_read_' + identityToken + '_' + target;
+    const refresh = async (target: 'ham'|'11m') => {
+      let cursor = localStorage.getItem(keyFor(target));
+      if (!cursor) {
+        cursor = new Date().toISOString();
+        localStorage.setItem(keyFor(target), cursor);
+        if (mounted) setUnreadByRoom(current => ({ ...current, [target]: 0 }));
+        return;
+      }
+      let query = client.from('community_messages').select('id', { count: 'exact', head: true })
+        .eq('room_key', target).gt('created_at', cursor);
+      const own = (activeCallsign || callsign).trim().toUpperCase();
+      if (own) query = query.neq('callsign', own);
+      const { count, error } = await query;
+      if (mounted && !error) setUnreadByRoom(current => ({ ...current, [target]: Number(count || 0) }));
+    };
+    const refreshActive = () => { if (!document.hidden) void refresh(activeRoom); };
+    void refresh(activeRoom);
+    const channel = client.channel('community-unread-' + identityToken + '-' + activeRoom)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_messages', filter: 'room_key=eq.' + activeRoom }, () => {
+        if (chatCollapsed || document.hidden) void refresh(activeRoom);
+      }).subscribe();
+    const poll = window.setInterval(refreshActive, 15000);
+    window.addEventListener('logbook-app-resumed', refreshActive);
+    return () => {
+      mounted = false;
+      window.clearInterval(poll);
+      window.removeEventListener('logbook-app-resumed', refreshActive);
+      void client.removeChannel(channel);
+    };
+  }, [identityToken, activeRoom, activeCallsign, callsign, chatCollapsed]);
+  const communityUnreadCount = unreadByRoom[activeRoom] || 0;
   const visibleMessages = messages.filter((message) => {
     if (message.callsign.trim().toUpperCase() === 'LU1TSB/4RC978') return false;
     const messageRoom = message.room_key || (is11MeterStationIdentifier(message.callsign) ? '11m' : 'ham');
@@ -785,6 +830,7 @@ export const CommunityChat: React.FC = () => {
           />
           <button type="button" onClick={toggleCommunityChat} aria-expanded={!chatCollapsed} className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left">
             <span className="lb-main-section-icon"><MessageCircle /></span><span className="lb-main-section-title">CHAT EXPRESS</span>
+            {communityUnreadCount > 0 && <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-black text-white" aria-label={communityUnreadCount + ' mensajes nuevos'}>{communityUnreadCount > 99 ? '99+' : communityUnreadCount}</span>}
             {chatCollapsed ? <ChevronDown className="lb-main-section-chevron" /> : <ChevronUp className="lb-main-section-chevron" />}
           </button>
       </div>
