@@ -460,6 +460,7 @@ function MainApp() {
       ? qsos.map((item) => item.id === existing.id ? trackedQSO : item)
       : [trackedQSO, ...qsos];
     handleSaveQsos(updated);
+    if (existing && !allowDuplicate) syncArchivedContestQsoUpdate(trackedQSO);
     // Las respuestas eQSL actualizan el libro local, pero no son un nuevo QSO/spot.
     // Solo el formulario de un contacto real puede publicar un spot compartido.
     if (publishSpot) void import('./components/LiveSpots').then(({ publishQsoSpot }) => publishQsoSpot(trackedQSO));
@@ -467,9 +468,26 @@ function MainApp() {
     if (openEQSL) setActiveEQSLQSO(trackedQSO);
   };
 
+  const syncArchivedContestQsoUpdate = (updatedQSO: QSO) => {
+    let changed = false;
+    const updatedLogs = contestLogs.map((log) => {
+      if (!log.qsos?.some((q) => q.id === updatedQSO.id)) return log;
+      changed = true;
+      return { ...log, updatedAt: new Date().toISOString(), qsos: log.qsos.map((q) => q.id === updatedQSO.id ? { ...updatedQSO } : q) };
+    });
+    if (!changed) return;
+    try {
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(updatedLogs));
+      setContestLogs(updatedLogs);
+    } catch (error) {
+      console.error('No se pudo actualizar el QSO dentro del archivo del concurso:', error);
+    }
+  };
+
   const handleUpdateQSO = (updatedQSO: QSO) => {
     const updated = qsos.map((q) => (q.id === updatedQSO.id ? updatedQSO : q));
     handleSaveQsos(updated);
+    syncArchivedContestQsoUpdate(updatedQSO);
   };
 
   const syncArchivedSnapshotsAfterQsoDeletion = (ids: string[]) => {
