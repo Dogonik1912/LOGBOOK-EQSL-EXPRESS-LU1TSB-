@@ -441,15 +441,9 @@ export const CommunityChat: React.FC = () => {
           identities?: Array<{ callsign?: string; room?: string; identity_type?: string }>;
         }>>;
         const allUnique = new Map<string, OnlineUser>();
-        const uniqueOnlinePeople = new Set<string>();
         Object.entries(state).forEach(([presenceKey, entries]) => {
           entries.forEach((entry) => {
-            // Presence uses the account identity token as its key. Count that token once,
-            // even when the same account advertises both ham and 11m callsigns.
-            const personKey = String(entry.identityToken || presenceKey || entry.callsign || '').trim();
-            if (personKey) uniqueOnlinePeople.add(personKey);
-
-            // Cada estado de presencia contiene una sola identidad activa.
+            // Cada estado de presencia publica únicamente la identidad que esa sesión tiene activa.
             const clean = String(entry.callsign || '').trim().toUpperCase();
             if (!clean) return;
             const room: 'ham' | '11m' = entry.room === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
@@ -457,10 +451,10 @@ export const CommunityChat: React.FC = () => {
           });
         });
         const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
-        const onlinePeopleCount = uniqueOnlinePeople.size;
         setOnlineUsers(allUsers);
-        window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: onlinePeopleCount } }));
-        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: onlinePeopleCount } }));
+        // Contar identidades activas únicas, no cuentas/personas ni participantes de una sala.
+        window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: allUsers.length } }));
+        window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUsers.length } }));
       };
 
       resumeHandler = () => {
@@ -492,6 +486,8 @@ export const CommunityChat: React.FC = () => {
     return () => {
       active = false;
       if (resumeHandler) window.removeEventListener('logbook-app-resumed', resumeHandler);
+      window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: [], count: 0 } }));
+      window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: 0 } }));
       const channelToRemove = presenceChannel;
       if (channelToRemove) {
         void (async () => {
