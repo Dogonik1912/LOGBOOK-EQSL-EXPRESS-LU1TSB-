@@ -27,6 +27,7 @@ type ContestStationField = 'callsign' | 'sd' | 'name' | 'location' | 'province' 
 interface ContestCustomField { id: string; label: string; required: boolean; }
 interface ContestConfig {
   station: Record<ContestStationField, string>;
+  qsoDefaults: { band: string; frequency: string; mode: string; timeMode: 'UTC' | 'LOCAL' };
   requiredStationFields: ContestStationField[];
   requiredQsoFields: string[];
   exchangeSentLabel: string;
@@ -107,10 +108,20 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   // La banda seleccionada es temporal: cada nueva apertura comienza en 40 m,
   // aunque el último QSO guardado haya sido en 11 metros. Los datos del QSO
   // anterior siguen disponibles para fecha, hora y modo.
-  const getInitialIdentityBand = () => is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? '11 metros' : '40m';
+  const getInitialIdentityBand = () => {
+    if (localStorage.getItem('logbook_contest_active') === 'true') {
+      const savedBand = localStorage.getItem('logbook_contest_band');
+      if (savedBand && HAM_BANDS.some((item) => item.name === savedBand)) return savedBand;
+    }
+    return is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? '11 metros' : '40m';
+  };
   const [band, setBand] = useState(getInitialIdentityBand);
-  const [frequency, setFrequency] = useState(() => HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120');
-  const [mode, setMode] = useState(initial.mode);
+  const [frequency, setFrequency] = useState(() => localStorage.getItem('logbook_contest_active') === 'true'
+    ? localStorage.getItem('logbook_contest_frequency') || HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120'
+    : HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120');
+  const [mode, setMode] = useState(() => localStorage.getItem('logbook_contest_active') === 'true'
+    ? localStorage.getItem('logbook_contest_mode') || initial.mode
+    : initial.mode);
 
   // Campos que se limpian al guardar (corresponsal, RST enviada, RST recibida, y detalles)
   const [callsign, setCallsign] = useState('');
@@ -200,6 +211,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         sd: getSavedCbStationCallsign() || (is11MeterStationIdentifier(identity) ? identity : ''),
         name: '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
       },
+      qsoDefaults: { band, frequency, mode, timeMode },
       requiredStationFields: ['callsign'],
       requiredQsoFields: [],
       exchangeSentLabel: 'Progresivo / intercambio enviado',
@@ -213,6 +225,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       return {
         ...defaults, ...saved,
         station: { ...defaults.station, ...(saved.station || {}) },
+        qsoDefaults: { ...defaults.qsoDefaults, ...(saved.qsoDefaults || {}) },
         progressive: { ...defaults.progressive, ...(saved.progressive || {}) },
         requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : defaults.requiredStationFields,
         requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : [],
