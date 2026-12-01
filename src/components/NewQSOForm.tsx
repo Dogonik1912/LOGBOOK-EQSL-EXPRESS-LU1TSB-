@@ -310,6 +310,81 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     localStorage.setItem('logbook_contest_type', contestType);
     setValidationError('');
   };
+  const reopenArchivedContest = (logId: string) => {
+    const log = contestLogs.find((item) => item.id === logId);
+    if (!log) return;
+    const saved = log.config && typeof log.config === 'object' ? log.config as Partial<ContestConfig> : {};
+    const stationType = log.stationType || (log.qsos?.some((q) => q.band === '11 metros') ? '11m' : 'ham');
+    const fallbackBand = stationType === '11m' ? '11 metros' : '40m';
+    const restoredBand = saved.qsoDefaults?.band && (saved.qsoDefaults.band === '11 metros') === (stationType === '11m')
+      ? saved.qsoDefaults.band
+      : fallbackBand;
+    const restoredConfig: ContestConfig = {
+      ...contestConfig,
+      ...saved,
+      station: { ...contestConfig.station, ...(saved.station || {}) },
+      qsoDefaults: {
+        ...contestConfig.qsoDefaults,
+        ...(saved.qsoDefaults || {}),
+        band: restoredBand,
+        frequency: saved.qsoDefaults?.frequency || HAM_BANDS.find((item) => item.name === restoredBand)?.defaultFreq || frequency,
+        mode: saved.qsoDefaults?.mode || mode,
+        timeMode: saved.qsoDefaults?.timeMode || timeMode,
+      },
+      progressive: { ...contestConfig.progressive, ...(saved.progressive || {}) },
+      requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : contestConfig.requiredStationFields,
+      requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : contestConfig.requiredQsoFields,
+      customFields: Array.isArray(saved.customFields) ? saved.customFields : contestConfig.customFields,
+    };
+    if (log.stationCallsign) {
+      if (stationType === '11m') restoredConfig.station.sd = log.stationCallsign;
+      else restoredConfig.station.callsign = log.stationCallsign;
+    }
+    handleBandChange(restoredBand);
+    setFrequency(restoredConfig.qsoDefaults.frequency);
+    setMode(restoredConfig.qsoDefaults.mode);
+    if (restoredConfig.qsoDefaults.timeMode !== timeMode) {
+      const converted = convertDateTime(date, time, timeMode, restoredConfig.qsoDefaults.timeMode);
+      setDate(converted.date);
+      setTime(converted.time);
+      setTimeMode(restoredConfig.qsoDefaults.timeMode);
+    }
+    setContestConfig(restoredConfig);
+    setContestLogId(log.id);
+    setContestLogName(log.name);
+    setContestType(log.type || 'GENERIC');
+    setReopenedContestQsos(Array.isArray(log.qsos) ? log.qsos : []);
+    setContestMode(true);
+    setContestSetupOpen(false);
+    setReopenContestId('');
+    localStorage.setItem('logbook_contest_active', 'true');
+    localStorage.setItem('logbook_contest_station_type', stationType);
+    localStorage.setItem('logbook_contest_band', restoredBand);
+    localStorage.setItem('logbook_contest_frequency', restoredConfig.qsoDefaults.frequency);
+    localStorage.setItem('logbook_contest_mode', restoredConfig.qsoDefaults.mode);
+    localStorage.setItem('logbook_contest_time_mode', restoredConfig.qsoDefaults.timeMode);
+    localStorage.setItem('logbook_contest_id', log.id);
+    localStorage.setItem('logbook_contest_name', log.name);
+    localStorage.setItem('logbook_contest_type', log.type || 'GENERIC');
+
+    if (restoredConfig.progressive.enabled && Array.isArray(log.qsos)) {
+      try {
+        const counters = JSON.parse(localStorage.getItem('logbook_contest_progressive_counters') || '{}');
+        const current = { ...(counters[log.id] || {}) };
+        for (const qso of log.qsos) {
+          const bucket = restoredConfig.progressive.perBand ? qso.band : 'ALL';
+          const sent = Number.parseInt(String(qso.exchangeSent || ''), 10);
+          if (Number.isFinite(sent) && sent > 0) {
+            current[bucket] = Math.max(Number(current[bucket]) || restoredConfig.progressive.start, sent + restoredConfig.progressive.increment);
+          }
+        }
+        counters[log.id] = current;
+        localStorage.setItem('logbook_contest_progressive_counters', JSON.stringify(counters));
+      } catch (error) { console.warn('No se pudo restaurar el progresivo del log:', error); }
+    }
+    setValidationError('');
+  };
+
   const finishContest = () => {
     if (!contestMode || !contestLogName.trim()) return;
     const activeStation = band === '11 metros'
