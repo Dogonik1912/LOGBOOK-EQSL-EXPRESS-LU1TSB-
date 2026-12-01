@@ -8,6 +8,7 @@ import { DistanceShareMessage } from './DistanceShareMessage';
 import { InfoHelpButton } from './InfoHelpButton';
 
 type OnlineUser = { callsign: string; identityToken?: string; room?: 'ham' | '11m' };
+type PresenceIdentity = { callsign: string; room: 'ham' | '11m' };
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
 
 const openPrivateMessage = (rawCallsign: string) => {
@@ -208,7 +209,14 @@ export const CommunityChat: React.FC = () => {
     const messageRoom = message.room_key || (is11MeterStationIdentifier(message.callsign) ? '11m' : 'ham');
     return messageRoom === activeRoom;
   });
-  const visibleOnlineUsers = onlineUsers;
+  // El roster depende de todas las identidades vinculadas a la cuenta, no de la sala activa.
+  // Una cuenta dual ve ambas modalidades; una cuenta simple solo ve su propia modalidad.
+  const visibleOnlineUsers = onlineUsers.filter((user) => {
+    const allowedRooms = new Set(accountIdentities.length
+      ? accountIdentities.map((item) => item.identity_type)
+      : [activeRoom]);
+    return allowedRooms.has(user.room || (is11MeterStationIdentifier(user.callsign) ? '11m' : 'ham'));
+  });
 
   useEffect(() => {
     const onRoomChanged = (event: Event) => {
@@ -372,28 +380,47 @@ export const CommunityChat: React.FC = () => {
       });
       presenceChannel = channel;
 
+      const ownIdentities: PresenceIdentity[] = accountIdentities.length
+        ? accountIdentities.map((item) => ({
+            callsign: item.callsign.trim().toUpperCase(),
+            room: item.identity_type,
+          })).filter((item) => Boolean(item.callsign))
+        : [{ callsign: (activeCallsign || callsign).trim().toUpperCase(), room: activeRoom }];
+
       const refreshOnlineUsers = () => {
         if (!active) return;
-        const state = channel.presenceState() as Record<string, Array<{ callsign?: string; identityToken?: string; room?: string }>>;
+        const state = channel.presenceState() as Record<string, Array<{
+          callsign?: string;
+          identityToken?: string;
+          room?: string;
+          identities?: Array<{ callsign?: string; room?: string; identity_type?: string }>;
+        }>>;
         const allUnique = new Map<string, OnlineUser>();
-        const roomUnique = new Map<string, OnlineUser>();
         Object.values(state).flat().forEach((entry) => {
-          const clean = String(entry?.callsign || '').trim().toUpperCase();
-          if (!clean) return;
-          const room: 'ham' | '11m' = entry.room === '11m' ? '11m' : 'ham';
-          const user = { callsign: clean, identityToken: entry.identityToken, room };
-          allUnique.set(clean, user);
-          if (room === activeRoom) roomUnique.set(clean, user);
+          const advertised = Array.isArray(entry.identities) && entry.identities.length
+            ? entry.identities
+            : [{ callsign: entry.callsign, room: entry.room }];
+          advertised.forEach((identity) => {
+            const clean = String(identity?.callsign || '').trim().toUpperCase();
+            if (!clean) return;
+            const room: 'ham' | '11m' = identity.room === '11m' || identity.identity_type === '11m' || is11MeterStationIdentifier(clean) ? '11m' : 'ham';
+            allUnique.set(clean, { callsign: clean, identityToken: entry.identityToken, room });
+          });
         });
-        setOnlineUsers(Array.from(roomUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign)));
         const allUsers = Array.from(allUnique.values()).sort((a, b) => a.callsign.localeCompare(b.callsign));
+        setOnlineUsers(allUsers);
         window.dispatchEvent(new CustomEvent('logbook-online-users', { detail: { users: allUsers, count: allUsers.length } }));
         window.dispatchEvent(new CustomEvent('logbook-online-user-count', { detail: { count: allUsers.length } }));
       };
 
       resumeHandler = () => {
         if (document.hidden || !active) return;
-        void channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom }).then(refreshOnlineUsers).catch(() => {});
+        void channel.track({
+          callsign: (activeCallsign || callsign).trim().toUpperCase(),
+          identityToken,
+          room: activeRoom,
+          identities: ownIdentities,
+        }).then(refreshOnlineUsers).catch(() => {});
       };
       window.addEventListener('logbook-app-resumed', resumeHandler);
 
@@ -404,7 +431,7 @@ export const CommunityChat: React.FC = () => {
         .on('presence', { event: 'leave' }, refreshOnlineUsers)
         .subscribe(async (status) => {
           if (status === 'SUBSCRIBED' && active) {
-            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom });
+            await channel.track({ callsign: (activeCallsign || callsign).trim().toUpperCase(), identityToken, room: activeRoom, identities: ownIdentities });
             refreshOnlineUsers();
           }
         });
