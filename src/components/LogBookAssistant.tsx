@@ -153,25 +153,56 @@ export function LogBookAssistant({ section }: { section: string }) {
     return [active.getAttribute('aria-label'), label, active.getAttribute('placeholder')].filter(Boolean).join(' · ').replace(/\s+/g, ' ').slice(0, 180);
   };
 
-  const speak = (text: string) => {
+  const speechLanguageTags: Record<string, string> = {
+    es: 'es-ES', en: 'en-US', pt: 'pt-PT', 'pt-br': 'pt-BR', fr: 'fr-FR',
+    de: 'de-DE', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', ru: 'ru-RU',
+    uk: 'uk-UA', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', ar: 'ar-SA',
+    hi: 'hi-IN', tr: 'tr-TR', sv: 'sv-SE', no: 'nb-NO', da: 'da-DK',
+    fi: 'fi-FI', cs: 'cs-CZ', el: 'el-GR', ro: 'ro-RO', hu: 'hu-HU',
+    id: 'id-ID', th: 'th-TH',
+  };
+
+  const speak = async (text: string) => {
     setIsSpeaking(false);
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+    if (!('speechSynthesis' in window)) {
+      setNotice('Este dispositivo no dispone de voz sintetizada. Podés leer la respuesta de Mónica en pantalla.');
+      return;
+    }
+    const synthesis = window.speechSynthesis;
+    synthesis.cancel();
+    // En Android/Chrome la lista de voces puede llegar después de abrir la app.
+    let voices = synthesis.getVoices();
+    if (!voices.length) {
+      await new Promise<void>((resolve) => {
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          synthesis.removeEventListener('voiceschanged', finish);
+          resolve();
+        };
+        synthesis.addEventListener('voiceschanged', finish, { once: true });
+        window.setTimeout(finish, 900);
+      });
+      voices = synthesis.getVoices();
+    }
+    const selectedLanguage = language.toLowerCase().replace('_', '-');
+    const lang = selectedLanguage.split('-')[0];
+    const speechTag = speechLanguageTags[selectedLanguage] || speechLanguageTags[lang] || 'en-US';
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = speechTag;
+    utterance.rate = 0.94;
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
-    utterance.lang = language;
-    utterance.rate = 0.96;
-    const voices = window.speechSynthesis.getVoices();
-    const lang = language.toLowerCase().split(/[-_]/)[0];
-    const feminineNames = /\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|female|woman)\b/i;
-    const matchingLanguage = voices.filter(voice => voice.lang.toLowerCase().startsWith(lang));
-    const feminineVoice = matchingLanguage.find(voice => feminineNames.test(voice.name))
-      || voices.find(voice => voice.lang.toLowerCase().startsWith(lang) && feminineNames.test(voice.name));
-    const selectedVoice = feminineVoice || matchingLanguage.find(voice => voice.default) || matchingLanguage[0];
+    const matchingLanguage = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === lang);
+    const feminineNames = /\\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|katja|hedda|hazel|susan|eva|julia|female|woman)\\b/i;
+    const selectedVoice = matchingLanguage.find(voice => feminineNames.test(voice.name))
+      || matchingLanguage.find(voice => /female|femenin|woman/i.test(String((voice as any).gender || '')))
+      || matchingLanguage.find(voice => voice.default)
+      || matchingLanguage[0];
     if (selectedVoice) utterance.voice = selectedVoice;
-    window.speechSynthesis.speak(utterance);
+    synthesis.speak(utterance);
   };
 
   const prepareShortQuestion = async (value: string) => {
