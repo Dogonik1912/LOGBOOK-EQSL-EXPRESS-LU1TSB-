@@ -445,9 +445,9 @@ function MainApp() {
     const key = makeQsoKey(qso);
     const existing = qsos.find((item) => {
       if (makeQsoKey(item) !== key) return false;
-      if (qso.contestLogId) return item.contestLogId === qso.contestLogId;
-      if (qso.contestLogName) return !item.contestLogId && item.contestLogName === qso.contestLogName;
-      return !item.contestLogId && !item.contestLogName;
+      if (qso.contestLogId) return item.contestLogId === qso.contestLogId && !item.llotaActivityId;
+      if (qso.contestLogName) return !item.contestLogId && !item.llotaActivityId && item.contestLogName === qso.contestLogName;
+      return !item.contestLogId && !item.contestLogName && !item.llotaActivityId;
     });
     const trackedQSO: QSO = existing && !allowDuplicate && !qso.llotaActivityId
       ? {
