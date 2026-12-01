@@ -230,8 +230,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       bandMode: 'SINGLE', selectedBands: [band],
       requiredStationFields: ['callsign'],
       requiredQsoFields: [],
-      exchangeSentLabel: 'Progresivo / intercambio enviado',
-      exchangeReceivedLabel: 'Progresivo / intercambio recibido',
+      exchangeSentLabel: 'Número de serie enviado',
+      exchangeReceivedLabel: 'Número de serie recibido',
       progressive: { enabled: false, start: 1, digits: 3, increment: 1, perBand: false },
       customFields: [], optionalQsoFields: ['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference'], operatorMode: 'SINGLE', operatorCount: 1,
       operators: [{ id: 'operator-1', name: '', callsign: identity, sd: getSavedCbStationCallsign() || '' }], activeOperatorId: 'operator-1',
@@ -1510,9 +1510,44 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                       <label className="text-[10px] text-slate-400">Incremento<input type="number" min="1" value={contestConfig.progressive.increment} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, increment: Math.max(1, Number(e.target.value) || 1) } }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
                       <label className="flex items-end gap-1.5 pb-1 text-[10px] text-slate-400"><input type="checkbox" checked={contestConfig.progressive.perBand} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, perBand: e.target.checked } }))} /> Secuencia por banda</label>
                     </div>
+                    <div className="rounded-md border border-sky-500/20 bg-sky-950/20 p-2 text-[10px] leading-relaxed text-slate-300">
+                      Elegí qué dato intercambiás en este concurso. La etiqueta solo cambia el nombre que aparece en el formulario: no genera ni calcula el valor. Por ejemplo, «Número de serie» identifica el número progresivo; «Zona CQ» identifica la zona que cada estación comunica. Si el concurso usa otro intercambio, elegí «Personalizada» y escribí su nombre.
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <label className="text-[10px] text-slate-400">Etiqueta intercambio enviado<input value={contestConfig.exchangeSentLabel} onChange={(e) => setContestConfig((current) => ({ ...current, exchangeSentLabel: e.target.value }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
-                      <label className="text-[10px] text-slate-400">Etiqueta intercambio recibido<input value={contestConfig.exchangeReceivedLabel} onChange={(e) => setContestConfig((current) => ({ ...current, exchangeReceivedLabel: e.target.value }))} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" /></label>
+                      <label className="text-[10px] text-slate-400">Etiqueta del intercambio que enviás
+                        <select value={['Número de serie','Zona CQ','Zona ITU','Locator / Grid Square','Provincia / Estado','Referencia IOTA','Referencia SOTA','Número de estación','Nombre','Categoría','Potencia (W)'].includes(contestConfig.exchangeSentLabel) ? contestConfig.exchangeSentLabel : 'CUSTOM'} onChange={(e) => { if (e.target.value !== 'CUSTOM') setContestConfig((current) => ({ ...current, exchangeSentLabel: e.target.value })); }} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
+                          <option value="Número de serie">Número de serie (001, 002, 003…)</option>
+                          <option value="Zona CQ">Zona CQ</option>
+                          <option value="Zona ITU">Zona ITU</option>
+                          <option value="Locator / Grid Square">Locator / Grid Square</option>
+                          <option value="Provincia / Estado">Provincia / Estado</option>
+                          <option value="Referencia IOTA">Referencia IOTA</option>
+                          <option value="Referencia SOTA">Referencia SOTA</option>
+                          <option value="Número de estación">Número de estación</option>
+                          <option value="Nombre">Nombre</option>
+                          <option value="Categoría">Categoría</option>
+                          <option value="Potencia (W)">Potencia (W)</option>
+                          <option value="CUSTOM">Personalizada…</option>
+                        </select>
+                        {(!['Número de serie','Zona CQ','Zona ITU','Locator / Grid Square','Provincia / Estado','Referencia IOTA','Referencia SOTA','Número de estación','Nombre','Categoría','Potencia (W)'].includes(contestConfig.exchangeSentLabel)) && <input value={contestConfig.exchangeSentLabel} onChange={(e) => setContestConfig((current) => ({ ...current, exchangeSentLabel: e.target.value }))} placeholder="Escribí la etiqueta que necesitás" className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" />}
+                      </label>
+                      <label className="text-[10px] text-slate-400">Etiqueta del intercambio que recibís
+                        <select value={['Número de serie','Zona CQ','Zona ITU','Locator / Grid Square','Provincia / Estado','Referencia IOTA','Referencia SOTA','Número de estación','Nombre','Categoría','Potencia (W)'].includes(contestConfig.exchangeReceivedLabel) ? contestConfig.exchangeReceivedLabel : 'CUSTOM'} onChange={(e) => { if (e.target.value !== 'CUSTOM') setContestConfig((current) => ({ ...current, exchangeReceivedLabel: e.target.value })); }} className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white">
+                          <option value="Número de serie">Número de serie (001, 002, 003…)</option>
+                          <option value="Zona CQ">Zona CQ</option>
+                          <option value="Zona ITU">Zona ITU</option>
+                          <option value="Locator / Grid Square">Locator / Grid Square</option>
+                          <option value="Provincia / Estado">Provincia / Estado</option>
+                          <option value="Referencia IOTA">Referencia IOTA</option>
+                          <option value="Referencia SOTA">Referencia SOTA</option>
+                          <option value="Número de estación">Número de estación</option>
+                          <option value="Nombre">Nombre</option>
+                          <option value="Categoría">Categoría</option>
+                          <option value="Potencia (W)">Potencia (W)</option>
+                          <option value="CUSTOM">Personalizada…</option>
+                        </select>
+                        {(!['Número de serie','Zona CQ','Zona ITU','Locator / Grid Square','Provincia / Estado','Referencia IOTA','Referencia SOTA','Número de estación','Nombre','Categoría','Potencia (W)'].includes(contestConfig.exchangeReceivedLabel)) && <input value={contestConfig.exchangeReceivedLabel} onChange={(e) => setContestConfig((current) => ({ ...current, exchangeReceivedLabel: e.target.value }))} placeholder="Escribí la etiqueta que necesitás" className="mt-1 w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white" />}
+                      </label>
                     </div>
                   </section>
                   <section className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
