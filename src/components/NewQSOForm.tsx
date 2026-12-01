@@ -856,9 +856,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setRecipientRegistration('idle');
     recipientCheckRequestId.current += 1;
     if (recipientCheckTimer.current) clearTimeout(recipientCheckTimer.current);
-    setRstSent('59');
-    setRstRcvd('59');
-    // El enviado queda preestablecido hasta que el operador lo cambie manualmente.
+    // RST enviado/recibido y el enviado preestablecido se conservan entre QSO.
     // El recibido corresponde a cada corresponsal y se limpia después de guardar.
     setExchangeReceived('');
     setCustomQsoValues({});
