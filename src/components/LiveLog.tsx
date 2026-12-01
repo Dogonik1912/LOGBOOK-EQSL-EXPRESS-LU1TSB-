@@ -264,6 +264,25 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       const rstRcvd = q.rstRcvd || '59';
       adif += `<RST_SENT:${rstSent.length}>${rstSent}`;
       adif += `<RST_RCVD:${rstRcvd.length}>${rstRcvd}`;
+      const operatorCall = String(q.contestData?.__operatorCallsign || '').trim();
+      const operatorName = String(q.contestData?.__operatorName || '').trim();
+      const station = String(q.stationCallsign || myCallsign).trim();
+      if (station) adif += `<STATION_CALLSIGN:${station.length}>${station}`;
+      if (operatorCall) adif += `<OPERATOR:${operatorCall.length}>${operatorCall}`;
+      if (operatorName) adif += `<APP_LOGBOOK_OPERATOR_NAME:${operatorName.length}>${operatorName}`;
+      const stationData = q.contestStationData || {};
+      const adifStationFields: Array<[string,string]> = [
+        ['MY_CITY', String(stationData.location || '')], ['MY_GRIDSQUARE', String(stationData.grid || '')],
+        ['MY_CQ_ZONE', String(stationData.cqZone || '')], ['MY_ITU_ZONE', String(stationData.ituZone || '')],
+        ['TX_PWR', String(stationData.power || '')],
+      ];
+      adifStationFields.forEach(([tag,value]) => { if(value) adif += `<${tag}:${value.length}>${value}`; });
+      Object.entries(q.contestData || {}).forEach(([key,value]) => {
+        if (key.startsWith('__')) return;
+        const tag = `APP_LOGBOOK_${key.replace(/[^A-Z0-9_]/gi,'_').toUpperCase()}`;
+        const clean = String(value || '');
+        if (clean) adif += `<${tag}:${clean.length}>${clean}`;
+      });
       if (q.exchangeSent) adif += `<STX_STRING:${q.exchangeSent.length}>${q.exchangeSent}`;
       if (q.exchangeReceived) adif += `<SRX_STRING:${q.exchangeReceived.length}>${q.exchangeReceived}`;
       if (q.email) adif += `<EMAIL:${q.email.length}>${q.email}`;
@@ -277,7 +296,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         const place = String(q.llotaReferenceName || '').trim();
         if (place) adif += `<MY_CITY:${place.length}>${place}`;
       }
-      adif += `<OPERATOR:${myCallsign.length}>${myCallsign}`;
+      if (!q.contestData?.__operatorCallsign) adif += `<OPERATOR:${myCallsign.length}>${myCallsign}`;
       adif += `<EOR>\n`;
     });
 
@@ -307,14 +326,18 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       'START-OF-LOG: 3.0',
       `CONTEST: ${contestCode}`,
       `CALLSIGN: ${myCall}`,
-      'CATEGORY-OPERATOR: SINGLE-OP',
-      'CATEGORY-BAND: ALL',
+      `CATEGORY-OPERATOR: ${(selectedContestLog?.config as any)?.operatorMode === 'MULTI' ? 'MULTI-OP' : 'SINGLE-OP'}`,
+      `CATEGORY-BAND: ${Array.from(new Set(exportQSOs.map((q) => String(q.band || '').toUpperCase()))).length === 1 && /^[0-9]+M$/.test(String(exportQSOs[0]?.band || '').toUpperCase()) ? String(exportQSOs[0]?.band || 'ALL').toUpperCase() : 'ALL'}`,
       'CATEGORY-MODE: MIXED',
-      'CATEGORY-POWER: LOW',
+      `CATEGORY-POWER: ${(() => { const raw=String((selectedContestLog?.config as any)?.station?.power||'').toUpperCase(); const watts=Number.parseFloat(raw); return raw.includes('QRP')?'QRP':raw.includes('HIGH')?'HIGH':raw.includes('LOW')?'LOW':Number.isFinite(watts)?(watts<=5?'QRP':watts<=150?'LOW':'HIGH'):'LOW'; })()}`,
       'CATEGORY-ASSISTED: NON-ASSISTED',
       'CATEGORY-STATION: FIXED',
       'CATEGORY-TRANSMITTER: ONE',
-      `OPERATORS: ${myCall}`,
+      `LOCATION: ${String((selectedContestLog?.config as any)?.station?.location || (selectedContestLog?.config as any)?.station?.province || '')}`,
+      `GRID-LOCATOR: ${String((selectedContestLog?.config as any)?.station?.grid || '')}`,
+      `OPERATORS: ${(selectedContestLog?.config as any)?.operatorMode === 'MULTI'
+        ? (((selectedContestLog?.config as any)?.operators || []).slice(0, (selectedContestLog?.config as any)?.operatorCount || 1).map((o:any)=>String(o.callsign || o.sd || '').trim()).filter(Boolean).join(',') || myCall)
+        : myCall}`,
       'CREATED-BY: LogBook eQSL Express',
     ];
     [...exportQSOs].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)).forEach((q) => {
@@ -331,7 +354,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       const receivedField = sentExchange || receivedExchange
         ? ` ${receivedExchange || '-'}`
         : '';
-      lines.push(`QSO: ${freqKHz} ${mode} ${date} ${time} ${myCall} ${q.rstSent || '59'}${exchangeFields} ${q.callsign} ${q.rstRcvd || '59'}${receivedField} 0`);
+      const operatorCall = String(q.contestData?.__operatorCallsign || '').trim() || myCall;
+      lines.push(`QSO: ${freqKHz} ${mode} ${date} ${time} ${operatorCall} ${q.rstSent || '59'}${exchangeFields} ${q.callsign} ${q.rstRcvd || '59'}${receivedField} 0`);
     });
     lines.push('END-OF-LOG:');
     const blob = new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/plain;charset=utf-8' });
