@@ -340,7 +340,25 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       if (stationType === '11m') restoredConfig.station.sd = log.stationCallsign;
       else restoredConfig.station.callsign = log.stationCallsign;
     }
-    handleBandChange(restoredBand);
+    if (log.stationCallsign) {
+      localStorage.setItem('community_chat_active_callsign', log.stationCallsign);
+      if (stationType === '11m') {
+        localStorage.setItem('cb_station_callsign', log.stationCallsign);
+        setCbStationCallsign(log.stationCallsign);
+        setHasSavedCbStationCallsign(true);
+        setShowCbStationCallsignPrompt(false);
+        setShowHamStationCallsignPrompt(false);
+      } else {
+        localStorage.setItem('ham_station_callsign', log.stationCallsign);
+        setHamStationCallsign(log.stationCallsign);
+        setHasSavedHamStationCallsign(true);
+        setShowHamStationCallsignPrompt(false);
+        setShowCbStationCallsignPrompt(false);
+      }
+      window.dispatchEvent(new CustomEvent('community-active-identity-changed', { detail: { callsign: log.stationCallsign } }));
+    }
+    if (stationType === '11m') setLLOTAsearch('');
+    setBand(restoredBand);
     setFrequency(restoredConfig.qsoDefaults.frequency);
     setMode(restoredConfig.qsoDefaults.mode);
     if (restoredConfig.qsoDefaults.timeMode !== timeMode) {
@@ -349,6 +367,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       setTime(converted.time);
       setTimeMode(restoredConfig.qsoDefaults.timeMode);
     }
+    const lastArchivedQso = log.qsos?.[0];
+    if (lastArchivedQso?.rstSent) setRstSent(lastArchivedQso.rstSent);
+    if (lastArchivedQso?.rstRcvd) setRstRcvd(lastArchivedQso.rstRcvd);
+    if (!restoredConfig.progressive.enabled && lastArchivedQso?.exchangeSent) setExchangeSent(lastArchivedQso.exchangeSent);
+    setExchangeReceived('');
+    setCustomQsoValues({});
     setContestConfig(restoredConfig);
     setContestLogId(log.id);
     setContestLogName(log.name);
