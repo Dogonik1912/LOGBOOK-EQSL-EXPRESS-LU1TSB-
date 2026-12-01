@@ -31,7 +31,14 @@ function normalizeLog(log, owner, allowed) {
   if (!id || !name) throw new Error('El log debe tener identificador y nombre.');
   const qsos = Array.isArray(log.qsos) ? log.qsos : [];
   if (qsos.length > 20000) throw new Error('El log supera el límite de contactos.');
-  const station = clean(log.stationCallsign || qsos.find(q => q?.stationCallsign)?.stationCallsign || owner, 40);
+  const archivedQsoIs11m = (qso) => {
+    const qsoBand = String(qso?.band || '').trim().toLowerCase();
+    const qsoFrequency = Number(String(qso?.frequency || '').replace(',', '.'));
+    return qsoBand === '11 metros' || qsoBand === '11m' || (Number.isFinite(qsoFrequency) && qsoFrequency >= 26.965 && qsoFrequency <= 27.999);
+  };
+  const inferredType = qsos.length ? (qsos.some(archivedQsoIs11m) ? '11m' : 'ham') : stationType(owner);
+  const inferredStation = Array.from(allowed).find((call) => stationType(call) === inferredType) || owner;
+  const station = clean(log.stationCallsign || qsos.find(q => q?.stationCallsign)?.stationCallsign || inferredStation, 40);
   const type = stationType(station);
   if (!type || !allowed.has(station)) throw new Error('La identidad emisora no pertenece a esta cuenta.');
   for (const qso of qsos) {
