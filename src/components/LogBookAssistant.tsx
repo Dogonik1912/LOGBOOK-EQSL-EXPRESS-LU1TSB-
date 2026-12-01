@@ -162,7 +162,8 @@ export function LogBookAssistant({ section }: { section: string }) {
     id: 'id-ID', th: 'th-TH',
   };
 
-  const speak = async (text: string) => {
+  const speak = async (message: ChatMessage) => {
+    // La voz reproduce exactamente el texto guardado y mostrado en el mismo mensaje; nunca genera ni traduce una segunda respuesta.
     setIsSpeaking(false);
     if (!('speechSynthesis' in window)) {
       setNotice('Este dispositivo no dispone de voz sintetizada. Podés leer la respuesta de Mónica en pantalla.');
@@ -189,7 +190,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     const selectedLanguage = language.toLowerCase().replace('_', '-');
     const lang = selectedLanguage.split('-')[0];
     const speechTag = speechLanguageTags[selectedLanguage] || speechLanguageTags[lang] || 'en-US';
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(message.text);
     utterance.lang = speechTag;
     utterance.rate = 0.94;
     utterance.onstart = () => setIsSpeaking(true);
@@ -258,7 +259,7 @@ export function LogBookAssistant({ section }: { section: string }) {
         const weatherMessages = [...next, weatherMessage].slice(-40);
         setMessages(weatherMessages);
         void saveSharedAssistantMemory(weatherMessages, learnings);
-        speak(weatherAnswer);
+        speak(weatherMessage);
         return;
       }
       const learnedContext = JSON.stringify(learnings.slice(-6));
@@ -287,7 +288,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       setMessages(completedMessages);
       setLearnings(updatedLearnings);
       void saveSharedAssistantMemory(completedMessages, updatedLearnings);
-      speak(answer);
+      speak(assistantMessage);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'No se pudo conectar con el asistente.');
     } finally { setBusy(false); }
