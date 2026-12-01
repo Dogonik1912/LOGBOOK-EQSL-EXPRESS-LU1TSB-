@@ -9,7 +9,7 @@ import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
 import { PendingEqslDeliveries } from './components/PendingEqslDeliveries';
-import { Send, Waves, ExternalLink, RadioTower } from 'lucide-react';
+import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
 import { persistProfileContacts } from './services/profileContacts';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
@@ -114,6 +114,24 @@ const loadQsoBackup = async (): Promise<QSO[] | null> => {
   }
 };
 function MainApp() {
+  const [onlineOperators, setOnlineOperators] = useState<Array<{callsign:string; room:'ham'|'11m'}>>([]);
+  const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
+
+  useEffect(() => {
+    const updateOnline = (event: Event) => {
+      const detail = (event as CustomEvent<{users?:Array<{callsign?:string;room?:string}>}>).detail;
+      const users = Array.isArray(detail?.users) ? detail.users : [];
+      const unique = new Map<string, {callsign:string;room:'ham'|'11m'}>();
+      users.forEach((user) => {
+        const callsign = String(user?.callsign || '').trim().toUpperCase();
+        if (!callsign) return;
+        unique.set(callsign, { callsign, room: user.room === '11m' ? '11m' : 'ham' });
+      });
+      setOnlineOperators(Array.from(unique.values()).sort((a,b) => a.callsign.localeCompare(b.callsign)));
+    };
+    window.addEventListener('logbook-online-users', updateOnline);
+    return () => window.removeEventListener('logbook-online-users', updateOnline);
+  }, []);
   const [qsos, setQsos] = useState<QSO[]>(() => {
     const saved = localStorage.getItem('logbook_qsos');
     if (saved) {
@@ -649,7 +667,25 @@ function MainApp() {
 
       {/* Contenido Principal */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
-        <div className="mb-3 flex justify-end"><LogBookAssistant section="Inicio" /></div>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <button type="button" onClick={() => setOnlineRosterOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-300" aria-label="Ver todos los usuarios conectados">
+            <Users className="h-4 w-4" /> Usuarios en línea <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-xs font-black text-emerald-950">{onlineOperators.length}</span>
+          </button>
+          <LogBookAssistant section="Inicio" />
+        </div>
+        {onlineRosterOpen && <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="online-roster-title">
+          <section className="max-h-[80vh] w-full max-w-md overflow-hidden rounded-2xl border border-emerald-400/40 bg-slate-900 text-white shadow-2xl">
+            <header className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
+              <div><h2 id="online-roster-title" className="font-black">Usuarios en línea</h2><p className="text-xs text-slate-300">{onlineOperators.length} conectados · Radioaficionados y 11 metros</p></div>
+              <button type="button" onClick={() => setOnlineRosterOpen(false)} className="rounded-lg p-2 hover:bg-slate-800" aria-label="Cerrar"><X className="h-5 w-5" /></button>
+            </header>
+            <div className="max-h-[65vh] overflow-y-auto p-3">
+              {onlineOperators.length ? <ul className="space-y-2">{onlineOperators.map((user) => <li key={user.callsign} className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-800 px-3 py-2">
+                <span className="font-mono font-bold">{user.callsign}</span><span className={user.room === '11m' ? 'rounded-full bg-emerald-900 px-2 py-1 text-[10px] font-bold text-emerald-200' : 'rounded-full bg-sky-900 px-2 py-1 text-[10px] font-bold text-sky-200'}>{user.room === '11m' ? '11 METROS' : 'RADIOAFICIONADO'}</span>
+              </li>)}</ul> : <p className="py-8 text-center text-sm text-slate-300">No hay usuarios conectados en este momento.</p>}
+            </div>
+          </section>
+        </div>}
         <div className="mb-3 grid grid-cols-2 gap-2">
           <details className="group relative min-w-0">
             <summary className="inline-flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
