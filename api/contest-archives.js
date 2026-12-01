@@ -37,8 +37,14 @@ function normalizeLog(log, owner, allowed) {
   for (const qso of qsos) {
     const qsoStation = clean(qso?.stationCallsign || station, 40);
     if (qsoStation !== station) throw new Error('El log contiene contactos de otra identidad. Se mantuvo separado y no se sincronizó.');
-    if (type === '11m' && String(qso?.band || '').toLowerCase() !== '11 metros' && !(Number(String(qso?.frequency || '').replace(',', '.')) >= 26.965 && Number(String(qso?.frequency || '').replace(',', '.')) <= 27.999)) {
+    const qsoBand = String(qso?.band || '').trim().toLowerCase();
+    const qsoFrequency = Number(String(qso?.frequency || '').replace(',', '.'));
+    const qsoIs11m = qsoBand === '11 metros' || qsoBand === '11m' || (Number.isFinite(qsoFrequency) && qsoFrequency >= 26.965 && qsoFrequency <= 27.999);
+    if (type === '11m' && !qsoIs11m) {
       throw new Error('El log 11m contiene una frecuencia que no corresponde a esa banda.');
+    }
+    if (type === 'ham' && qsoIs11m) {
+      throw new Error('El log de radioafición contiene un QSO de 11 metros. Se rechazó para mantener las dos listas separadas.');
     }
   }
   const updatedAt = new Date(log.updatedAt || log.finishedAt || Date.now());
