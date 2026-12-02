@@ -10,7 +10,6 @@ const steps = [
 ];
 
 export const Ft8BridgeOnboardingPage: React.FC = () => {
-  const installerUrl = 'https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe';
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-3xl">
@@ -29,9 +28,9 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
                 <h2 className="font-bold">{step.title}</h2>
               </div>
               <p className="mt-3 text-sm leading-6 text-slate-300">{step.body}</p>
-              {index === 0 && <a href={installerUrl} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-500">
-                <Download className="h-4 w-4" /> Descargar instalador Windows
-              </a>}
+              {index === 0 && <div className="mt-4 rounded-lg border border-amber-400/30 bg-amber-950/30 px-3 py-3 text-sm text-amber-100">
+                <Download className="mr-2 inline h-4 w-4" /> El instalador está en proceso de publicación. El botón de descarga se habilitará cuando el archivo quede cargado y verificado.
+              </div>}
             </article>;
           })}
         </section>
