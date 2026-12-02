@@ -149,7 +149,12 @@ export async function sendPrivateMessagePush(callsign, item = {}) {
   const aliases = ['LU1TSB', 'LU1TSB/4RC978', '4RC978'].includes(normalized)
     ? ['LU1TSB', 'LU1TSB/4RC978', '4RC978']
     : [normalized];
-  const groups = await Promise.all(aliases.map(alias => readSubscriptions(alias, cfg)));
+  let groups;
+  try { groups = await Promise.all(aliases.map(alias => readSubscriptions(alias, cfg))); }
+  catch (error) {
+    console.warn('[push] private message notification skipped because subscriptions could not be read');
+    return;
+  }
   const seen = new Set();
   const active = groups.flat().filter(entry => {
     const endpoint = entry?.subscription?.endpoint;
@@ -180,7 +185,10 @@ export async function sendPrivateMessagePush(callsign, item = {}) {
       if (error?.statusCode === 404 || error?.statusCode === 410) failed.add(entry.subscription.endpoint);
     }
   }));
-  if (failed.size) await writeSubscriptions(normalized, active.filter(entry => !failed.has(entry.subscription?.endpoint)), cfg);
+  if (failed.size) {
+    try { await writeSubscriptions(normalized, active.filter(entry => !failed.has(entry.subscription?.endpoint)), cfg); }
+    catch { console.warn('[push] expired private-message subscriptions could not be cleaned up'); }
+  }
 }
 
 export async function sendEqslPush(callsign, item = {}) {
@@ -193,7 +201,12 @@ export async function sendEqslPush(callsign, item = {}) {
   const aliases = ['LU1TSB', 'LU1TSB/4RC978', '4RC978'].includes(callsign.trim().toUpperCase())
     ? ['LU1TSB', 'LU1TSB/4RC978', '4RC978']
     : [callsign.trim().toUpperCase()];
-  const groups = await Promise.all(aliases.map(alias => readSubscriptions(alias, cfg)));
+  let groups;
+  try { groups = await Promise.all(aliases.map(alias => readSubscriptions(alias, cfg))); }
+  catch (error) {
+    console.warn('[push] eQSL notification skipped because subscriptions could not be read');
+    return;
+  }
   const seenEndpoints = new Set();
   const subscriptions = groups.flat().filter(entry => {
     const endpoint = entry?.subscription?.endpoint;
@@ -220,7 +233,10 @@ export async function sendEqslPush(callsign, item = {}) {
       if (error?.statusCode === 404 || error?.statusCode === 410) failed.add(entry.subscription.endpoint);
     }
   }));
-  if (failed.size) await writeSubscriptions(callsign, subscriptions.filter(s => !failed.has(s.subscription?.endpoint)), cfg);
+  if (failed.size) {
+    try { await writeSubscriptions(callsign, subscriptions.filter(s => !failed.has(s.subscription?.endpoint)), cfg); }
+    catch { console.warn('[push] expired eQSL subscriptions could not be cleaned up'); }
+  }
 }
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
