@@ -43,13 +43,19 @@ const config = () => {
   return { blobToken, supabaseUrl, supabaseKey, serviceRoleKey };
 };
 async function resolveIdentity(identityToken, cfg) {
-  if (!/^[0-9a-f-]{36}$/i.test(String(identityToken || ''))) return '';
+  if (!/^[0-9a-f-]{36}$/i.test(String(identityToken || ''))) {
+    console.warn('[push] identity token format rejected');
+    return '';
+  }
   const response = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/resolve_community_callsign', {
     method: 'POST',
     headers: { apikey: cfg.supabaseKey, Authorization: 'Bearer ' + cfg.supabaseKey, 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_token: identityToken }),
   });
-  if (!response.ok) return '';
+  if (!response.ok) {
+    console.error('[push] identity verification request failed', { statusCode: response.status });
+    return '';
+  }
   const value = await response.json();
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
 }
