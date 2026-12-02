@@ -125,16 +125,17 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
 
   const copyCode = async () => {
     if (!pairCode) return;
-    const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(pairCode)}`;
+    const code = pairCode;
+    const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(code)}`;
+    // Invoke the registered Windows protocol synchronously in the click gesture.
+    // Awaiting clipboard access first can cause the browser to block external-app launch.
+    window.location.href = handoffUrl;
+    setStatus('Solicitando a Windows que abra FT8 Bridge con el código cargado…');
     try {
-      await navigator.clipboard.writeText(pairCode);
-      setLaunchUrl(handoffUrl);
-      setStatus('Código copiado. Abriendo FT8 Bridge directamente en el campo de vinculación…');
-      // Windows opens the companion app through the protocol registered by its installer.
-      window.location.href = handoffUrl;
+      await navigator.clipboard.writeText(code);
+      setStatus('Código copiado. Si Windows pregunta, permite abrir LogBook FT8 Bridge.');
     } catch {
-      setLaunchUrl(handoffUrl);
-      setStatus('No se pudo copiar automáticamente. Copia el código y pulsa «Abrir FT8 Bridge».');
+      setStatus('Se solicitó abrir FT8 Bridge. Si no se carga el código, cópialo manualmente desde aquí.');
     }
   };
 
@@ -165,12 +166,12 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-cyan-50 p-3">
           <span className="font-mono text-2xl font-black tracking-[0.18em] text-cyan-950">{pairCode}</span>
           <button type="button" onClick={() => void copyCode()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-cyan-800/30 bg-white px-3 text-xs font-bold text-cyan-900">
-            <Copy className="h-4 w-4" /> Copiar
+            <Copy className="h-4 w-4" /> Copiar y abrir FT8 Bridge
           </button>
           <span className="text-xs text-cyan-900">Vence a las {expiresAt || 'en 10 minutos'} · uso único</span>
         </div>
       )}
-      {launchUrl && <a href={launchUrl} className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-600">Abrir FT8 Bridge</a>}
+      
       <p className="mt-2 text-xs text-slate-300" role="status" aria-live="polite">{status}</p>
       <p className="text-xs leading-5 text-slate-400">Asistencia: <a href="/ft8-bridge" className="font-semibold text-cyan-300 underline">instrucciones de instalación, vinculación y configuración paso a paso</a>.</p>
       </div>
