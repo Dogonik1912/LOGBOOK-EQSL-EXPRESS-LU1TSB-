@@ -346,7 +346,22 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       try {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();
-        if (active) setPushEnabled(Boolean(subscription && Notification.permission === 'granted'));
+        if (!subscription || Notification.permission !== 'granted') {
+          if (active) setPushEnabled(false);
+          return;
+        }
+        const identityToken = localStorage.getItem('community_chat_identity_token') || '';
+        const verifiedCallsign = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+        if (!identityToken || !verifiedCallsign) {
+          if (active) setPushEnabled(false);
+          return;
+        }
+        const response = await fetch('/api/push-subscription', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'status', token: identityToken, callsign: verifiedCallsign, endpoint: subscription.endpoint }),
+        });
+        const result = await response.json();
+        if (active) setPushEnabled(Boolean(response.ok && result?.ok && result?.subscribed));
       } catch { if (active) setPushEnabled(false); }
     };
     void checkPushSubscription();
@@ -387,6 +402,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('No se autorizó el permiso. Revisá los permisos de Android/Chrome.');
       const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(publicKey.length / 4) * 4, '=')), ch => ch.charCodeAt(0));
+      const createdSubscription = !existing;
       const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
       const response = await fetch('/api/push-subscription', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -399,15 +415,21 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
       setPushStatus('Avisos activados: eQSL y mensajes privados.');
     } catch (error) {
-      // No mostrar errores técnicos de suscripción dentro de Ajustes.
-      // Se conserva el detalle en la consola para diagnóstico sin deformar la interfaz.
+      // Keep technical details in server/browser diagnostics, never in the public UI.
       console.error('No se pudo actualizar la suscripción push:', error);
-      setPushStatus('');
+      // A local browser subscription is not proof that the server saved it.
+      // Remove only a subscription created during this failed attempt.
       try {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
-        setPushEnabled(Boolean(subscription && Notification.permission === 'granted'));
-      } catch { setPushEnabled(false); }
+        if (typeof createdSubscription !== 'undefined' && createdSubscription) {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          if (subscription) await subscription.unsubscribe();
+        }
+      } catch (cleanupError) {
+        console.warn('No se pudo limpiar la suscripción local pendiente:', cleanupError);
+      }
+      setPushEnabled(false);
+      setPushStatus('No se pudieron activar los avisos. No quedaron confirmados; podés intentarlo nuevamente.');
     } finally { setPushBusy(false); }
   };
 
