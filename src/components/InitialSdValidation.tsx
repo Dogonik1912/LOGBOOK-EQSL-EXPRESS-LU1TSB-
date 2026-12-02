@@ -616,9 +616,15 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       window.dispatchEvent(new Event('user-profile-updated'));
       if (profileQra.trim()) {
         setProfileQraBusy(true);
-        const { data: qraData, error: qraError } = await supabase.rpc('save_community_profile_qra_operator', { p_callsign: activeCall, p_token: token, p_qra_operator: profileQra.trim().replace(/\s+/g, ' ') });
+        const normalizedQra = profileQra.trim().replace(/\s+/g, ' ');
+        const { data: qraData, error: qraError } = await supabase.rpc('save_community_profile_qra_operator', { p_callsign: activeCall, p_token: token, p_qra_operator: normalizedQra });
         if (qraError || (!qraData?.ok && qraData?.reason !== 'already_set')) throw new Error('El Grid Locator quedó guardado, pero no se pudo guardar el nombre de operador. Podés completarlo más tarde en Perfil del usuario.');
+        localStorage.setItem('radio_license_holder_name', normalizedQra);
       }
+      // Reafirmar la identidad validada después de completar el perfil: evita
+      // que una actualización posterior vuelva a mostrar el alta por faltar
+      // la marca local, aunque el registro del servidor ya exista.
+      await persistIdentity(activeCall, token);
       setProfileAssistant(false);
       if (profileThenInstall) {
         // Tras completar el alta, mostrar el encabezado y destacar allí la instalación.
