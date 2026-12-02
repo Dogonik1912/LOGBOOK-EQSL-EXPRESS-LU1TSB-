@@ -228,27 +228,9 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     let active = true;
     const initialize = async () => {
-      // Fast path: a device already validated keeps its local session and opens
-      // immediately. Server restriction checks continue asynchronously below
-      // through the ready/callsign effect; do not repeat registration on launch.
-      try {
-        const fastCall = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
-        const fastToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
-        const alreadyValidated = localStorage.getItem('logbook_sd_validated') === '1';
-        const installPending = localStorage.getItem('logbook_install_assistant_pending') === '1';
-        if (alreadyValidated && fastCall && fastToken) {
-          if (active) {
-            setCallsign(fastCall);
-            if (installPending) setInstallAssistant(true);
-            setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
-            setReady(true);
-          }
-          return;
-        }
-      } catch (storageError) {
-        console.warn('No se pudo leer la sesión rápida; se intentará recuperar la identidad guardada:', storageError);
-      }
-
+      // Always reconcile localStorage with the durable IndexedDB/cookie backup
+      // before deciding whether this device is registered. A stale fast-path marker
+      // must never bypass a newer identity written during device recovery.
       const savedIdentity = await loadSavedIdentity();
       const savedCall = savedIdentity.callsign;
       let token = savedIdentity.token;
