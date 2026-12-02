@@ -985,6 +985,23 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             </section>
           )}
 
+          {!qraOperatorSaved && isVerifiedCallsign && (
+            <section className="rounded-xl border border-emerald-500/25 bg-slate-950/70 p-3.5 space-y-2" aria-labelledby="qra-operator-title">
+              <h3 id="qra-operator-title" className="text-xs font-bold uppercase tracking-wider text-emerald-300">QRA OPERADOR</h3>
+              <label htmlFor="qra-operator" className="block text-xs text-slate-300">Ingresá tu nombre de operador. Solo podrás aceptarlo una vez y quedará vinculado a tu SD/indicativo verificado.</label>
+              <input id="qra-operator" type="text" maxLength={80} value={qraOperator} onChange={(event) => setQraOperator(event.target.value)} placeholder="Nombre del operador" autoComplete="name" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+              <button type="button" onClick={() => void handleAcceptQraOperator()} disabled={qraOperatorBusy || !qraOperator.trim()} className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">{qraOperatorBusy ? 'Aceptando…' : 'ACEPTAR QRA OPERADOR'}</button>
+              <p className="text-xs text-slate-400">Una vez aceptado, el campo desaparecerá y el QRA quedará visible en tu perfil público. No podrá editarse.</p>
+            </section>
+          )}
+          {qraOperatorSaved && (
+            <section className="rounded-xl border border-emerald-500/25 bg-slate-950/70 p-3.5 space-y-1">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">QRA OPERADOR ACEPTADO</h3>
+              <p className="text-sm font-semibold text-white">{qraOperator}</p>
+              <p className="text-xs text-slate-400">Vinculado permanentemente a tu SD/indicativo.</p>
+            </section>
+          )}
+
           <section className="rounded-xl border border-cyan-500/25 bg-slate-950/70 p-3.5 space-y-3" aria-labelledby="grid-locator-title">
             <div>
               <h3 id="grid-locator-title" className="text-xs font-bold uppercase tracking-wider text-cyan-300">Grid Locator para distancia DX</h3>
@@ -1024,23 +1041,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             {gridSaveStatus && <p role="status" className={`text-xs ${gridSaveStatus.startsWith('Grid Locator guardado') ? 'text-emerald-300' : 'text-amber-300'}`}>{gridSaveStatus}</p>}
             {gridLocator.trim() && isValidMaidenheadLocator(gridLocator) && <p className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm font-bold text-emerald-200">Grid Locator calculado: {gridLocator.toUpperCase()}</p>}
           </section>
-
-          {!qraOperatorSaved && isVerifiedCallsign && (
-            <section className="rounded-xl border border-emerald-500/25 bg-slate-950/70 p-3.5 space-y-2" aria-labelledby="qra-operator-title">
-              <h3 id="qra-operator-title" className="text-xs font-bold uppercase tracking-wider text-emerald-300">QRA OPERADOR</h3>
-              <label htmlFor="qra-operator" className="block text-xs text-slate-300">Ingresá tu nombre de operador. Solo podrás aceptarlo una vez y quedará vinculado a tu SD/indicativo verificado.</label>
-              <input id="qra-operator" type="text" maxLength={80} value={qraOperator} onChange={(event) => setQraOperator(event.target.value)} placeholder="Nombre del operador" autoComplete="name" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
-              <button type="button" onClick={() => void handleAcceptQraOperator()} disabled={qraOperatorBusy || !qraOperator.trim()} className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">{qraOperatorBusy ? 'Aceptando…' : 'ACEPTAR QRA OPERADOR'}</button>
-              <p className="text-xs text-slate-400">Una vez aceptado, el campo desaparecerá y el QRA quedará visible en tu perfil público. No podrá editarse.</p>
-            </section>
-          )}
-          {qraOperatorSaved && (
-            <section className="rounded-xl border border-emerald-500/25 bg-slate-950/70 p-3.5 space-y-1">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">QRA OPERADOR ACEPTADO</h3>
-              <p className="text-sm font-semibold text-white">{qraOperator}</p>
-              <p className="text-xs text-slate-400">Vinculado permanentemente a tu SD/indicativo.</p>
-            </section>
-          )}
 
           <div className="pt-2 border-t border-slate-800">
             <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400">2. Galería de diseños eQSL predeterminados</h3>
