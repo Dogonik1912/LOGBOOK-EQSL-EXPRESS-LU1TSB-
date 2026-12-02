@@ -12,6 +12,7 @@ import { PendingEqslDeliveries } from './components/PendingEqslDeliveries';
 import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
 import { persistProfileContacts } from './services/profileContacts';
 import { Ft8BridgePanel } from './components/Ft8BridgePanel';
+import { Ft8BridgeOnboardingPage } from './components/Ft8BridgeOnboardingPage';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
 import { InitialSdValidation } from './components/InitialSdValidation';
@@ -911,7 +912,7 @@ export default function App() {
     }
   }
 
-  const sharedParams = new URLSearchParams(window.location.search);
+  if (window.location.pathname.replace(/\\/+$/, '') === '/ft8-bridge') return <Ft8BridgeOnboardingPage />;\n  const sharedParams = new URLSearchParams(window.location.search);
   if (sharedParams.has('patent')) return <Suspense fallback={null}><PatentSharePage /></Suspense>;
   if (sharedParams.has('patentDownloaded')) return <Suspense fallback={null}><PatentDownloadedPage /></Suspense>;
   if (!returningAfterReply && (sharedParams.has('e') || sharedParams.has('view_eqsl'))) return <Suspense fallback={null}><EQSLViewErrorBoundary><ReceivedEQSLPage /></EQSLViewErrorBoundary></Suspense>;
