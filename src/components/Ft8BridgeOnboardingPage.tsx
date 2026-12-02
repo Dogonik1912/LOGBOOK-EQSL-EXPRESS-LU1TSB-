@@ -22,6 +22,7 @@ type Verification = {
 export const Ft8BridgeOnboardingPage: React.FC = () => {
   const [step, setStep] = useState(0);
   const [installerReady, setInstallerReady] = useState(false);
+  const [installerStarted, setInstallerStarted] = useState(() => localStorage.getItem('ft8_bridge_installer_started') === '1');
   const [verification, setVerification] = useState<Verification | null>(null);
   const [statusMessage, setStatusMessage] = useState('Comprobando la vinculación con LogBook…');
 
@@ -129,11 +130,14 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
                 <h2 className="text-lg font-bold">{current.title}</h2>
               </div>
               <p className="mt-4 text-sm leading-6 text-slate-300">{current.body}</p>
-              {step === 0 && (installerReady
-                ? <a href="https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-500">
+              {step === 0 && !installerStarted && (installerReady
+                ? <a href="https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe"
+                    onClick={() => { localStorage.setItem('ft8_bridge_installer_started', '1'); setInstallerStarted(true); }}
+                    className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-500">
                     <Download className="h-4 w-4" /> Descargar instalador Windows
                   </a>
                 : <p className="mt-4 text-sm text-slate-400">La descarga del instalador todavía no está disponible.</p>)}
+              {step === 0 && installerStarted && <p className="mt-4 text-sm text-emerald-300">Instalador descargado/iniciado anteriormente. No necesitás volver a instalar FT8 Bridge; continuá con el paso siguiente.</p>}
               {(step === 2 || step === 3) && <a href="/?ft8-bridge=1#ft8-bridge-panel" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-600">Abrir el panel de vinculación de LogBook <ArrowRight className="h-4 w-4" /></a>}
               <div className="mt-6 flex items-center justify-between gap-3">
                 <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 disabled:opacity-40"><ArrowLeft className="h-4 w-4" /> Anterior</button>
