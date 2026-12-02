@@ -126,7 +126,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
     if (!pairCode) return;
     try {
       await navigator.clipboard.writeText(pairCode);
-      setStatus('Código copiado. Pégalo en FT8 Bridge antes de que caduque.');
+      setStatus('¡Código copiado! Ahora cambiá a FT8 Bridge en Windows y pegalo en el campo Código de vinculación. El código vence en 10 minutos y se usa una sola vez.');
     } catch {
       setStatus('No se pudo copiar automáticamente. Selecciona el código y cópialo.');
     }
