@@ -912,7 +912,8 @@ export default function App() {
     }
   }
 
-  if (window.location.pathname.replace(/\\/+$/, '') === '/ft8-bridge') return <Ft8BridgeOnboardingPage />;\n  const sharedParams = new URLSearchParams(window.location.search);
+  if (window.location.pathname.replace(/\/+$/, '') === '/ft8-bridge') return <Ft8BridgeOnboardingPage />;
+  const sharedParams = new URLSearchParams(window.location.search);
   if (sharedParams.has('patent')) return <Suspense fallback={null}><PatentSharePage /></Suspense>;
   if (sharedParams.has('patentDownloaded')) return <Suspense fallback={null}><PatentDownloadedPage /></Suspense>;
   if (!returningAfterReply && (sharedParams.has('e') || sharedParams.has('view_eqsl'))) return <Suspense fallback={null}><EQSLViewErrorBoundary><ReceivedEQSLPage /></EQSLViewErrorBoundary></Suspense>;
