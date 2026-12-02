@@ -1,0 +1,132 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Copy, Link2, RefreshCw, RadioTower } from 'lucide-react';
+import { supabase } from '../services/supabaseClient';
+import type { QSO } from '../types';
+
+interface Ft8BridgePanelProps {
+  onImportQsos: (qsos: QSO[]) => number;
+}
+
+function getLogBookIdentity() {
+  const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+  const identityToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
+  return { callsign, identityToken };
+}
+
+export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) => {
+  const [pairCode, setPairCode] = useState('');
+  const [expiresAt, setExpiresAt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('Preparado para vincular LogBook FT8 Bridge.');
+
+  const createPairCode = async () => {
+    if (!supabase) {
+      setStatus('La conexión segura con el servidor no está configurada.');
+      return;
+    }
+    const { callsign, identityToken } = getLogBookIdentity();
+    if (!callsign || !identityToken) {
+      setStatus('Primero registra y valida tu identidad en el chat de LogBook desde este dispositivo.');
+      return;
+    }
+    setBusy(true);
+    setPairCode('');
+    try {
+      const { data, error } = await supabase.functions.invoke('ft8-bridge-sync', {
+        body: { action: 'create_pair_code', callsign, identityToken },
+      });
+      if (error) throw error;
+      if (!data?.ok || typeof data.code !== 'string') throw new Error(data?.error || 'No se pudo generar el código.');
+      setPairCode(data.code);
+      setExpiresAt(typeof data.expiresAt === 'string' ? new Date(data.expiresAt).toLocaleTimeString() : '');
+      setStatus(`Código de vinculación generado para ${data.callsign}. Úsalo una sola vez en FT8 Bridge.`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Error al generar el código.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pullQsos = useCallback(async () => {
+    if (!supabase) return;
+    const { callsign, identityToken } = getLogBookIdentity();
+    if (!callsign || !identityToken) return;
+    try {
+      const { data, error } = await supabase.functions.invoke('ft8-bridge-sync', {
+        body: { action: 'pull', callsign, identityToken },
+      });
+      if (error) throw error;
+      if (!data?.ok || !Array.isArray(data.records)) throw new Error(data?.error || 'No se pudieron consultar los QSOs FT8.');
+      const qsos = data.records
+        .map((row: { payload?: unknown }) => row?.payload)
+        .filter((item: unknown): item is QSO => Boolean(item && typeof item === 'object'
+          && typeof (item as QSO).id === 'string'
+          && typeof (item as QSO).callsign === 'string'
+          && typeof (item as QSO).date === 'string'
+          && typeof (item as QSO).time === 'string'));
+      const added = onImportQsos(qsos);
+      setStatus(data.truncated
+        ? `Se incorporaron ${added} QSO(s). Hay más de 1.000 registros; se continuará en la próxima actualización.`
+        : `Sincronización recibida: ${added} QSO(s) nuevo(s) desde FT8 Bridge.`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'No se pudo actualizar el libro de guardia.');
+    }
+  }, [onImportQsos]);
+
+  useEffect(() => {
+    void pullQsos();
+    const onResume = () => { void pullQsos(); };
+    const interval = window.setInterval(() => { void pullQsos(); }, 30000);
+    window.addEventListener('logbook-app-resumed', onResume);
+    window.addEventListener('online', onResume);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('logbook-app-resumed', onResume);
+      window.removeEventListener('online', onResume);
+    };
+  }, [pullQsos]);
+
+  const copyCode = async () => {
+    if (!pairCode) return;
+    try {
+      await navigator.clipboard.writeText(pairCode);
+      setStatus('Código copiado. Pégalo en FT8 Bridge antes de que caduque.');
+    } catch {
+      setStatus('No se pudo copiar automáticamente. Selecciona el código y cópialo.');
+    }
+  };
+
+  return (
+    <section className="mb-4 rounded-xl border border-cyan-300/50 bg-white p-4 shadow-sm" aria-labelledby="ft8-bridge-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <RadioTower className="h-5 w-5 text-cyan-700" aria-hidden="true" />
+          <div>
+            <h2 id="ft8-bridge-title" className="font-bold text-slate-900">LogBook FT8 Bridge</h2>
+            <p className="text-xs text-slate-600">Vincula el programa Windows y recibe automáticamente sus QSOs.</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void createPairCode()} disabled={busy}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50">
+            <Link2 className="h-4 w-4" /> Generar código de vinculación
+          </button>
+          <button type="button" onClick={() => void pullQsos()} disabled={busy}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <RefreshCw className="h-4 w-4" /> Actualizar QSOs
+          </button>
+        </div>
+      </div>
+      {pairCode && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-cyan-50 p-3">
+          <span className="font-mono text-2xl font-black tracking-[0.18em] text-cyan-950">{pairCode}</span>
+          <button type="button" onClick={() => void copyCode()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-cyan-800/30 bg-white px-3 text-xs font-bold text-cyan-900">
+            <Copy className="h-4 w-4" /> Copiar
+          </button>
+          <span className="text-xs text-cyan-900">Vence a las {expiresAt || 'en 10 minutos'} · uso único</span>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-slate-600" role="status" aria-live="polite">{status}</p>
+    </section>
+  );
+};
