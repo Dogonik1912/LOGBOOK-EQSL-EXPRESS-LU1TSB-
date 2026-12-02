@@ -340,14 +340,14 @@ export function startAutomaticUiTranslation(): () => void {
       return !(prior && textNode.nodeValue === prior.translated && prior.language === currentLanguage);
     });
     // Work in small batches so large screens do not flood the translation service.
-    const batch = eligible.slice(0, 8);
+    const batch = eligible.slice(0, 20);
     if (batch.length) {
       translationBatchRunning = true;
       void Promise.all(batch.map((textNode) => translateNode(textNode, currentLanguage))).finally(() => {
         translationBatchRunning = false;
         if (eligible.length > batch.length || rescanRequested) {
           rescanRequested = false;
-          window.setTimeout(scan, 180);
+          window.setTimeout(scan, 80);
         }
       });
     }
@@ -367,14 +367,28 @@ export function startAutomaticUiTranslation(): () => void {
   // during React updates and scrolling; rescanning the entire document for them
   // can repeatedly process the page header and cause visual duplication/jank.
   observer = new MutationObserver((records) => {
-    if (!records.some((record) => record.addedNodes.length > 0)) return;
+    let needsScan = false;
+    for (const record of records) {
+      if (record.type === 'characterData') {
+        const textNode = record.target as Text;
+        const internalValue = internalTextWrites.get(textNode);
+        if (internalValue && textNode.nodeValue === internalValue) {
+          internalTextWrites.delete(textNode);
+          continue;
+        }
+        needsScan = true;
+        continue;
+      }
+      if (record.type === 'childList' && record.addedNodes.length > 0) needsScan = true;
+    }
+    if (!needsScan) return;
     if (scanTimer !== null) window.clearTimeout(scanTimer);
     scanTimer = window.setTimeout(() => {
       scanTimer = null;
       scan();
-    }, 160);
+    }, 80);
   });
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true });
   window.addEventListener('user-profile-updated', changeLanguage);
   window.addEventListener('storage', changeLanguage);
   return () => {
