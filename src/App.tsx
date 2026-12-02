@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { QSO, DEFAULT_CALLSIGN } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -11,6 +11,7 @@ import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
 import { PendingEqslDeliveries } from './components/PendingEqslDeliveries';
 import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
 import { persistProfileContacts } from './services/profileContacts';
+import { Ft8BridgePanel } from './components/Ft8BridgePanel';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
 import { InitialSdValidation } from './components/InitialSdValidation';
@@ -459,7 +460,7 @@ function MainApp() {
   }, []);
 
   // Guardar QSOs en localStorage cada vez que cambien
-  const handleSaveQsos = (newQsos: QSO[]) => {
+  const handleSaveQsos = useCallback((newQsos: QSO[]) => {
     setQsos(newQsos);
     const serialized = JSON.stringify(newQsos);
     try {
@@ -471,7 +472,26 @@ function MainApp() {
     void saveQsoBackup(newQsos).catch((error) => {
       console.error('No se pudo guardar la segunda copia local de QSO:', error);
     });
-  };
+  }, []);
+
+  const handleImportBridgeQsos = useCallback((incoming: QSO[]) => {
+    const keyOf = (q: QSO) => [
+      String(q.callsign || '').trim().toUpperCase(), q.date, q.time,
+      String(q.band || '').trim().toUpperCase(),
+      String(q.frequency || '').trim().replace(',', '.'),
+      String(q.mode || '').trim().toUpperCase(),
+      String(q.stationCallsign || '').trim().toUpperCase(),
+    ].join('|');
+    const known = new Set(qsos.map(keyOf));
+    const added = incoming.filter((q) => {
+      const key = keyOf(q);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    if (added.length) handleSaveQsos([...qsos, ...added]);
+    return added.length;
+  }, [qsos, handleSaveQsos]);
 
   const handleAddQSO = (qso: QSO, openEQSL = true, publishSpot = true, allowDuplicate = false) => {
     // Evitar duplicados al guardar una respuesta eQSL de un QSO que ya estaba cargado.
@@ -761,6 +781,8 @@ function MainApp() {
             onOpenReply={handleOpenReplyForQSO}
           /></DeferredMount>
         </NewQSOForm></DeferredMount>
+
+        <Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <DeferredMount><EQSLMailbox /></DeferredMount>
