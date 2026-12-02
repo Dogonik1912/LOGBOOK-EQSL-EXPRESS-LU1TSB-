@@ -771,6 +771,26 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 pt-4">
+          <section className="rounded-xl border border-sky-500/25 bg-slate-950/70 p-3.5 space-y-3" aria-labelledby="profile-photo-title">
+            <div>
+              <h3 id="profile-photo-title" className="text-xs font-bold uppercase tracking-wider text-sky-300">Foto de perfil</h3>
+              <p className="mt-1 text-[11px] text-slate-400">Elegí una imagen de la galería de tu dispositivo. La foto se guarda en este dispositivo.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-sky-500/40 bg-slate-800 flex items-center justify-center">
+                {profilePhoto ? <img src={profilePhoto} alt="Foto de perfil" className="h-full w-full object-cover" /> : <Camera className="h-8 w-8 text-slate-500" />}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input ref={profilePhotoInputRef} type="file" accept="image/*" onChange={handleProfilePhotoUpload} className="hidden" />
+                <button type="button" onClick={() => profilePhotoInputRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
+                  <ImageIcon className="h-3.5 w-3.5" /> {profilePhoto ? 'Cambiar foto' : 'Subir foto de galería'}
+                </button>
+                {profilePhoto && <button type="button" onClick={handleRemoveProfilePhoto} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 px-3 py-2 text-xs text-rose-300 hover:bg-rose-950/40"><Trash2 className="h-3.5 w-3.5" /> Quitar</button>}
+              </div>
+            </div>
+          </section>
+
+
           <section className="rounded-xl border border-sky-400/40 bg-sky-950/30 p-3.5 space-y-2" aria-labelledby="open-own-public-profile">
             <div>
               <h3 id="open-own-public-profile" className="text-sm font-black text-sky-200">Perfil público</h3>
@@ -936,25 +956,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               <p className="text-xs text-slate-400">Vinculado permanentemente a tu SD/indicativo.</p>
             </section>
           )}
-
-          <section className="rounded-xl border border-sky-500/25 bg-slate-950/70 p-3.5 space-y-3" aria-labelledby="profile-photo-title">
-            <div>
-              <h3 id="profile-photo-title" className="text-xs font-bold uppercase tracking-wider text-sky-300">Foto de perfil</h3>
-              <p className="mt-1 text-[11px] text-slate-400">Elegí una imagen de la galería de tu dispositivo. La foto se guarda en este dispositivo.</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-sky-500/40 bg-slate-800 flex items-center justify-center">
-                {profilePhoto ? <img src={profilePhoto} alt="Foto de perfil" className="h-full w-full object-cover" /> : <Camera className="h-8 w-8 text-slate-500" />}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <input ref={profilePhotoInputRef} type="file" accept="image/*" onChange={handleProfilePhotoUpload} className="hidden" />
-                <button type="button" onClick={() => profilePhotoInputRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
-                  <ImageIcon className="h-3.5 w-3.5" /> {profilePhoto ? 'Cambiar foto' : 'Subir foto de galería'}
-                </button>
-                {profilePhoto && <button type="button" onClick={handleRemoveProfilePhoto} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/25 px-3 py-2 text-xs text-rose-300 hover:bg-rose-950/40"><Trash2 className="h-3.5 w-3.5" /> Quitar</button>}
-              </div>
-            </div>
-          </section>
 
           <section className="py-2 border-y border-slate-800" aria-labelledby="eqsl-alert-settings">
             <div className="flex items-center justify-between gap-3 min-h-10">
