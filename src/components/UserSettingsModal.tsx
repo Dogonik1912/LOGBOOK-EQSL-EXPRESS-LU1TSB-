@@ -67,6 +67,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushStatus, setPushStatus] = useState('');
   const [pushRecoveryHelp, setPushRecoveryHelp] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [gridSaveBusy, setGridSaveBusy] = useState(false);
   const [gridSaveStatus, setGridSaveStatus] = useState('');
   const [callsignSaveBusy, setCallsignSaveBusy] = useState(false);
@@ -809,31 +810,51 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 pt-4">
-          <section className="flex items-center justify-between gap-4 rounded-xl border border-emerald-500/35 bg-slate-950/80 p-3.5" aria-label="Avisos push">
-            <div className="min-w-0">
-              <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">Avisos push</h3>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-300">Recibir avisos de eQSL y mensajes privados, incluso con LogBook cerrada.</p>
-              {pushStatus && <p role="status" className="mt-1 text-[11px] text-amber-300">{pushStatus}</p>}
-              {pushRecoveryHelp && (
-                <div className="mt-2 space-y-2 rounded-lg border border-amber-500/30 bg-amber-950/25 p-2.5">
-                  <p className="text-[11px] font-bold text-amber-200">Cómo solucionarlo en Android</p>
-                  <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-slate-200">
-                    <li>En Chrome, tocá ⋮ y entrá en Configuración.</li>
-                    <li>Abrí Configuración de sitios → Notificaciones.</li>
-                    <li>Permití las notificaciones para LogBook. Si figura bloqueada, cambiala a Permitir.</li>
-                    <li>Volvé a LogBook y tocá el interruptor para reintentar.</li>
-                  </ol>
-                  <button type="button" onClick={() => void togglePushNotifications()} disabled={pushBusy} className="w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-slate-950 disabled:opacity-50">
-                    {pushBusy ? 'Comprobando…' : 'REINTENTAR ACTIVACIÓN'}
-                  </button>
-                  <p className="text-[10px] leading-relaxed text-slate-400">Si vuelve a fallar, no quedará marcado como activado. El error se registra para diagnóstico sin mostrar datos privados.</p>
-                </div>
-              )}
-            </div>
-            <button type="button" role="switch" aria-checked={pushEnabled} aria-label={pushEnabled ? 'Desactivar avisos push' : 'Activar avisos push'} onClick={() => void togglePushNotifications()} disabled={pushBusy} className={'relative box-border flex-none !m-0 !min-w-0 !p-0 h-8 w-16 min-h-8 max-h-8 overflow-hidden rounded-full border-2 transition-colors disabled:opacity-60 ' + (pushEnabled ? 'border-emerald-300 bg-emerald-600' : 'border-rose-300 bg-rose-600')}>
-              <span className={'pointer-events-none absolute left-0.5 top-0.5 h-6 w-6 max-h-6 max-w-6 rounded-full bg-white shadow-md transition-transform ' + (pushEnabled ? 'translate-x-9' : 'translate-x-0')} />
-              <span className="sr-only">{pushBusy ? 'Guardando' : pushEnabled ? 'Activados' : 'Desactivados'}</span>
+          <section className="overflow-hidden rounded-xl border border-emerald-500/40 bg-slate-950/80" aria-labelledby="app-permissions-title">
+            <button
+              type="button"
+              id="app-permissions-title"
+              onClick={() => setPermissionsOpen((open) => !open)}
+              aria-expanded={permissionsOpen}
+              aria-controls="app-permissions-panel"
+              className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors hover:bg-emerald-950/30 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-black uppercase tracking-wider text-emerald-300">Permisos de la app</span>
+                <span className="mt-1 block text-[11px] leading-relaxed text-slate-300">Administrá notificaciones y los permisos necesarios para usar LogBook.</span>
+              </span>
+              <ChevronDown className={'h-5 w-5 shrink-0 text-emerald-300 transition-transform ' + (permissionsOpen ? 'rotate-180' : '')} />
             </button>
+            {permissionsOpen && (
+              <div id="app-permissions-panel" className="space-y-3 border-t border-emerald-500/20 p-3.5">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">Notificaciones push</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">Recibir avisos de eQSL y mensajes privados, incluso con LogBook cerrada.</p>
+                    {pushStatus && <p role="status" className="mt-1 text-[11px] text-amber-300">{pushStatus}</p>}
+                    {pushRecoveryHelp && (
+                      <div className="mt-2 space-y-2 rounded-lg border border-amber-500/30 bg-amber-950/25 p-2.5">
+                        <p className="text-[11px] font-bold text-amber-200">Cómo solucionarlo en Android</p>
+                        <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-relaxed text-slate-200">
+                          <li>En Chrome, tocá ⋮ y entrá en Configuración.</li>
+                          <li>Abrí Configuración de sitios → Notificaciones.</li>
+                          <li>Permití las notificaciones para LogBook. Si figura bloqueada, cambiala a Permitir.</li>
+                          <li>Volvé a LogBook y tocá el interruptor para reintentar.</li>
+                        </ol>
+                        <button type="button" onClick={() => void togglePushNotifications()} disabled={pushBusy} className="w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-slate-950 disabled:opacity-50">
+                          {pushBusy ? 'Comprobando…' : 'REINTENTAR ACTIVACIÓN'}
+                        </button>
+                        <p className="text-[10px] leading-relaxed text-slate-400">Si vuelve a fallar, no quedará marcado como activado. El error se registra para diagnóstico sin mostrar datos privados.</p>
+                      </div>
+                    )}
+                  </div>
+                  <button type="button" role="switch" aria-checked={pushEnabled} aria-label={pushEnabled ? 'Desactivar avisos push' : 'Activar avisos push'} onClick={() => void togglePushNotifications()} disabled={pushBusy} className={'relative box-border flex-none !m-0 !min-w-0 !p-0 h-8 w-16 min-h-8 max-h-8 overflow-hidden rounded-full border-2 transition-colors disabled:opacity-60 ' + (pushEnabled ? 'border-emerald-300 bg-emerald-600' : 'border-rose-300 bg-rose-600')}>
+                    <span className={'pointer-events-none absolute left-0.5 top-0.5 h-6 w-6 max-h-6 max-w-6 rounded-full bg-white shadow-md transition-transform ' + (pushEnabled ? 'translate-x-9' : 'translate-x-0')} />
+                    <span className="sr-only">{pushBusy ? 'Guardando' : pushEnabled ? 'Activados' : 'Desactivados'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
           <section className="rounded-xl border border-sky-500/25 bg-slate-950/70 p-3.5 space-y-3" aria-labelledby="profile-photo-title">
             <div>
