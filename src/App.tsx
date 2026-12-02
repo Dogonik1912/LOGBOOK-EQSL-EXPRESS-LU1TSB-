@@ -14,7 +14,7 @@ import { persistProfileContacts } from './services/profileContacts';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
 import { InitialSdValidation } from './components/InitialSdValidation';
-import { UserPublicProfile } from './components/UserPublicProfile';
+import { UserPublicProfile, openUserProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
 import { LogBookAssistant } from './components/LogBookAssistant';
@@ -697,7 +697,7 @@ function MainApp() {
             </header>
             <div className="max-h-[65vh] overflow-y-auto p-3">
               {visibleOnlineOperators.length ? <ul className="space-y-2">{visibleOnlineOperators.map((user) => <li key={user.callsign} className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-800 px-3 py-2">
-                <span className="font-mono font-bold">{user.callsign}</span><span className={user.room === '11m' ? 'rounded-full bg-emerald-900 px-2 py-1 text-[10px] font-bold text-emerald-200' : 'rounded-full bg-sky-900 px-2 py-1 text-[10px] font-bold text-sky-200'}>{user.room === '11m' ? '11 METROS' : 'RADIOAFICIONADO'}</span>
+                <button type="button" onClick={() => { setOnlineRosterOpen(false); openUserProfile(user.callsign); }} className="cursor-pointer font-mono font-bold underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-400 rounded-sm" aria-label={'Ver perfil público de '+user.callsign} title={'Ver perfil público de '+user.callsign}>{user.callsign}</button><span className={user.room === '11m' ? 'rounded-full bg-emerald-900 px-2 py-1 text-[10px] font-bold text-emerald-200' : 'rounded-full bg-sky-900 px-2 py-1 text-[10px] font-bold text-sky-200'}>{user.room === '11m' ? '11 METROS' : 'RADIOAFICIONADO'}</span>
               </li>)}</ul> : <p className="py-8 text-center text-sm text-slate-300">{onlineIdentityTypesReady ? 'No hay usuarios conectados en este momento.' : 'Cargando las identidades de esta cuenta…'}</p>}
             </div>
           </section>
