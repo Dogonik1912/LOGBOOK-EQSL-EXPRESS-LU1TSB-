@@ -621,8 +621,11 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       }
       setProfileAssistant(false);
       if (profileThenInstall) {
-        try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El acceso a la app no depende de este indicador. */ }
-        setInstallAssistant(true);
+        // Tras completar el alta, mostrar el encabezado y destacar allí la instalación.
+        try { localStorage.setItem('logbook_install_header_hint', '1'); } catch { /* La instalación sigue siendo opcional. */ }
+        window.dispatchEvent(new Event('logbook-install-hint'));
+        setInstallAssistant(false);
+        setProfileThenInstall(false);
       } else {
         const holderName = (localStorage.getItem('radio_license_holder_name') || profileQra || '').trim();
         setWelcome({ callsign: activeCall, name: holderName, language: getRecipientLanguage(undefined, activeCall) });
