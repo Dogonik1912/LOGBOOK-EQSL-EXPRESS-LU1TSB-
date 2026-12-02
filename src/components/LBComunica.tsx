@@ -2015,9 +2015,15 @@ export const LBComunica: React.FC = () => {
     } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo aplicar la moderación.'); }
   };
 
+  const openParticipantProfile = (callsign:string) => {
+    const target=String(callsign||'').trim().toUpperCase();
+    if(target) window.dispatchEvent(new CustomEvent('open-user-profile',{detail:{callsign:target}}));
+  };
+
   const renderParticipant = (participant:Participant) => (
     <div key={participant.callsign} className="relative inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-bold">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>{participant.callsign}
+      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>
+      <button type="button" onClick={()=>openParticipantProfile(participant.callsign)} className="cursor-pointer rounded-sm underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label={'Ver perfil público de '+participant.callsign} title={'Ver perfil público de '+participant.callsign}>{participant.callsign}</button>
       {roomTxAdmin && participant.callsign.toUpperCase()!==activeCallsign.toUpperCase() && <details className="relative">
         <summary className="cursor-pointer list-none rounded px-1 text-sm leading-none" aria-label={'Administrar '+participant.callsign}>⋮</summary>
         <div className="absolute left-0 top-full z-50 mt-1 flex min-w-40 flex-col gap-1 rounded-lg border border-slate-600 bg-slate-950 p-2 text-left text-[10px] text-white shadow-xl">
@@ -2081,7 +2087,7 @@ export const LBComunica: React.FC = () => {
                   </div>
                   {participants.some(participant=>participant.status==='Transmitiendo') && <div role="status" aria-live="polite" className={'order-0 md:col-span-2 flex w-full flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-left '+(panelLight?'border-red-300 bg-red-50 text-red-950':'border-red-400/40 bg-red-950/50 text-red-100')}>
                     <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500"/>EN EL AIRE</span>
-                    {participants.filter(participant=>participant.status==='Transmitiendo').map(participant=><span key={'tx-'+participant.callsign} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-black/5 px-2.5 py-1 text-xs font-extrabold"><span aria-label="Bandera del país">{flagForCallsign(participant.callsign,undefined,isElevenMeters)}</span><span>{participant.callsign}</span></span>)}
+                    {participants.filter(participant=>participant.status==='Transmitiendo').map(participant=><span key={'tx-'+participant.callsign} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-black/5 px-2.5 py-1 text-xs font-extrabold"><span aria-label="Bandera del país">{flagForCallsign(participant.callsign,undefined,isElevenMeters)}</span><button type="button" onClick={()=>openParticipantProfile(participant.callsign)} className="cursor-pointer underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label={'Ver perfil público de '+participant.callsign} title={'Ver perfil público de '+participant.callsign}>{participant.callsign}</button></span>)}
                   </div>}
                   <div className="order-1 md:col-span-2 md:grid md:grid-cols-[minmax(0,1fr)_minmax(220px,.85fr)] md:items-center md:gap-3 w-full rounded-xl border-2 border-amber-200 bg-[linear-gradient(145deg,#d6bd7b_0%,#a98543_38%,#d0b36d_72%,#80602f_100%)] p-2.5 shadow-[inset_0_1px_5px_#fff8,0_5px_14px_#0009] sm:p-3">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-black/20 md:col-span-2 bg-black/10 px-2 py-1.5">
