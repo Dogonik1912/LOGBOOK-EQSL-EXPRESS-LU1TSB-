@@ -399,7 +399,15 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
       setPushStatus('Avisos activados: eQSL y mensajes privados.');
     } catch (error) {
-      setPushStatus(error instanceof Error ? error.message : 'No se pudo cambiar la configuración de notificaciones.');
+      // No mostrar errores técnicos de suscripción dentro de Ajustes.
+      // Se conserva el detalle en la consola para diagnóstico sin deformar la interfaz.
+      console.error('No se pudo actualizar la suscripción push:', error);
+      setPushStatus('');
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        setPushEnabled(Boolean(subscription && Notification.permission === 'granted'));
+      } catch { setPushEnabled(false); }
     } finally { setPushBusy(false); }
   };
 
@@ -779,8 +787,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               <p className="mt-1 text-[11px] leading-relaxed text-slate-300">Recibir avisos de eQSL y mensajes privados, incluso con LogBook cerrada.</p>
               {pushStatus && <p role="status" className="mt-1 text-[11px] text-amber-300">{pushStatus}</p>}
             </div>
-            <button type="button" role="switch" aria-checked={pushEnabled} aria-label={pushEnabled ? 'Desactivar avisos push' : 'Activar avisos push'} onClick={() => void togglePushNotifications()} disabled={pushBusy} className={'relative h-8 w-16 shrink-0 rounded-full border-2 transition-colors disabled:opacity-60 ' + (pushEnabled ? 'border-emerald-300 bg-emerald-600' : 'border-rose-300 bg-rose-600')}>
-              <span className={'absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-md transition-transform ' + (pushEnabled ? 'translate-x-8' : 'translate-x-0.5')} />
+            <button type="button" role="switch" aria-checked={pushEnabled} aria-label={pushEnabled ? 'Desactivar avisos push' : 'Activar avisos push'} onClick={() => void togglePushNotifications()} disabled={pushBusy} className={'relative box-border flex-none !m-0 !min-w-0 !p-0 h-8 w-16 min-h-8 max-h-8 overflow-hidden rounded-full border-2 transition-colors disabled:opacity-60 ' + (pushEnabled ? 'border-emerald-300 bg-emerald-600' : 'border-rose-300 bg-rose-600')}>
+              <span className={'pointer-events-none absolute left-0.5 top-0.5 h-6 w-6 max-h-6 max-w-6 rounded-full bg-white shadow-md transition-transform ' + (pushEnabled ? 'translate-x-9' : 'translate-x-0')} />
               <span className="sr-only">{pushBusy ? 'Guardando' : pushEnabled ? 'Activados' : 'Desactivados'}</span>
             </button>
           </section>
