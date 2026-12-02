@@ -475,12 +475,13 @@ function MainApp() {
   }, []);
 
   const handleImportBridgeQsos = useCallback((incoming: QSO[]) => {
+    const defaultStation = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
     const keyOf = (q: QSO) => [
       String(q.callsign || '').trim().toUpperCase(), q.date, q.time,
       String(q.band || '').trim().toUpperCase(),
       String(q.frequency || '').trim().replace(',', '.'),
       String(q.mode || '').trim().toUpperCase(),
-      String(q.stationCallsign || '').trim().toUpperCase(),
+      String(q.stationCallsign || defaultStation).trim().toUpperCase(),
     ].join('|');
     const known = new Set(qsos.map(keyOf));
     const added = incoming.filter((q) => {
