@@ -758,8 +758,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               <Settings className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Perfil del usuario</h2>
-              <p className="text-xs text-slate-400">Tu identidad de radio y preferencias de eQSL</p>
+              <h2 className="text-lg font-bold text-white">Configuración</h2>
+              <p className="text-xs text-slate-400">Preferencias y datos de tu cuenta</p>
             </div>
           </div>
           <button
@@ -771,6 +771,13 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 pt-4">
+          <section className="rounded-xl border border-sky-400/40 bg-sky-950/30 p-3.5 space-y-2" aria-labelledby="open-own-public-profile">
+            <div>
+              <h3 id="open-own-public-profile" className="text-sm font-black text-sky-200">Perfil público</h3>
+              <p className="mt-1 text-xs text-slate-300">Abrí tu ficha tal como la ven los demás usuarios al tocar tu indicativo.</p>
+            </div>
+            <button type="button" onClick={() => { const ownCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || callsign).trim().toUpperCase(); if (ownCallsign.length >= 3) window.dispatchEvent(new CustomEvent('open-user-profile', { detail: { callsign: ownCallsign } })); }} className="w-full rounded-lg bg-sky-600 px-3 py-2.5 text-sm font-black text-white hover:bg-sky-500">VER MI PERFIL PÚBLICO</button>
+          </section>
           {/* Los usuarios con SD verificada usan la identidad registrada automáticamente. */}
           {!isVerifiedCallsign && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -949,51 +956,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             </div>
           </section>
 
-          <section className="py-3 border-y border-slate-800" aria-labelledby="weekly-history-title">
-            <div className="overflow-hidden rounded-xl border border-violet-500/40 bg-slate-950/60">
-              <button
-                type="button"
-                id="weekly-history-title"
-                onClick={() => setWeeklyHistoryOpen((open) => !open)}
-                aria-expanded={weeklyHistoryOpen}
-                aria-controls="weekly-history-panel"
-                className="flex w-full items-center gap-3 bg-violet-700 px-3.5 py-3 text-left text-white transition-colors hover:bg-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-300"
-              >
-                <Trophy className="h-5 w-5 shrink-0" />
-                <span className="flex-1 text-sm font-extrabold uppercase tracking-wide">DX SEMANAL HISTORICO</span>
-                <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${weeklyHistoryOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {weeklyHistoryOpen && (
-                <div id="weekly-history-panel" className="space-y-3 p-3.5">
-                  {weeklyHistoryLoading && <p className="text-xs text-slate-400">Cargando histórico…</p>}
-                  {!weeklyHistoryLoading && weeklyHistoryError && <p role="status" className="text-xs text-amber-300">{weeklyHistoryError}</p>}
-                  {!weeklyHistoryLoading && !weeklyHistoryError && weeklyHistory.length === 0 && <p className="text-xs text-slate-400">Sin datos verificados disponibles por el momento.</p>}
-                  {!weeklyHistoryLoading && weeklyHistory.length > 0 && (
-                    <div className="max-h-64 space-y-2 overflow-y-auto">
-                      {weeklyHistory.map((entry) => (
-                        <article key={entry.week_start} className="rounded-lg border border-slate-700 bg-slate-900/80 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-violet-300">Semana del {entry.week_start}</span>
-                            <span className="text-xs font-bold text-amber-300">♥ {entry.votes} votos</span>
-                          </div>
-                          <p className="mt-1 break-words font-mono text-sm font-bold text-white">{entry.callsign} ↔ {entry.station_callsign}</p>
-                          <p className="mt-1 text-xs text-slate-300">{entry.frequency} MHz · {entry.band} · {entry.mode || 'Modo no indicado'}</p>
-                          <p className="mt-1 text-[11px] text-slate-400">QSO: {entry.qso_date} · {String(entry.qso_time || '').slice(0, 5)} UTC</p>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setWeeklyHistoryOpen(false)}
-                    className="w-full rounded-lg border border-violet-400/50 bg-slate-800 px-3 py-2 text-sm font-bold text-violet-200 transition-colors hover:bg-slate-700"
-                  >
-                    Cerrar
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
           <section className="py-2 border-y border-slate-800" aria-labelledby="eqsl-alert-settings">
             <div className="flex items-center justify-between gap-3 min-h-10">
               <label htmlFor="eqsl-push-toggle" className="text-sm font-semibold text-white">Notificaciones push de eQSL</label>
@@ -1091,32 +1053,50 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               </button>
             )}
           </div>
-          <section className="pt-3 border-t border-slate-800 space-y-3" aria-labelledby="community-areas-title">
-            <div>
-              <h3 id="community-areas-title" className="text-xs font-bold uppercase tracking-wider text-emerald-300">Comunidad</h3>
-              <p className="text-[11px] text-slate-500 mt-1">Accesos previstos para las actividades de la comunidad. La publicación compartida y la moderación deben habilitarse con el backend correspondiente.</p>
-            </div>
-            <div className="rounded-xl border border-amber-500/25 bg-slate-950/60 overflow-hidden">
-              <button type="button" onClick={() => setCommunitySection(communitySection === 'competitions' ? null : 'competitions')} aria-expanded={communitySection === 'competitions'} className="w-full flex items-center gap-3 p-3.5 text-left">
-                <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
-                <span className="flex-1">
-                  <span className="block text-sm font-bold text-amber-200">Competiciones</span>
-                  <span className="block text-[11px] text-slate-400 mt-0.5">Bases y concursos zonales, regionales, nacionales e internacionales.</span>
-                </span>
-                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${communitySection === 'competitions' ? 'rotate-180' : ''}`} />
+          <section className="py-3 border-y border-slate-800" aria-labelledby="weekly-history-title">
+            <div className="overflow-hidden rounded-xl border border-violet-500/40 bg-slate-950/60">
+              <button
+                type="button"
+                id="weekly-history-title"
+                onClick={() => setWeeklyHistoryOpen((open) => !open)}
+                aria-expanded={weeklyHistoryOpen}
+                aria-controls="weekly-history-panel"
+                className="flex w-full items-center gap-3 bg-violet-700 px-3.5 py-3 text-left text-white transition-colors hover:bg-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-300"
+              >
+                <Trophy className="h-5 w-5 shrink-0" />
+                <span className="flex-1 text-sm font-extrabold uppercase tracking-wide">DX SEMANAL HISTORICO</span>
+                <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${weeklyHistoryOpen ? 'rotate-180' : ''}`} />
               </button>
-              {communitySection === 'competitions' && <div className="px-3.5 pb-3.5 space-y-2 text-xs text-slate-300">
-                <p>El apartado reunirá las bases de las competiciones y publicaciones de los radioaficionados.</p>
-                <div className="flex flex-wrap gap-2 text-[11px]">
-                  <span className="rounded-full bg-slate-800 px-2 py-1">Zonales</span>
-                  <span className="rounded-full bg-slate-800 px-2 py-1">Regionales</span>
-                  <span className="rounded-full bg-slate-800 px-2 py-1">Nacionales</span>
-                  <span className="rounded-full bg-slate-800 px-2 py-1">Internacionales</span>
+              {weeklyHistoryOpen && (
+                <div id="weekly-history-panel" className="space-y-3 p-3.5">
+                  {weeklyHistoryLoading && <p className="text-xs text-slate-400">Cargando histórico…</p>}
+                  {!weeklyHistoryLoading && weeklyHistoryError && <p role="status" className="text-xs text-amber-300">{weeklyHistoryError}</p>}
+                  {!weeklyHistoryLoading && !weeklyHistoryError && weeklyHistory.length === 0 && <p className="text-xs text-slate-400">Sin datos verificados disponibles por el momento.</p>}
+                  {!weeklyHistoryLoading && weeklyHistory.length > 0 && (
+                    <div className="max-h-64 space-y-2 overflow-y-auto">
+                      {weeklyHistory.map((entry) => (
+                        <article key={entry.week_start} className="rounded-lg border border-slate-700 bg-slate-900/80 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-violet-300">Semana del {entry.week_start}</span>
+                            <span className="text-xs font-bold text-amber-300">♥ {entry.votes} votos</span>
+                          </div>
+                          <p className="mt-1 break-words font-mono text-sm font-bold text-white">{entry.callsign} ↔ {entry.station_callsign}</p>
+                          <p className="mt-1 text-xs text-slate-300">{entry.frequency} MHz · {entry.band} · {entry.mode || 'Modo no indicado'}</p>
+                          <p className="mt-1 text-[11px] text-slate-400">QSO: {entry.qso_date} · {String(entry.qso_time || '').slice(0, 5)} UTC</p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setWeeklyHistoryOpen(false)}
+                    className="w-full rounded-lg border border-violet-400/50 bg-slate-800 px-3 py-2 text-sm font-bold text-violet-200 transition-colors hover:bg-slate-700"
+                  >
+                    Cerrar
+                  </button>
                 </div>
-                <p className="text-amber-300">Publicación compartida y borrado exclusivo del administrador: pendientes de implementar y probar.</p>
-              </div>}
+              )}
             </div>
-
           </section>
 
           <section className="px-1 py-2 border-t border-slate-700" aria-label="Contacto">
