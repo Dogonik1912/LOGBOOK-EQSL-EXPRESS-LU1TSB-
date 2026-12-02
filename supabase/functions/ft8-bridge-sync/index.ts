@@ -122,13 +122,17 @@ Deno.serve(async (req: Request) => {
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
     if (token.length < 40) return json({ ok: false, error: "missing_device_token" }, 401);
-    const { data, error } = await db.from("ft8_bridge_devices")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("token_hash", await sha256(token)).is("revoked_at", null)
-      .select("id").maybeSingle();
-    if (error) return json({ ok: false, error: "device_revoke_failed" }, 500);
-    if (!data) return json({ ok: false, error: "device_not_authorized" }, 401);
-    return json({ ok: true, revoked: true });
+    const tokenHash = await sha256(token);
+    const { data: device, error: lookupError } = await db.from("ft8_bridge_devices")
+      .select("id,revoked_at").eq("token_hash", tokenHash).maybeSingle();
+    if (lookupError) return json({ ok: false, error: "device_lookup_failed" }, 500);
+    if (!device) return json({ ok: false, error: "device_not_authorized" }, 401);
+    if (!device.revoked_at) {
+      const { error: revokeError } = await db.from("ft8_bridge_devices")
+        .update({ revoked_at: new Date().toISOString() }).eq("id", device.id).is("revoked_at", null);
+      if (revokeError) return json({ ok: false, error: "device_revoke_failed" }, 500);
+    }
+    return json({ ok: true, revoked: true, alreadyRevoked: Boolean(device.revoked_at) });
   }
 
   if (action === "status" || action === "revoke_devices") {
