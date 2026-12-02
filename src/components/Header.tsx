@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Settings, MessageCircle, Download, Smartphone, Share2, Copy, ChevronDown, Thermometer, Droplets, CloudSun, CloudRain, Sun, Cloud, CloudLightning, Snowflake, LoaderCircle, Compass, X, RefreshCw, Bell } from 'lucide-react';
+import { Settings, MessageCircle, Download, Smartphone, Share2, Copy, ChevronDown, Thermometer, Droplets, CloudSun, CloudRain, Sun, Cloud, CloudLightning, Snowflake, LoaderCircle, Compass, X, RefreshCw } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 import { detectBrowserLanguage, getLocalizedShareText, normalizeLanguage, resolveShareLanguage, type AppLanguage } from '../services/appLanguage';
 import { ShareLanguageSelector } from './ShareLanguageSelector';
@@ -352,9 +352,6 @@ export const Header: React.FC<HeaderProps> = ({
   const [isInstalled, setIsInstalled] = useState(false);
   const [showInstallHint, setShowInstallHint] = useState(false);
   const [showProfileSetupHint, setShowProfileSetupHint] = useState(false);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushStatus, setPushStatus] = useState('');
   const [appUserCount, setAppUserCount] = useState<number | null>(null);
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
@@ -534,73 +531,6 @@ export const Header: React.FC<HeaderProps> = ({
   };
   const [headerImage, setHeaderImage] = useState(() => readHeaderImage());
   const [appIcon, setAppIcon] = useState(() => localStorage.getItem('app_icon_image') || '');
-
-  useEffect(() => {
-    let active = true;
-    const checkPushSubscription = async () => {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-        if (active) setPushEnabled(false);
-        return;
-      }
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
-        if (active) setPushEnabled(Boolean(subscription && Notification.permission === 'granted'));
-      } catch { if (active) setPushEnabled(false); }
-    };
-    void checkPushSubscription();
-    const onIdentityChanged = () => { void checkPushSubscription(); };
-    window.addEventListener('community-active-identity-changed', onIdentityChanged);
-    return () => { active = false; window.removeEventListener('community-active-identity-changed', onIdentityChanged); };
-  }, []);
-
-  const togglePushNotifications = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    setPushStatus('');
-    try {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) throw new Error('Este navegador no admite notificaciones push.');
-      const identityToken = localStorage.getItem('community_chat_identity_token') || '';
-      const verifiedCallsign = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
-      if (!identityToken || !verifiedCallsign) throw new Error('Primero verificá tu señal distintiva en este dispositivo.');
-      const registration = await navigator.serviceWorker.ready;
-      const existing = await registration.pushManager.getSubscription();
-      if (pushEnabled) {
-        if (existing) {
-          const response = await fetch('/api/push-subscription', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'unsubscribe', token: identityToken, callsign: verifiedCallsign, endpoint: existing.endpoint }),
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || 'No se pudo desactivar las notificaciones.');
-          await existing.unsubscribe();
-        }
-        setPushEnabled(false);
-        localStorage.setItem('eqsl_sound_alerts', 'false');
-        window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
-        setPushStatus('Notificaciones push desactivadas.');
-        return;
-      }
-      const publicKey = (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY as string | undefined;
-      if (!publicKey) throw new Error('Falta configurar la clave pública de notificaciones.');
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error('No se autorizó el permiso. Revisá los permisos de Android/Chrome.');
-      const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(publicKey.length / 4) * 4, '=')), ch => ch.charCodeAt(0));
-      const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-      const response = await fetch('/api/push-subscription', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'subscribe', token: identityToken, callsign: verifiedCallsign, subscription: subscription.toJSON(), alertsEnabled: true }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'No se pudo registrar este dispositivo.');
-      setPushEnabled(true);
-      localStorage.setItem('eqsl_sound_alerts', 'true');
-      window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
-      setPushStatus('Avisos activados: eQSL y mensajes privados.');
-    } catch (error) {
-      setPushStatus(error instanceof Error ? error.message : 'No se pudo cambiar la configuración de notificaciones.');
-    } finally { setPushBusy(false); }
-  };
 
   useEffect(() => {
     let active = true;
@@ -1174,20 +1104,6 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <RefreshCw className={'h-4 w-4 ' + (appUpdateBusy || appUpdateState === 'checking' ? 'animate-spin' : '')} />
             <span className="hidden sm:inline">{appUpdateState === 'pending' ? 'Nueva versión' : appUpdateState === 'checking' ? 'Comprobando' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'Reintentar' : 'Al día'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void togglePushNotifications()}
-            disabled={pushBusy}
-            role="switch"
-            aria-checked={pushEnabled}
-            aria-label={pushEnabled ? 'Desactivar notificaciones push de eQSL y mensajes privados' : 'Activar notificaciones push de eQSL y mensajes privados'}
-            title={pushStatus || (pushEnabled ? 'Notificaciones activadas: eQSL y mensajes privados' : 'Activar avisos de eQSL y mensajes privados')}
-            className={'relative inline-flex min-h-9 min-w-9 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[10px] sm:text-xs font-bold transition-colors disabled:opacity-60 ' + (pushEnabled ? 'border-emerald-300 bg-emerald-700 text-white hover:bg-emerald-600' : 'border-amber-300 bg-amber-500 text-slate-950 hover:bg-amber-400')}
-          >
-            <Bell className="h-4 w-4" />
-            <span className="hidden sm:inline">{pushBusy ? 'Guardando' : pushEnabled ? 'Avisos ON' : 'Activar avisos'}</span>
-            {!pushEnabled && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 animate-ping rounded-full bg-red-500" />}
           </button>
           <div className="relative">
             {showProfileSetupHint && <span aria-hidden="true" className="pointer-events-none absolute -top-8 left-1/2 z-50 -translate-x-1/2 animate-bounce text-3xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">👇</span>}
