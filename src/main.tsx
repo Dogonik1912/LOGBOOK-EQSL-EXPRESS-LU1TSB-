@@ -38,6 +38,28 @@ function DiagnosticScreen({ message }: { message: string }) {
   );
 }
 
+// Vite emits this event when a lazy-loaded chunk belongs to an older build.
+// Reload once so an open tab switches to the current HTML and asset manifest.
+const CHUNK_RECOVERY_KEY = 'logbook_chunk_recovery';
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  try {
+    if (sessionStorage.getItem(CHUNK_RECOVERY_KEY) === '1') {
+      console.error('LogBook: el módulo sigue sin estar disponible después de actualizar la página.');
+      return;
+    }
+    sessionStorage.setItem(CHUNK_RECOVERY_KEY, '1');
+  } catch (error) {
+    console.warn('LogBook: no se pudo guardar la protección de reintento del módulo.', error);
+  }
+  window.location.reload();
+});
+window.addEventListener('load', () => {
+  window.setTimeout(() => {
+    try { sessionStorage.removeItem(CHUNK_RECOVERY_KEY); } catch { /* El almacenamiento de sesión puede estar bloqueado. */ }
+  }, 20000);
+}, { once: true });
+
 const rootElement = document.getElementById('root');
 if (rootElement) {
   createRoot(rootElement).render(
