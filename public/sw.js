@@ -109,15 +109,16 @@ self.addEventListener('push', (event) => {
     const title = data.title || 'LogBook eQSL EXPRESS';
 
     try {
-      if (Object.prototype.hasOwnProperty.call(data, 'unreadCount')) {
-        const count = Math.max(0, Number(data.unreadCount) || 0);
+      const hasUnreadCount = Object.prototype.hasOwnProperty.call(data, 'unreadCount');
+      const count = Number(data.unreadCount);
+      if (hasUnreadCount && Number.isFinite(count) && count >= 0) {
         if (count > 0 && typeof self.navigator?.setAppBadge === 'function') {
-          await self.navigator.setAppBadge(count);
+          await self.navigator.setAppBadge(Math.floor(count));
         } else if (count === 0 && typeof self.navigator?.clearAppBadge === 'function') {
           await self.navigator.clearAppBadge();
         }
       }
-    } catch { /* Badge support is optional. */ }
+    } catch { /* Badge support is optional; notification delivery continues. */ }
 
     await self.registration.showNotification(title, {
       body: data.body || 'Has recibido una nueva eQSL.',
