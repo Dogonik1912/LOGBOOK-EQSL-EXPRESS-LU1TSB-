@@ -18,6 +18,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   const [expiresAt, setExpiresAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Preparado para vincular LogBook FT8 Bridge.');
+  const [launchUrl, setLaunchUrl] = useState('');
   const panelRef = useRef<HTMLDetailsElement | null>(null);
 
   useEffect(() => {
@@ -124,11 +125,16 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
 
   const copyCode = async () => {
     if (!pairCode) return;
+    const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(pairCode)}`;
     try {
       await navigator.clipboard.writeText(pairCode);
-      setStatus('¡Código copiado! Ahora cambiá a FT8 Bridge en Windows y pegalo en el campo Código de vinculación. El código vence en 10 minutos y se usa una sola vez.');
+      setLaunchUrl(handoffUrl);
+      setStatus('Código copiado. Abriendo FT8 Bridge directamente en el campo de vinculación…');
+      // Windows opens the companion app through the protocol registered by its installer.
+      window.location.href = handoffUrl;
     } catch {
-      setStatus('No se pudo copiar automáticamente. Selecciona el código y cópialo.');
+      setLaunchUrl(handoffUrl);
+      setStatus('No se pudo copiar automáticamente. Copia el código y pulsa «Abrir FT8 Bridge».');
     }
   };
 
@@ -164,6 +170,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
           <span className="text-xs text-cyan-900">Vence a las {expiresAt || 'en 10 minutos'} · uso único</span>
         </div>
       )}
+      {launchUrl && <a href={launchUrl} className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-600">Abrir FT8 Bridge</a>}
       <p className="mt-2 text-xs text-slate-300" role="status" aria-live="polite">{status}</p>
       <p className="text-xs leading-5 text-slate-400">Asistencia: <a href="/ft8-bridge" className="font-semibold text-cyan-300 underline">instrucciones de instalación, vinculación y configuración paso a paso</a>.</p>
       </div>
