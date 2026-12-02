@@ -770,21 +770,22 @@ function MainApp() {
           contestQsos={qsos}
           allQsos={qsos}
         >
-          <DeferredMount><LiveLog
-            qsos={qsos}
-            contestLogs={contestLogs}
-            llotaLogs={llotaLogs}
-            onUpdateQSO={handleUpdateQSO}
-            onDeleteQSO={handleDeleteQSO}
-            onDeleteQSOs={handleDeleteQSOs}
-            onDeleteArchivedLog={handleDeleteArchivedLog}
-            onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
-            onImportADIF={handleImportADIF}
-            onOpenReply={handleOpenReplyForQSO}
-          /></DeferredMount>
+          <>
+            <DeferredMount><LiveLog
+              qsos={qsos}
+              contestLogs={contestLogs}
+              llotaLogs={llotaLogs}
+              onUpdateQSO={handleUpdateQSO}
+              onDeleteQSO={handleDeleteQSO}
+              onDeleteQSOs={handleDeleteQSOs}
+              onDeleteArchivedLog={handleDeleteArchivedLog}
+              onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
+              onImportADIF={handleImportADIF}
+              onOpenReply={handleOpenReplyForQSO}
+            /></DeferredMount>
+            <Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />
+          </>
         </NewQSOForm></DeferredMount>
-
-        <Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <DeferredMount><EQSLMailbox /></DeferredMount>
