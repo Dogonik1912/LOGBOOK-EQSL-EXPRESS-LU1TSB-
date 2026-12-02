@@ -110,7 +110,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   };
 
   return (
-    <section className="mb-4 rounded-xl border border-cyan-300/50 bg-white p-4 shadow-sm" aria-labelledby="ft8-bridge-title">
+    <section id="ft8-bridge-panel" className="mb-4 rounded-xl border border-cyan-300/50 bg-white p-4 shadow-sm scroll-mt-4" aria-labelledby="ft8-bridge-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <RadioTower className="h-5 w-5 text-cyan-700" aria-hidden="true" />
