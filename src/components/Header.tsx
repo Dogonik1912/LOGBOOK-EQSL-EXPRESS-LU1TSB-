@@ -351,6 +351,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
   const [isInstalled, setIsInstalled] = useState(false);
   const [showInstallHint, setShowInstallHint] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [showProfileSetupHint, setShowProfileSetupHint] = useState(false);
   const [appUserCount, setAppUserCount] = useState<number | null>(null);
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
@@ -865,7 +866,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const handleInstall = () => {
     if (isInstalled) {
-      window.alert('LOGBOOK eQSL EXPRESS ya está instalada en este equipo.');
+      setInstallHelpOpen(true);
       return;
     }
     if (installPrompt) {
@@ -873,17 +874,24 @@ export const Header: React.FC<HeaderProps> = ({
         try {
           await installPrompt.prompt();
           const choice = await installPrompt.userChoice;
-          if (choice?.outcome === 'accepted') setIsInstalled(true);
+          if (choice?.outcome === 'accepted') {
+            // La instalación queda confirmada por el evento appinstalled.
+            setInstallHelpOpen(true);
+          } else {
+            setInstallHelpOpen(true);
+          }
+        } catch (error) {
+          console.warn('No se pudo abrir el diálogo de instalación:', error);
+          setInstallHelpOpen(true);
         } finally {
           setInstallPrompt(null);
         }
       })();
       return;
     }
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    window.alert(isIOS
-      ? 'Para instalar en iPhone/iPad: tocá Compartir en Safari y elegí “Agregar a pantalla de inicio”.'
-      : 'No hace falta ingresar correo ni teléfono. Para instalar, abrí el menú del navegador (⋮) y elegí “Instalar aplicación” o “Agregar a pantalla de inicio”. Si esa opción no aparece, la app puede seguir usándose desde el navegador.');
+    // Si el navegador no ofrece el diálogo PWA, mostrar instrucciones claras
+    // para crear el acceso directo desde su propio menú, sin alertas bloqueantes.
+    setInstallHelpOpen(true);
   };
 
   return (
@@ -1153,6 +1161,24 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
       </div>
 
+      {installHelpOpen && (
+        <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-labelledby="install-help-title">
+          <section className="w-full max-w-md rounded-2xl border border-amber-400 bg-slate-900 p-5 text-white shadow-2xl">
+            <h2 id="install-help-title" className="text-center text-lg font-black text-amber-300">Instalar LogBook o crear acceso directo</h2>
+            {isInstalled ? (
+              <p className="mt-3 rounded-xl bg-emerald-950 p-3 text-sm text-emerald-100">LogBook ya está instalada en este dispositivo. Abrila desde el icono de la pantalla de inicio.</p>
+            ) : /iphone|ipad|ipod/i.test(navigator.userAgent) ? (
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí esta página en Safari.</li><li>Tocá el botón Compartir.</li><li>Elegí «Añadir a pantalla de inicio» y confirmá.</li></ol>
+            ) : /android/i.test(navigator.userAgent) ? (
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>En Chrome, tocá el menú de los tres puntos (⋮), arriba a la derecha.</li><li>Elegí «Instalar aplicación». Si esa opción no aparece, tocá «Añadir a pantalla de inicio» y luego «Crear acceso directo» o «Añadir».</li><li>Confirmá. El icono de LogBook quedará en la pantalla de inicio.</li></ol>
+            ) : (
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí el menú de Chrome o Edge.</li><li>Elegí «Instalar LogBook» o «Crear acceso directo».</li><li>Confirmá la operación.</li></ol>
+            )}
+            <p className="mt-3 text-xs text-slate-400">Si el navegador no muestra «Instalar aplicación», usá «Añadir a pantalla de inicio». No necesitás correo ni teléfono.</p>
+            <button type="button" onClick={() => setInstallHelpOpen(false)} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950">Entendido</button>
+          </section>
+        </div>
+      )}
       {compassOpen && (
         <section aria-label="Brújula del dispositivo" className="mx-auto mt-3 w-full max-w-sm rounded-2xl border border-amber-400 bg-slate-950 p-4 text-white shadow-xl">
           <div className="flex flex-col items-center gap-3">
