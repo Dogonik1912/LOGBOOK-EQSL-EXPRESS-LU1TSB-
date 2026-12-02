@@ -108,7 +108,25 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const initial = getLastQSOData();
 
   // Campos que se mantienen precargados del último QSO
-  const [isExpanded, setIsExpanded] = useState(false);
+  const isFt8BridgeEntry = new URLSearchParams(window.location.search).get('ft8-bridge') === '1';
+  const [isExpanded, setIsExpanded] = useState(isFt8BridgeEntry);
+  const [showFt8GuidePointer, setShowFt8GuidePointer] = useState(isFt8BridgeEntry);
+  const [openFt8PanelAfterExpand, setOpenFt8PanelAfterExpand] = useState(isFt8BridgeEntry);
+
+  useEffect(() => {
+    if (!isExpanded || !openFt8PanelAfterExpand) return;
+    const revealTimer = window.setTimeout(() => {
+      const panel = document.getElementById('ft8-bridge-panel');
+      if (panel instanceof HTMLDetailsElement) {
+        panel.open = true;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        panel.classList.add('ring-4', 'ring-amber-300', 'bg-amber-950', 'shadow-2xl', 'animate-pulse');
+        window.setTimeout(() => panel.classList.remove('ring-4', 'ring-amber-300', 'bg-amber-950', 'shadow-2xl', 'animate-pulse'), 6500);
+      }
+      setOpenFt8PanelAfterExpand(false);
+    }, 350);
+    return () => window.clearTimeout(revealTimer);
+  }, [isExpanded, openFt8PanelAfterExpand]);
   const [timeMode, setTimeMode] = useState<'UTC' | 'LOCAL'>(() => localStorage.getItem('logbook_contest_time_mode') === 'LOCAL' ? 'LOCAL' : 'UTC');
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
@@ -1068,6 +1086,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     : [];
   return (
     <div className="lb-main-section-shell bg-slate-900 border border-slate-800 rounded-2xl shadow-xl mb-6 overflow-hidden">
+      {showFt8GuidePointer && <div className="border-b border-amber-400/40 bg-amber-950/80 px-3 py-3 text-center" role="status">
+        <div className="animate-bounce text-3xl leading-none" aria-hidden="true">👇</div>
+        <p className="mt-1 text-xs font-black tracking-wide text-amber-200">EMPEZÁ AQUÍ: LIBRO DE GUARDIA · GENERÁ TU CÓDIGO DE VINCULACIÓN</p>
+      </div>}
       <div className="lb-main-section-row">
         <InfoHelpButton
           title="LIBRO DE GUARDIA"
@@ -1081,7 +1103,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           ]}
           purpose="Te permite registrar tus comunicados, conservar su historial y organizar tanto los contactos habituales como las actividades especiales, concursos y expediciones LLOTA."
         />
-        <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-800/70 transition-colors">
+        <button type="button" onClick={() => { setIsExpanded(open => !open); setShowFt8GuidePointer(false); }} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pr-1 text-left hover:bg-slate-800/70 transition-colors">
           <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">LIBRO DE GUARDIA</span><ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
         </button>
       </div>
