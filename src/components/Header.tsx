@@ -356,6 +356,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
   const shareUrl = 'https://logbook-eqsl-express-lu-1-tsb.vercel.app/';
   const shareText = getLocalizedShareText(resolveShareLanguage(shareLanguage));
@@ -1062,12 +1063,13 @@ export const Header: React.FC<HeaderProps> = ({
                       </button>
                     ))}
                   </div>
-                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); window.alert('Enlace copiado.'); } catch { window.prompt('Copiá el enlace de la app:', shareUrl); } setShareMenuOpen(false); }}
+                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); setShareCopied(true); window.setTimeout(() => setShareCopied(false), 1800); } catch { /* No abrir diálogos; mantener la interfaz sin interrumpir. */ } setShareMenuOpen(false); }}
                     className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
                     <Copy className="h-4 w-4" /> Copiar enlace de la app
                   </button>
                 </div>
               )}
+              {shareCopied && <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-full bg-slate-800 px-4 py-2 text-sm font-medium text-white shadow-lg">Copiado</div>}
             </div>
 
           </div>
