@@ -1,7 +1,7 @@
 const SITE = "https://logbook-eqsl-express-lu-1-tsb.vercel.app";
 const IMAGE = "https://dmmcy0pwk6bqi.cloudfront.net/a854bc6b19c03448193dd3cc0f540d81ea646fde";
 
-module.exports = function handler(_req, res) {
+export default function handler(_req, res) {
   const title = "LOGBOOK FT8 BRIDGE";
   const description = "Conectá JTDX con LOGBOOK eQSL EXPRESS. Seguí la guía paso a paso para configurar y sincronizar tus contactos FT8.";
   const page = SITE + "/ft8-bridge";
