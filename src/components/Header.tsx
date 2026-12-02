@@ -1062,7 +1062,7 @@ export const Header: React.FC<HeaderProps> = ({
                       </button>
                     ))}
                   </div>
-                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(shareText + ' ' + shareUrl); window.alert('Enlace copiado.'); } catch { window.prompt('Copiá el enlace de la app:', shareUrl); } setShareMenuOpen(false); }}
+                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); window.alert('Enlace copiado.'); } catch { window.prompt('Copiá el enlace de la app:', shareUrl); } setShareMenuOpen(false); }}
                     className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
                     <Copy className="h-4 w-4" /> Copiar enlace de la app
                   </button>
