@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Copy, Link2, RefreshCw, RadioTower } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 import type { QSO } from '../types';
@@ -47,29 +47,42 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
     }
   };
 
+  const pullInProgress = useRef(false);
   const pullQsos = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase || pullInProgress.current) return;
     const { callsign, identityToken } = getLogBookIdentity();
     if (!callsign || !identityToken) return;
+    pullInProgress.current = true;
     try {
-      const { data, error } = await supabase.functions.invoke('ft8-bridge-sync', {
-        body: { action: 'pull', callsign, identityToken },
-      });
-      if (error) throw error;
-      if (!data?.ok || !Array.isArray(data.records)) throw new Error(data?.error || 'No se pudieron consultar los QSOs FT8.');
-      const qsos = data.records
-        .map((row: { payload?: unknown }) => row?.payload)
+      const rows: Array<{ payload?: unknown }> = [];
+      let offset = 0;
+      let pages = 0;
+      while (true) {
+        const { data, error } = await supabase.functions.invoke('ft8-bridge-sync', {
+          body: { action: 'pull', callsign, identityToken, offset },
+        });
+        if (error) throw error;
+        if (!data?.ok || !Array.isArray(data.records)) throw new Error(data?.error || 'No se pudieron consultar los QSOs FT8.');
+        rows.push(...data.records);
+        pages += 1;
+        if (data.nextOffset === null || data.nextOffset === undefined) break;
+        if (!Number.isInteger(data.nextOffset) || data.nextOffset <= offset || pages >= 1000)
+          throw new Error('La consulta de QSOs FT8 no avanzó correctamente.');
+        offset = data.nextOffset;
+      }
+      const qsos = rows
+        .map((row) => row?.payload)
         .filter((item: unknown): item is QSO => Boolean(item && typeof item === 'object'
           && typeof (item as QSO).id === 'string'
           && typeof (item as QSO).callsign === 'string'
           && typeof (item as QSO).date === 'string'
           && typeof (item as QSO).time === 'string'));
       const added = onImportQsos(qsos);
-      setStatus(data.truncated
-        ? `Se incorporaron ${added} QSO(s). Hay más de 1.000 registros; se continuará en la próxima actualización.`
-        : `Sincronización recibida: ${added} QSO(s) nuevo(s) desde FT8 Bridge.`);
+      setStatus(`Sincronización recibida: ${added} QSO(s) nuevo(s) desde FT8 Bridge.`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo actualizar el libro de guardia.');
+    } finally {
+      pullInProgress.current = false;
     }
   }, [onImportQsos]);
 
