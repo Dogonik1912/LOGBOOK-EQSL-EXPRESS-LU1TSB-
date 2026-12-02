@@ -1062,7 +1062,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {shareMenuOpen && (
-                <div role="menu" className="fixed left-1/2 top-auto z-[100] mt-2 w-[min(15rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl sm:absolute sm:left-1/2 sm:top-full sm:w-60 sm:-translate-x-1/2">
+                <div role="menu" className="absolute left-1/2 top-full z-[100] mt-2 max-h-[min(75dvh,36rem)] w-[min(15rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain touch-pan-y rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl sm:w-60">
                   <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma del mensaje" />
                   <section className="border-b border-slate-700 pb-2">
                     <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK eQSL EXPRESS</p>
