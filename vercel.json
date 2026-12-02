@@ -76,6 +76,10 @@
     {
       "source": "/api/patent-share",
       "destination": "/api/communications?__route=patent-share"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
