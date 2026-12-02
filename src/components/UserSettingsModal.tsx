@@ -374,6 +374,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     if (pushBusy) return;
     setPushBusy(true);
     setPushStatus('');
+    let createdSubscription = false;
     try {
       if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) throw new Error('Este navegador no admite notificaciones push.');
       const identityToken = localStorage.getItem('community_chat_identity_token') || '';
@@ -402,7 +403,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('No se autorizó el permiso. Revisá los permisos de Android/Chrome.');
       const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(publicKey.length / 4) * 4, '=')), ch => ch.charCodeAt(0));
-      const createdSubscription = !existing;
+      createdSubscription = !existing;
       const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
       const response = await fetch('/api/push-subscription', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
