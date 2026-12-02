@@ -38,7 +38,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i)(WhatsApp|facebookexternalhit|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot)"
+          "value": ".*(WhatsApp|facebookexternalhit|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot).*"
         }
       ],
       "destination": "/api/ft8-bridge-og"
