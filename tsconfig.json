@@ -32,6 +32,7 @@
   },
   "exclude": [
     "dist",
-    "backups"
+    "backups",
+    "supabase/functions"
   ]
 }
