@@ -24,8 +24,6 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
   const [installerReady, setInstallerReady] = useState(false);
   const [verification, setVerification] = useState<Verification | null>(null);
   const [statusMessage, setStatusMessage] = useState('Comprobando la vinculación con LogBook…');
-  const [managementBusy, setManagementBusy] = useState(false);
-  const [managementMessage, setManagementMessage] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -99,31 +97,6 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
     };
   }, []);
 
-  const unlinkCurrentStation = async () => {
-    const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
-    const identityToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
-    if (!callsign || !identityToken || !supabase) {
-      setManagementMessage('Iniciá sesión y validá tu indicativo en LogBook desde este navegador para gestionar la vinculación.');
-      return;
-    }
-    if (!window.confirm(`¿Desvincular FT8 Bridge de ${callsign}? Se revocarán las conexiones FT8 Bridge asociadas a este indicativo. Tu identidad, libro de guardia y QSOs guardados no se borrarán.`)) return;
-    setManagementBusy(true);
-    setManagementMessage('Desvinculando FT8 Bridge…');
-    try {
-      const { data, error } = await supabase.functions.invoke('ft8-bridge-sync', {
-        body: { action: 'revoke_devices', callsign, identityToken },
-      });
-      if (error) throw error;
-      if (!data?.ok) throw new Error(data?.error || 'No se pudo desvincular FT8 Bridge.');
-      setVerification({ paired: false, bridgeConnected: false, lastSeenAt: null, lastSyncAt: null, hasSyncedQso: false, verified: false });
-      setManagementMessage(`FT8 Bridge desvinculado de ${callsign}. Se revocaron ${Number(data.revokedCount || 0)} conexión(es). La identidad y los QSOs de LogBook permanecen intactos.`);
-    } catch (error) {
-      setManagementMessage(error instanceof Error ? error.message : 'No se pudo completar la desvinculación.');
-    } finally {
-      setManagementBusy(false);
-    }
-  };
-
   const current = steps[step];
   const Icon = current.icon;
   return (
@@ -144,17 +117,6 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
         ) : (
           <>
             <section className="mb-4 rounded-xl border border-slate-700 bg-slate-900 p-4">
-          <h2 className="font-bold text-white">Administrar vinculación</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">Podés desvincular FT8 Bridge de tu indicativo desde este celular. Esto revoca las credenciales de FT8 Bridge, pero no elimina tu cuenta, identidad ni contactos de LogBook.</p>
-          <button type="button" onClick={() => void unlinkCurrentStation()} disabled={managementBusy} className="mt-3 min-h-11 rounded-lg border border-rose-400/60 bg-rose-950 px-4 py-2 text-sm font-bold text-rose-100 hover:bg-rose-900 disabled:opacity-50">{managementBusy ? 'Procesando…' : 'Desvincular FT8 Bridge de mi indicativo'}</button>
-          {managementMessage && <p className="mt-3 text-sm text-slate-300" role="status" aria-live="polite">{managementMessage}</p>}
-        </section>
-        <section className="mb-4 rounded-xl border border-slate-700 bg-slate-900 p-4">
-          <h2 className="font-bold text-white">Desinstalar FT8 Bridge</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">La desinstalación del programa se realiza en la computadora Windows donde fue instalado; no se puede ejecutar a distancia desde el celular. En Windows: Configuración → Aplicaciones → Aplicaciones instaladas → LogBook FT8 Bridge → Desinstalar. También podés usar la opción de desinstalación del menú Inicio.</p>
-          <p className="mt-2 text-xs leading-5 text-amber-200">Antes de desinstalar, sincronizá los QSOs pendientes. La cola local de contactos se conserva para evitar perder registros que todavía no llegaron al servidor.</p>
-        </section>
-        <section className="mb-4 rounded-xl border border-slate-700 bg-slate-900 p-4">
               <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
                 <span>Paso {step + 1} de {steps.length}</span>
                 <span>{Math.round(((step + 1) / steps.length) * 100)}%</span>
