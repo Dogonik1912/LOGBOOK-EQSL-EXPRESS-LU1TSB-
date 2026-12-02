@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Settings, MessageCircle, Download, Smartphone, Share2, Copy, ChevronDown, Thermometer, Droplets, CloudSun, CloudRain, Sun, Cloud, CloudLightning, Snowflake, LoaderCircle, Compass, X, RefreshCw } from 'lucide-react';
+import { Settings, MessageCircle, Download, Smartphone, Share2, Copy, ChevronDown, Thermometer, Droplets, CloudSun, CloudRain, Sun, Cloud, CloudLightning, Snowflake, LoaderCircle, Compass, X, RefreshCw, Bell } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 import { detectBrowserLanguage, getLocalizedShareText, normalizeLanguage, resolveShareLanguage, type AppLanguage } from '../services/appLanguage';
 import { ShareLanguageSelector } from './ShareLanguageSelector';
@@ -808,6 +808,77 @@ export const Header: React.FC<HeaderProps> = ({
   const onlineHamIdentities = onlineIdentities.filter((identity) => identity.room === 'ham' && allowedOnlineTypes.has('ham'));
   const online11mIdentities = onlineIdentities.filter((identity) => identity.room === '11m' && allowedOnlineTypes.has('11m'));
   const visibleOnlineIdentityCount = onlineHamIdentities.length + online11mIdentities.length;
+  const [newRegistrationAdmin, setNewRegistrationAdmin] = useState(() =>
+    (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase() === 'LU1TSB'
+  );
+  const [newRegistrationUnread, setNewRegistrationUnread] = useState(0);
+  const [newRegistrationList, setNewRegistrationList] = useState<string[]>([]);
+  const [newRegistrationOpen, setNewRegistrationOpen] = useState(false);
+  const [newRegistrationLoading, setNewRegistrationLoading] = useState(false);
+
+  useEffect(() => {
+    const refreshAdmin = () => {
+      const root = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+      setNewRegistrationAdmin(root === 'LU1TSB');
+    };
+    refreshAdmin();
+    window.addEventListener('user-profile-updated', refreshAdmin);
+    window.addEventListener('storage', refreshAdmin);
+    return () => {
+      window.removeEventListener('user-profile-updated', refreshAdmin);
+      window.removeEventListener('storage', refreshAdmin);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!newRegistrationAdmin || !supabase) {
+      setNewRegistrationUnread(0);
+      setNewRegistrationList([]);
+      return;
+    }
+    let active = true;
+    const loadNotices = async () => {
+      const token = localStorage.getItem('community_chat_identity_token') || '';
+      if (!token) return;
+      const { data, error } = await supabase.rpc('get_new_community_registration_notices', { p_token: token });
+      if (!active || error || !data) return;
+      const callsigns = Array.isArray(data.callsigns)
+        ? data.callsigns.map((item: any) => String(item?.callsign || '').trim().toUpperCase()).filter(Boolean)
+        : [];
+      setNewRegistrationUnread(Math.max(0, Number(data.unread_count) || 0));
+      setNewRegistrationList(callsigns);
+    };
+    void loadNotices();
+    const timer = window.setInterval(() => void loadNotices(), 60000);
+    const onIdentityTokenUpdated = () => void loadNotices();
+    window.addEventListener('community-identity-token-updated', onIdentityTokenUpdated);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('community-identity-token-updated', onIdentityTokenUpdated);
+    };
+  }, [newRegistrationAdmin]);
+
+  const toggleNewRegistrationList = async () => {
+    const opening = !newRegistrationOpen;
+    setNewRegistrationOpen(opening);
+    if (!opening || !supabase) return;
+    setNewRegistrationLoading(true);
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    if (token) {
+      const { data, error } = await supabase.rpc('get_new_community_registration_notices', { p_token: token });
+      if (!error && data) {
+        const callsigns = Array.isArray(data.callsigns)
+          ? data.callsigns.map((item: any) => String(item?.callsign || '').trim().toUpperCase()).filter(Boolean)
+          : [];
+        setNewRegistrationList(callsigns);
+        const { error: markError } = await supabase.rpc('mark_new_community_registration_notices_seen', { p_token: token });
+        if (!markError) setNewRegistrationUnread(0);
+      }
+    }
+    setNewRegistrationLoading(false);
+  };
+
 
 
 
@@ -1011,9 +1082,20 @@ export const Header: React.FC<HeaderProps> = ({
             <img src="/logbook-header.svg?v=20261029b" alt="LOGBOOK eQSL EXPRESS" className="block w-full h-auto max-h-none object-contain object-center mx-auto" style={{ transform: "translateZ(0)", backfaceVisibility: "hidden" }} />
           </div>
         </div>
-        <div className="mt-1 flex min-h-5 w-full items-center justify-center gap-2 bg-slate-700/80 py-0.5 text-[11px] leading-tight">
+        <div className="relative mt-1 flex min-h-5 w-full items-center justify-center gap-2 bg-slate-700/80 py-0.5 text-[11px] leading-tight">
+          {newRegistrationAdmin && <button type="button" onClick={() => void toggleNewRegistrationList()} aria-label="Nuevos usuarios registrados" aria-expanded={newRegistrationOpen} aria-controls="logbook-new-registration-list" title="Nuevos usuarios registrados" className="relative inline-flex h-6 w-7 items-center justify-center rounded text-white hover:bg-slate-600 focus:outline-none focus:ring-1 focus:ring-red-300">
+            <Bell className="h-4 w-4" />
+            {newRegistrationUnread > 0 && <span className="absolute -right-1 -top-1 inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">{newRegistrationUnread > 99 ? '99+' : newRegistrationUnread}</span>}
+          </button>}
           <span className="font-semibold tracking-wide text-sky-300">USUARIOS</span>
           <span className="font-bold tabular-nums text-white" aria-live="polite">{appUserCount === null ? '—' : appUserCount.toLocaleString('es-ES')}</span>
+          {newRegistrationAdmin && newRegistrationOpen && <div id="logbook-new-registration-list" role="dialog" aria-label="Nuevos usuarios registrados" className="absolute left-1/2 top-full z-[90] mt-1 w-[min(18rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-slate-600 bg-slate-950 p-3 text-left text-white shadow-2xl">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <strong className="text-xs text-sky-300">Nuevos usuarios registrados</strong>
+              <button type="button" onClick={() => setNewRegistrationOpen(false)} aria-label="Cerrar lista" className="rounded px-2 py-1 text-slate-300 hover:bg-slate-800"><X className="h-4 w-4" /></button>
+            </div>
+            {newRegistrationLoading ? <p className="py-2 text-xs text-slate-400">Cargando…</p> : newRegistrationList.length ? <ul className="max-h-64 space-y-1 overflow-y-auto">{newRegistrationList.map((station) => <li key={station} className="rounded-md border border-slate-800 bg-slate-900 px-2 py-1.5 font-mono text-sm font-bold">{station}</li>)}</ul> : <p className="py-2 text-xs text-slate-400">Todavía no hay registros nuevos.</p>}
+          </div>}
           <span className="mx-1 h-3 w-px bg-slate-400/60" aria-hidden="true" />
           <button type="button" onClick={() => setOnlineRosterOpen((open) => !open)} aria-expanded={onlineRosterOpen} aria-controls="logbook-online-roster" className="inline-flex items-center gap-1 font-semibold tracking-wide text-emerald-300 hover:text-emerald-200 focus:outline-none focus:ring-1 focus:ring-emerald-300 rounded">
             EN LÍNEA
