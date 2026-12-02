@@ -351,6 +351,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
   const [isInstalled, setIsInstalled] = useState(false);
   const [showInstallHint, setShowInstallHint] = useState(false);
+  const [showProfileSetupHint, setShowProfileSetupHint] = useState(false);
   const [appUserCount, setAppUserCount] = useState<number | null>(null);
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
@@ -530,6 +531,29 @@ export const Header: React.FC<HeaderProps> = ({
   };
   const [headerImage, setHeaderImage] = useState(() => readHeaderImage());
   const [appIcon, setAppIcon] = useState(() => localStorage.getItem('app_icon_image') || '');
+
+  useEffect(() => {
+    let active = true;
+    let checkTimer = 0;
+    const checkPublicProfileCompletion = async () => {
+      const token = localStorage.getItem('community_chat_identity_token') || '';
+      const callsign = (activeIdentityCallsign || readCallsign() || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+      if (!supabase || !token || callsign.length < 3) { if (active) setShowProfileSetupHint(false); return; }
+      try {
+        const { data, error } = await supabase.rpc('community_public_profile_details', { p_callsigns: [callsign] });
+        if (!active || error) return;
+        const row = Array.isArray(data) ? data.find((item: any) => String(item.callsign || '').trim().toUpperCase() === callsign) : null;
+        const hasPhoto = Boolean(String(row?.photo_data_url || '').trim() || localStorage.getItem('user_profile_photo'));
+        const hasQra = Boolean(String(row?.qra_operator || '').trim());
+        setShowProfileSetupHint(!(hasPhoto && hasQra));
+      } catch { /* Si no se puede consultar, no se interrumpe el uso de LogBook. */ }
+    };
+    void checkPublicProfileCompletion();
+    const onProfileUpdated = () => { window.clearTimeout(checkTimer); checkTimer = window.setTimeout(() => void checkPublicProfileCompletion(), 250); };
+    window.addEventListener('user-profile-updated', onProfileUpdated);
+    window.addEventListener('community-active-identity-changed', onProfileUpdated);
+    return () => { active = false; window.clearTimeout(checkTimer); window.removeEventListener('user-profile-updated', onProfileUpdated); window.removeEventListener('community-active-identity-changed', onProfileUpdated); };
+  }, [activeIdentityCallsign]);
 
   useEffect(() => {
     let active = true;
@@ -1081,14 +1105,18 @@ export const Header: React.FC<HeaderProps> = ({
             <RefreshCw className={'h-4 w-4 ' + (appUpdateBusy || appUpdateState === 'checking' ? 'animate-spin' : '')} />
             <span className="hidden sm:inline">{appUpdateState === 'pending' ? 'Nueva versión' : appUpdateState === 'checking' ? 'Comprobando' : appUpdateState === 'offline' ? 'Sin conexión' : appUpdateState === 'error' ? 'Reintentar' : 'Al día'}</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="inline-flex min-h-9 min-w-9 items-center justify-center p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg border border-slate-500 transition-colors cursor-pointer"
-            title="Ajustes de estación"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          <div className="relative">
+            {showProfileSetupHint && <span aria-hidden="true" className="pointer-events-none absolute -top-8 left-1/2 z-50 -translate-x-1/2 animate-bounce text-3xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">👇</span>}
+            <button
+              type="button"
+              onClick={() => { setShowProfileSetupHint(false); onOpenSettings(); }}
+              className={"inline-flex min-h-9 min-w-9 items-center justify-center p-1.5 text-slate-100 rounded-lg border transition-all cursor-pointer " + (showProfileSetupHint ? "animate-pulse bg-amber-300 border-white text-slate-950 ring-4 ring-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.95)] scale-110" : "bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-500")}
+              title={showProfileSetupHint ? "Completá tu perfil público: foto y nombre de operador" : "Ajustes de estación"}
+              aria-label={showProfileSetupHint ? "Completá tu perfil público en Ajustes" : "Ajustes de estación"}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       <div className="mt-0.5 flex w-full flex-wrap items-center justify-center gap-1 sm:gap-1.5">
         {/* Información UTC y meteorológica debajo de la fila principal de accesos */}
