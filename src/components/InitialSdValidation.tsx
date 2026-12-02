@@ -751,7 +751,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         <h2 id="registration-welcome-title" className="text-center text-xl font-black">¡Bienvenido a LogBook eQSL EXPRESS!</h2>
         <p className="mt-3 text-center text-sm leading-relaxed text-slate-200">Te acompañaremos para registrar tu señal distintiva y preparar un acceso directo o instalar la aplicación en tu dispositivo. Es muy sencillo y te llevará solo unos momentos.</p>
         <button type="button" onClick={() => setAssistantStep('register')} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950">Comenzar registro</button>
-        <button type="button" onClick={() => { setAssistantStep('register'); setRecoveryMode(true); }} className="mt-3 w-full rounded-xl border border-emerald-400/60 px-4 py-3 text-sm font-bold text-emerald-200">Ya tengo un código de recuperación</button>
+        <button type="button" onClick={() => { setAssistantStep('register'); setRecoveryMode(true); }} className="mt-3 w-full rounded-xl border border-emerald-400/60 px-4 py-3 text-sm font-bold text-emerald-200">Ya soy usuario y necesito recuperar otro dispositivo</button>
       </section>
     </div>
   );
@@ -761,9 +761,6 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       <section className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-sky-400 bg-slate-900 p-5 text-white shadow-2xl">
         <h2 id="sd-validation-title" className="text-lg font-black">Validación inicial de SD</h2>
         <p className="mt-2 text-sm text-slate-200">Para ingresar a LogBook eQSL EXPRESS, ingresá una SD o indicativo válido de radioaficionado o de 11 metros. Si no cumple los requisitos, no podrás acceder.</p>
-        <button type="button" onClick={() => { setRecoveryMode((value) => !value); setError(''); }} className="mt-3 w-full rounded-xl border border-emerald-400/60 bg-emerald-950/60 px-3 py-2.5 text-sm font-bold text-emerald-200">
-          {recoveryMode ? 'Volver al registro inicial' : 'Ingresar código de recuperación autorizado por administración'}
-        </button>
         {recoveryMode && <div className="mt-4 space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3">
           <p className="text-sm text-emerald-100">Si el administrador ya autorizó tu recuperación, pegá aquí el código de 8 caracteres que te entregó. No generes un código desde este dispositivo. El código vence a los 10 minutos y se usa una sola vez.</p>
           <label htmlFor="recovery-sd" className="block text-sm font-semibold">Tu SD o indicativo</label>
