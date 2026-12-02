@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { get, put } from '@vercel/blob';
+import { createClient } from '@supabase/supabase-js';
 
 const clean = (v, max = 80) => String(v ?? '').trim().slice(0, max);
 const json = (res, status, body) => res.status(status).json(body);
@@ -37,9 +38,10 @@ const config = () => {
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
   const supabaseUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/$/, '');
   const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '';
   if (!blobToken) throw new Error('PUSH_BLOB_NOT_CONFIGURED');
   if (!supabaseUrl || !supabaseKey) throw new Error('PUSH_IDENTITY_NOT_CONFIGURED');
-  return { blobToken, supabaseUrl, supabaseKey };
+  return { blobToken, supabaseUrl, supabaseKey, serviceRoleKey };
 };
 async function resolveIdentity(identityToken, cfg) {
   if (!/^[0-9a-f-]{36}$/i.test(String(identityToken || ''))) return '';
@@ -53,6 +55,51 @@ async function resolveIdentity(identityToken, cfg) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
 }
 const pathFor = (callsign) => 'eqsl-push/' + createHash('sha256').update(callsign.toUpperCase()).digest('hex') + '.json';
+
+async function getCombinedUnreadCount(callsign, cfg) {
+  if (!cfg.serviceRoleKey || !cfg.supabaseUrl) return null;
+  const normalized = clean(callsign, 40).toUpperCase();
+  if (!normalized) return null;
+  try {
+    const params = new URLSearchParams({
+      select: 'id',
+      recipient_callsign: 'eq.' + normalized,
+      read_at: 'is.null',
+    });
+    const privateResponse = await fetch(cfg.supabaseUrl + '/rest/v1/community_private_messages?' + params.toString(), {
+      method: 'GET',
+      headers: {
+        apikey: cfg.serviceRoleKey,
+        Authorization: 'Bearer ' + cfg.serviceRoleKey,
+        Prefer: 'count=exact',
+        Range: '0-0',
+      },
+      cache: 'no-store',
+    });
+    if (!privateResponse.ok) return null;
+    const range = privateResponse.headers.get('content-range') || '';
+    const privateMatch = range.match(/\\/(\\d+)$/);
+    if (!privateMatch) return null;
+    const privateUnread = Number(privateMatch[1]) || 0;
+
+    const inboxKey = createHash('sha256').update(normalized).digest('hex');
+    const storageResponse = await fetch(
+      cfg.supabaseUrl + '/storage/v1/object/eqsl-private/eqsl-inboxes/' + inboxKey + '.json',
+      { headers: { apikey: cfg.serviceRoleKey, Authorization: 'Bearer ' + cfg.serviceRoleKey }, cache: 'no-store' },
+    );
+    let eqslUnread = 0;
+    if (storageResponse.ok) {
+      const inbox = await storageResponse.json();
+      eqslUnread = Array.isArray(inbox?.items) ? inbox.items.filter(item => !item?.readAt).length : 0;
+    } else if (storageResponse.status !== 404) {
+      return null;
+    }
+    return privateUnread + eqslUnread;
+  } catch {
+    return null;
+  }
+}
+
 async function readSubscriptions(callsign, cfg) {
   try {
     const result = await get(pathFor(callsign), { access: 'private', token: cfg.blobToken });
@@ -91,16 +138,19 @@ export async function sendPrivateMessagePush(callsign, item = {}) {
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY,
   );
+  const unreadCount = await getCombinedUnreadCount(normalized, cfg);
   const failed = new Set();
   await Promise.all(active.map(async entry => {
     try {
-      await webpush.sendNotification(entry.subscription, JSON.stringify({
+      const payload = {
         title: 'Nuevo mensaje privado',
         body: 'Tienes un mensaje privado de ' + clean(item.from, 40) + '.',
         tag: 'private-' + clean(item.id, 36),
         url: '/?open_private_messages=1',
         silent: entry.alertsEnabled === false,
-      }), { TTL: 60 * 60 * 24 });
+        ...(unreadCount !== null ? { unreadCount } : {}),
+      };
+      await webpush.sendNotification(entry.subscription, JSON.stringify(payload), { TTL: 60 * 60 * 24 });
     } catch (error) {
       if (error?.statusCode === 404 || error?.statusCode === 410) failed.add(entry.subscription.endpoint);
     }
@@ -133,12 +183,13 @@ export async function sendEqslPush(callsign, item = {}) {
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY,
   );
+  const unreadCount = await getCombinedUnreadCount(callsign, cfg);
   const language = Object.prototype.hasOwnProperty.call(EQSL_PUSH_MESSAGES, item.language) ? item.language : 'es';
   const localizedBody = EQSL_PUSH_MESSAGES[language][item.isResponse ? 1 : 0];
   const failed = new Set();
   await Promise.all(active.map(async (entry) => {
     try {
-      const notificationPayload = JSON.stringify({ title: 'LogBook eQSL EXPRESS', body: localizedBody, tag: 'eqsl-' + clean(item.id, 24), url: '/?open_eqsl_inbox=1', silent: entry.alertsEnabled === false });
+      const notificationPayload = JSON.stringify({ title: 'LogBook eQSL EXPRESS', body: localizedBody, tag: 'eqsl-' + clean(item.id, 24), url: '/?open_eqsl_inbox=1', silent: entry.alertsEnabled === false, ...(unreadCount !== null ? { unreadCount } : {}) });
       await webpush.sendNotification(entry.subscription, notificationPayload, { TTL: 60 * 60 * 24 });
     } catch (error) {
       if (error?.statusCode === 404 || error?.statusCode === 410) failed.add(entry.subscription.endpoint);
