@@ -770,7 +770,7 @@ function MainApp() {
         </div>
         <RadioPrefixLookup />
         <PendingEqslDeliveries />
-        <DeferredMount activateOnHash="ft8-bridge-panel"><NewQSOForm
+        <DeferredMount><NewQSOForm
           onAddQSO={handleAddQSO}
           onFinishContest={handleFinishContest}
           contestLogs={contestLogs}
@@ -779,22 +779,22 @@ function MainApp() {
           contestQsos={qsos}
           allQsos={qsos}
         >
-          <>
-            <DeferredMount><LiveLog
-              qsos={qsos}
-              contestLogs={contestLogs}
-              llotaLogs={llotaLogs}
-              onUpdateQSO={handleUpdateQSO}
-              onDeleteQSO={handleDeleteQSO}
-              onDeleteQSOs={handleDeleteQSOs}
-              onDeleteArchivedLog={handleDeleteArchivedLog}
-              onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
-              onImportADIF={handleImportADIF}
-              onOpenReply={handleOpenReplyForQSO}
-            /></DeferredMount>
-            <Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />
-          </>
+          <DeferredMount><LiveLog
+            qsos={qsos}
+            contestLogs={contestLogs}
+            llotaLogs={llotaLogs}
+            onUpdateQSO={handleUpdateQSO}
+            onDeleteQSO={handleDeleteQSO}
+            onDeleteQSOs={handleDeleteQSOs}
+            onDeleteArchivedLog={handleDeleteArchivedLog}
+            onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
+            onImportADIF={handleImportADIF}
+            onOpenReply={handleOpenReplyForQSO}
+          /></DeferredMount>
         </NewQSOForm></DeferredMount>
+        <DeferredMount activateOnHash="ft8-bridge-panel">
+          <Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />
+        </DeferredMount>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <DeferredMount><EQSLMailbox /></DeferredMount>
