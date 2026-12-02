@@ -118,6 +118,19 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, callsign: pair.callsign, deviceToken: token });
   }
 
+  if (action === "revoke_device") {
+    const auth = req.headers.get("authorization") ?? "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (token.length < 40) return json({ ok: false, error: "missing_device_token" }, 401);
+    const { data, error } = await db.from("ft8_bridge_devices")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("token_hash", await sha256(token)).is("revoked_at", null)
+      .select("id").maybeSingle();
+    if (error) return json({ ok: false, error: "device_revoke_failed" }, 500);
+    if (!data) return json({ ok: false, error: "device_not_authorized" }, 401);
+    return json({ ok: true, revoked: true });
+  }
+
   if (action === "status" || action === "revoke_devices") {
     const callsign = normalizeCallsign(body.callsign);
     const identityToken = typeof body.identityToken === "string" ? body.identityToken.trim() : "";
