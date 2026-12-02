@@ -45,12 +45,21 @@ const UserDirectory = React.lazy(() => import('./components/UserDirectory').then
 const PatentDownloadedPage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentDownloadedPage })));
 const PatentSharePage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentSharePage })));
 
-function DeferredMount({ children }: { children: React.ReactNode }) {
+function DeferredMount({ children, activateOnHash }: { children: React.ReactNode; activateOnHash?: string }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [activated, setActivated] = useState(false);
   useEffect(() => {
+    if (!activateOnHash) return;
+    const activateForDeepLink = () => {
+      if (window.location.hash === `#${activateOnHash}`) setActivated(true);
+    };
+    activateForDeepLink();
+    window.addEventListener('hashchange', activateForDeepLink);
+    return () => window.removeEventListener('hashchange', activateForDeepLink);
+  }, [activateOnHash]);
+  useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host || activated) return;
     if (typeof IntersectionObserver === 'undefined') {
       setActivated(true);
       return;
@@ -63,7 +72,7 @@ function DeferredMount({ children }: { children: React.ReactNode }) {
     }, { rootMargin: '600px 0px' });
     observer.observe(host);
     return () => observer.disconnect();
-  }, []);
+  }, [activated]);
   return (
     <div ref={hostRef} className="w-full min-w-0">
       {activated
@@ -761,7 +770,7 @@ function MainApp() {
         </div>
         <RadioPrefixLookup />
         <PendingEqslDeliveries />
-        <DeferredMount><NewQSOForm
+        <DeferredMount activateOnHash="ft8-bridge-panel"><NewQSOForm
           onAddQSO={handleAddQSO}
           onFinishContest={handleFinishContest}
           contestLogs={contestLogs}
