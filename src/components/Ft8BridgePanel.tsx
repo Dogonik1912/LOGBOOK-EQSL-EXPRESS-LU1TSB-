@@ -18,7 +18,8 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   const [expiresAt, setExpiresAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Preparado para vincular LogBook FT8 Bridge.');
-  const [launchUrl, setLaunchUrl] = useState('');
+  const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isWindowsDevice = /Windows NT/i.test(navigator.userAgent);
   const panelRef = useRef<HTMLDetailsElement | null>(null);
 
   useEffect(() => {
@@ -125,9 +126,16 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
 
   const copyCode = () => {
     if (!pairCode) return;
+    if (isMobileDevice) {
+      setStatus('Este código debe introducirse en FT8 Bridge abierto en tu PC con Windows. No hace falta copiarlo por WhatsApp: mirá el código en este teléfono y escribilo en la computadora.');
+      return;
+    }
+    if (!isWindowsDevice) {
+      setStatus('FT8 Bridge solo funciona en una PC con Windows. Abrí LogBook desde esa computadora para completar la vinculación automática.');
+      return;
+    }
     const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(pairCode)}`;
-    // El código viaja en el enlace de protocolo; no se necesita leer ni pedir acceso al portapapeles.
-    setStatus('Abriendo FT8 Bridge para completar la vinculación automáticamente…');
+    setStatus('Abriendo FT8 Bridge en esta PC con Windows para completar la vinculación…');
     window.location.href = handoffUrl;
   };
 
@@ -157,9 +165,15 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
       {pairCode && (
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-cyan-50 p-3">
           <span className="font-mono text-2xl font-black tracking-[0.18em] text-cyan-950">{pairCode}</span>
-          <button type="button" onClick={() => void copyCode()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-cyan-800/30 bg-white px-3 text-xs font-bold text-cyan-900">
-            <Copy className="h-4 w-4" /> Vincular automáticamente con FT8 Bridge
-          </button>
+          {isWindowsDevice ? (
+            <button type="button" onClick={() => void copyCode()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-cyan-800/30 bg-white px-3 text-xs font-bold text-cyan-900">
+              <Copy className="h-4 w-4" /> Vincular automáticamente en esta PC
+            </button>
+          ) : isMobileDevice ? (
+            <p className="w-full text-sm font-semibold leading-5 text-cyan-950">¡Importante! Estás en el celular. Este código debés escribirlo en FT8 Bridge abierto en tu PC con Windows. No lo pegues en el teléfono ni intentes abrir el programa desde aquí.</p>
+          ) : (
+            <p className="w-full text-sm font-semibold leading-5 text-cyan-950">FT8 Bridge es exclusivo para PC con Windows. Abrí LogBook desde esa PC para vincular automáticamente.</p>
+          )}
           <span className="text-xs text-cyan-900">Vence a las {expiresAt || 'en 10 minutos'} · uso único</span>
         </div>
       )}
