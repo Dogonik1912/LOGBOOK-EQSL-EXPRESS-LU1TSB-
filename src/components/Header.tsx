@@ -360,43 +360,45 @@ export const Header: React.FC<HeaderProps> = ({
   const [shareCopied, setShareCopied] = useState(false);
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
   const shareUrl = 'https://logbook-eqsl-express-lu-1-tsb.vercel.app/';
+  const bridgeShareUrl = shareUrl + 'ft8-bridge';
   const shareText = getLocalizedShareText(resolveShareLanguage(shareLanguage));
-  const shareOptions = [
-    { name: 'WhatsApp', mark: 'wa', color: 'bg-green-600', url: () => 'https://wa.me/?text=' + encodeURIComponent(shareText + ' ' + shareUrl) },
-    { name: 'Telegram', mark: 'tg', color: 'bg-sky-500', url: () => 'https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(shareText) },
+  const makeShareOptions = (url: string, message: string, title: string) => [
+    { name: 'WhatsApp', mark: 'wa', color: 'bg-green-600', url: () => 'https://wa.me/?text=' + encodeURIComponent(message + ' ' + url) },
+    { name: 'Telegram', mark: 'tg', color: 'bg-sky-500', url: () => 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(message) },
     { name: 'Instagram', mark: 'ig', color: 'bg-pink-600', url: () => 'https://www.instagram.com/' },
-    { name: 'X', mark: 'X', color: 'bg-black', url: () => 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(shareUrl) },
-    { name: 'Facebook', mark: 'f', color: 'bg-blue-700', url: () => 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl) },
+    { name: 'X', mark: 'X', color: 'bg-black', url: () => 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(message) + '&url=' + encodeURIComponent(url) },
+    { name: 'Facebook', mark: 'f', color: 'bg-blue-700', url: () => 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url) },
     { name: 'TikTok', mark: '♪', color: 'bg-black', url: () => 'https://www.tiktok.com/' },
-    { name: 'Messenger', mark: 'm', color: 'bg-blue-600', url: () => 'https://www.facebook.com/dialog/send?link=' + encodeURIComponent(shareUrl) },
-    { name: 'Gmail', mark: 'M', color: 'bg-red-600', url: () => 'https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent('LOGBOOK eQSL EXPRESS') + '&body=' + encodeURIComponent(shareText + '\n' + shareUrl) },
-    { name: 'Outlook', mark: 'O', color: 'bg-sky-700', url: () => 'https://outlook.live.com/mail/0/deeplink/compose?subject=' + encodeURIComponent('LOGBOOK eQSL EXPRESS') + '&body=' + encodeURIComponent(shareText + '\n' + shareUrl) },
+    { name: 'Messenger', mark: 'm', color: 'bg-blue-600', url: () => 'https://www.facebook.com/dialog/send?link=' + encodeURIComponent(url) },
+    { name: 'Gmail', mark: 'M', color: 'bg-red-600', url: () => 'https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(message + '\\n' + url) },
+    { name: 'Outlook', mark: 'O', color: 'bg-sky-700', url: () => 'https://outlook.live.com/mail/0/deeplink/compose?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(message + '\\n' + url) },
   ];
-  const handleShareChoice = async (name: string, url: string) => {
+  const bridgeShareText = 'Conocé LOGBOOK FT8 BRIDGE y seguí la guía paso a paso para conectarlo con LOGBOOK eQSL EXPRESS.';
+  const handleShareChoice = async (name: string, url: string, targetUrl: string, message: string, title: string) => {
     setShareMenuOpen(false);
     if (name === 'Facebook' || name === 'Messenger') {
-      // En móviles, el menú nativo permite compartir y volver a la app sin
-      // navegar la pestaña actual hacia el diálogo externo de Facebook.
       if (typeof navigator.share === 'function') {
-        try {
-          await navigator.share({ title: 'LOGBOOK eQSL EXPRESS', text: shareText, url: shareUrl });
-          return;
-        } catch (error) {
-          // Cancelar el menú de compartir no debe sacar al usuario de LogBook.
-          if ((error as Error)?.name === 'AbortError') return;
-        }
+        try { await navigator.share({ title, text: message, url: targetUrl }); return; }
+        catch (error) { if ((error as Error)?.name === 'AbortError') return; }
       }
-      try { await navigator.clipboard.writeText(shareText + ' ' + shareUrl); } catch { /* Se ofrece copiar manualmente abajo. */ }
-      window.alert('No se abrió el menú para compartir. El enlace está copiado si tu navegador lo permite; seguís en LogBook.');
+      try { await navigator.clipboard.writeText(message + ' ' + targetUrl); } catch { /* El botón Copiar link sigue disponible. */ }
+      window.alert('No se abrió el menú para compartir. El enlace quedó copiado si el navegador lo permitió.');
       return;
     }
     if (name === 'Instagram' || name === 'TikTok') {
-      try { await navigator.clipboard.writeText(shareText + ' ' + shareUrl); } catch { /* El usuario puede copiar el enlace manualmente si el navegador lo permite. */ }
+      try { await navigator.clipboard.writeText(message + ' ' + targetUrl); } catch { /* El usuario puede copiarlo manualmente. */ }
       window.open(url, '_blank', 'noopener,noreferrer');
-      window.alert('Copiá el enlace de LOGBOOK eQSL EXPRESS y pegalo en tu publicación.');
+      window.alert('Pegá el enlace en tu publicación.');
       return;
     }
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  const copyShareLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 1800);
+    } catch { window.alert('No se pudo copiar automáticamente.'); }
   };
 
   // Colores del indicativo inspirados en la bandera del país seleccionado.
@@ -1062,21 +1064,42 @@ export const Header: React.FC<HeaderProps> = ({
               {shareMenuOpen && (
                 <div role="menu" className="fixed left-1/2 top-auto z-[100] mt-2 w-[min(15rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl sm:absolute sm:left-1/2 sm:top-full sm:w-60 sm:-translate-x-1/2">
                   <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma del mensaje" />
-                  <p className="px-2 py-1.5 text-[11px] text-slate-400">Elegí dónde compartir</p>
-                  <div className="grid grid-cols-2 gap-1">
-                    {shareOptions.map((option) => (
-                      <button key={option.name} type="button" role="menuitem"
-                        onClick={() => handleShareChoice(option.name, option.url())}
-                        className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-100 hover:bg-slate-800">
-                        <span className={option.color + " flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"}>{option.mark}</span>
-                        <span>{option.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); setShareCopied(true); window.setTimeout(() => setShareCopied(false), 1800); } catch { /* No abrir diálogos; mantener la interfaz sin interrumpir. */ } setShareMenuOpen(false); }}
-                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
-                    <Copy className="h-4 w-4" /> Copiar enlace de la app
-                  </button>
+                  <section className="border-b border-slate-700 pb-2">
+                    <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK eQSL EXPRESS</p>
+                    <p className="px-2 pb-1 text-[11px] text-slate-400">Elegí dónde compartir</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {makeShareOptions(shareUrl, shareText, 'LOGBOOK eQSL EXPRESS').map((option) => (
+                        <button key={'logbook-' + option.name} type="button" role="menuitem"
+                          onClick={() => handleShareChoice(option.name, option.url(), shareUrl, shareText, 'LOGBOOK eQSL EXPRESS')}
+                          className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-100 hover:bg-slate-800">
+                          <span className={option.color + " flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"}>{option.mark}</span>
+                          <span>{option.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => { void copyShareLink(shareUrl); setShareMenuOpen(false); }}
+                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
+                      <Copy className="h-4 w-4" /> Copiar link
+                    </button>
+                  </section>
+                  <section className="pt-2">
+                    <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK FT8 BRIDGE</p>
+                    <p className="px-2 pb-1 text-[11px] text-slate-400">Compartí la guía de instalación y sincronización</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {makeShareOptions(bridgeShareUrl, bridgeShareText, 'LOGBOOK FT8 BRIDGE').map((option) => (
+                        <button key={'bridge-' + option.name} type="button" role="menuitem"
+                          onClick={() => handleShareChoice(option.name, option.url(), bridgeShareUrl, bridgeShareText, 'LOGBOOK FT8 BRIDGE')}
+                          className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-100 hover:bg-slate-800">
+                          <span className={option.color + " flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"}>{option.mark}</span>
+                          <span>{option.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => { void copyShareLink(bridgeShareUrl); setShareMenuOpen(false); }}
+                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
+                      <Copy className="h-4 w-4" /> Copiar link
+                    </button>
+                  </section>
                 </div>
               )}
               {shareCopied && <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-full bg-slate-800 px-4 py-2 text-sm font-medium text-white shadow-lg">Copiado</div>}
