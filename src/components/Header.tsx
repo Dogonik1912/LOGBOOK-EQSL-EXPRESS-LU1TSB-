@@ -1086,6 +1086,12 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               {shareMenuOpen && (
                 <div role="menu" style={{ ...shareMenuPosition, overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch" }} className="rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl">
+                  <div className="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end bg-slate-900 px-2 pt-2">
+                    <button type="button" onClick={() => setShareMenuOpen(false)} aria-label="Cerrar menú de compartir" title="Cerrar"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-red-400 bg-red-600 text-white shadow hover:bg-red-500">
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
                   <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma del mensaje" />
                   <section className="border-b border-slate-700 pb-2">
                     <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK FT8 BRIDGE</p>
