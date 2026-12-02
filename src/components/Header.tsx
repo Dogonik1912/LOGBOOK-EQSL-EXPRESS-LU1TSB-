@@ -540,6 +540,8 @@ export const Header: React.FC<HeaderProps> = ({
     const checkPublicProfileCompletion = async () => {
       const token = localStorage.getItem('community_chat_identity_token') || '';
       const callsign = (activeIdentityCallsign || readCallsign() || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+      const hintSeenKey = `lb_profile_photo_hint_seen:${callsign || 'default'}`;
+      if (localStorage.getItem(hintSeenKey) === '1') { if (active) setShowProfileSetupHint(false); return; }
       if (!supabase || !token || callsign.length < 3) { if (active) setShowProfileSetupHint(false); return; }
       try {
         const { data, error } = await supabase.rpc('community_public_profile_details', { p_callsigns: [callsign] });
@@ -1119,10 +1121,15 @@ export const Header: React.FC<HeaderProps> = ({
             {showProfileSetupHint && <span aria-hidden="true" className="pointer-events-none absolute -top-8 left-1/2 z-50 -translate-x-1/2 animate-bounce text-3xl drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">👇</span>}
             <button
               type="button"
-              onClick={() => { setShowProfileSetupHint(false); onOpenSettings(); }}
+              onClick={() => {
+                const hintCallsign = (activeIdentityCallsign || readCallsign() || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+                localStorage.setItem(`lb_profile_photo_hint_seen:${hintCallsign || 'default'}`, '1');
+                setShowProfileSetupHint(false);
+                onOpenSettings();
+              }}
               className={"inline-flex min-h-9 min-w-9 items-center justify-center p-1.5 text-slate-100 rounded-lg border transition-all cursor-pointer " + (showProfileSetupHint ? "animate-pulse bg-amber-300 border-white text-slate-950 ring-4 ring-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.95)] scale-110" : "bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-500")}
-              title={showProfileSetupHint ? "Completá tu Grid Locator y nombre de operador" : "Ajustes de estación"}
-              aria-label={showProfileSetupHint ? "Completá tu Grid Locator y nombre de operador en Ajustes" : "Ajustes de estación"}
+              title={showProfileSetupHint ? "Abrí Ajustes para ver el campo de foto de perfil" : "Ajustes de estación"}
+              aria-label={showProfileSetupHint ? "Abrí Ajustes para ver el campo de foto de perfil" : "Ajustes de estación"}
             >
               <Settings className="w-4 h-4" />
             </button>
