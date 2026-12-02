@@ -63,9 +63,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [galleryImages, setGalleryImages] = useState<Array<{ id: string; name: string; dataUrl: string }>>([]);
   const [defaultEQSLTheme, setDefaultEQSLTheme] = useState('navy');
   const [eqslSoundAlerts, setEqslSoundAlerts] = useState(true);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushStatus, setPushStatus] = useState('');
   const [gridSaveBusy, setGridSaveBusy] = useState(false);
   const [gridSaveStatus, setGridSaveStatus] = useState('');
   const [callsignSaveBusy, setCallsignSaveBusy] = useState(false);
@@ -275,14 +272,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       } catch { setGalleryImages([]); }
       setDefaultEQSLTheme(localStorage.getItem('eqsl_theme') || 'navy');
       setEqslSoundAlerts(localStorage.getItem('eqsl_sound_alerts') !== 'false');
-      setPushEnabled(false);
-      setPushBusy(false);
-      setPushStatus('');
-      if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) {
-        navigator.serviceWorker.ready.then((registration) => registration.pushManager.getSubscription()).then((subscription) => {
-          setPushEnabled(Boolean(subscription && Notification.permission === 'granted'));
-        }).catch(() => setPushEnabled(false));
-      }
       setGridSaveStatus('');
       setCallsignSaveStatus('');
     }
@@ -604,64 +593,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     }
   };
 
-  const togglePushNotifications = async () => {
-    if (pushBusy) return;
-    setPushBusy(true);
-    setPushStatus('');
-    try {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-        throw new Error('Este navegador no admite notificaciones push.');
-      }
-      const identityToken = localStorage.getItem('community_chat_identity_token') || '';
-      const verifiedCallsign = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
-      if (!identityToken || !verifiedCallsign) {
-        throw new Error('Primero verificá tu señal distintiva en este dispositivo.');
-      }
-      const registration = await navigator.serviceWorker.ready;
-      const existing = await registration.pushManager.getSubscription();
-      if (pushEnabled) {
-        if (existing) {
-          const response = await fetch('/api/push-subscription', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'unsubscribe', token: identityToken, callsign: verifiedCallsign, endpoint: existing.endpoint }),
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || 'No se pudo desactivar el aviso push.');
-          await existing.unsubscribe();
-        }
-        setPushEnabled(false);
-        setEqslSoundAlerts(false);
-        localStorage.setItem('eqsl_sound_alerts', 'false');
-        window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
-        setPushStatus('Notificaciones desactivadas.');
-        return;
-      }
-      const publicKey = (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY as string | undefined;
-      if (!publicKey) throw new Error('Falta configurar la clave pública de notificaciones.');
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error('No se autorizó el permiso de notificaciones. Revisá los permisos de Android/Chrome.');
-      const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(publicKey.length / 4) * 4, '=')), ch => ch.charCodeAt(0));
-      const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-      const response = await fetch('/api/push-subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'subscribe', token: identityToken, callsign: verifiedCallsign, subscription: subscription.toJSON(), alertsEnabled: true }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'No se pudo registrar este dispositivo.');
-      setPushEnabled(true);
-      setEqslSoundAlerts(true);
-      localStorage.setItem('eqsl_sound_alerts', 'true');
-      window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
-      setPushStatus('Notificaciones activadas.');
-    } catch (error) {
-      setPushStatus(error instanceof Error ? error.message : 'No se pudo cambiar la configuración de notificaciones.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
   const handleAcceptQraOperator = async () => {
     const callsign = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
     const token = localStorage.getItem('community_chat_identity_token') || '';
@@ -956,25 +887,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               <p className="text-xs text-slate-400">Vinculado permanentemente a tu SD/indicativo.</p>
             </section>
           )}
-
-          <section className="py-2 border-y border-slate-800" aria-labelledby="eqsl-alert-settings">
-            <div className="flex items-center justify-between gap-3 min-h-10">
-              <label htmlFor="eqsl-push-toggle" className="text-sm font-semibold text-white">Notificaciones push de eQSL</label>
-              <button
-                id="eqsl-push-toggle"
-                type="button"
-                role="switch"
-                aria-checked={pushEnabled}
-                aria-label="Activar o desactivar notificaciones push de eQSL"
-                disabled={pushBusy}
-                onClick={togglePushNotifications}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-slate-900 disabled:opacity-60 ${pushEnabled ? 'bg-emerald-500' : 'bg-slate-600'}`}
-              >
-                <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${pushEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
-            </div>
-            {pushStatus && <p role="status" className="mt-1 text-[11px] text-slate-400 break-words">{pushStatus}</p>}
-          </section>
 
           <div className="pt-2 border-t border-slate-800">
             <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400">2. Galería de diseños eQSL predeterminados</h3>
