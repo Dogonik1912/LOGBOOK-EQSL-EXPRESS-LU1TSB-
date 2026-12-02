@@ -21,8 +21,24 @@ type Verification = {
 
 export const Ft8BridgeOnboardingPage: React.FC = () => {
   const [step, setStep] = useState(0);
+  const [installerReady, setInstallerReady] = useState(false);
   const [verification, setVerification] = useState<Verification | null>(null);
   const [statusMessage, setStatusMessage] = useState('Comprobando la vinculación con LogBook…');
+
+  useEffect(() => {
+    let active = true;
+    const checkInstaller = async () => {
+      if (!supabase) return;
+      try {
+        const { data, error } = await supabase.storage.from('ft8-bridge-downloads')
+          .list('', { search: 'LogBook-FT8-Bridge-Setup-Windows.exe' });
+        if (active && !error) setInstallerReady(Boolean(data?.some((file) => file.name === 'LogBook-FT8-Bridge-Setup-Windows.exe')));
+      } catch { /* La descarga permanece deshabilitada si no se puede verificar el archivo. */ }
+    };
+    void checkInstaller();
+    const interval = window.setInterval(() => void checkInstaller(), 30000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -113,9 +129,13 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
                 <h2 className="text-lg font-bold">{current.title}</h2>
               </div>
               <p className="mt-4 text-sm leading-6 text-slate-300">{current.body}</p>
-              {step === 0 && <div className="mt-4 rounded-lg border border-amber-400/30 bg-amber-950/30 px-3 py-3 text-sm text-amber-100">
-                <Download className="mr-2 inline h-4 w-4" /> El instalador Windows está generado y probado; falta publicarlo en el almacenamiento para habilitar la descarga pública.
-              </div>}
+              {step === 0 && (installerReady
+                ? <a href="https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-500">
+                    <Download className="h-4 w-4" /> Descargar instalador Windows
+                  </a>
+                : <div className="mt-4 rounded-lg border border-amber-400/30 bg-amber-950/30 px-3 py-3 text-sm text-amber-100">
+                    <Download className="mr-2 inline h-4 w-4" /> El instalador está generado y probado. La descarga se habilitará automáticamente cuando el archivo se publique en el almacenamiento.
+                  </div>)}
               {(step === 2 || step === 3) && <a href="/#ft8-bridge-panel" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-600">Abrir el panel de vinculación de LogBook <ArrowRight className="h-4 w-4" /></a>}
               <div className="mt-6 flex items-center justify-between gap-3">
                 <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 disabled:opacity-40"><ArrowLeft className="h-4 w-4" /> Anterior</button>
