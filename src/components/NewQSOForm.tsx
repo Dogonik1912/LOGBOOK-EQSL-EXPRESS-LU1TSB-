@@ -58,9 +58,10 @@ interface NewQSOFormProps {
   contestQsos: QSO[];
   allQsos: QSO[];
   children?: React.ReactNode;
+  ft8BridgePanel?: React.ReactNode;
 }
 
-export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, contestLogs, onFinishLLOTA, hasDuplicateQSO, contestQsos, allQsos, children }) => {
+export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContest, contestLogs, onFinishLLOTA, hasDuplicateQSO, contestQsos, allQsos, children, ft8BridgePanel }) => {
   const formatDateTime = (date: Date, utc: boolean) => ({
     date: `${utc ? date.getUTCFullYear() : date.getFullYear()}-${String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0')}-${String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0')}`,
     time: `${String(utc ? date.getUTCHours() : date.getHours()).padStart(2, '0')}:${String(utc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0')}`,
@@ -1471,6 +1472,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       </div>
 
       {children && !contestMode && <div className="mt-4 mb-4">{children}</div>}
+      {ft8BridgePanel && <div className="mt-4 mb-4">{ft8BridgePanel}</div>}
 
         {/* Controles opcionales al final del formulario: no se altera su lógica ni sus estados. */}
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
