@@ -123,20 +123,12 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
     };
   }, [pullQsos]);
 
-  const copyCode = async () => {
+  const copyCode = () => {
     if (!pairCode) return;
-    const code = pairCode;
-    const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(code)}`;
-    // Invoke the registered Windows protocol synchronously in the click gesture.
-    // Awaiting clipboard access first can cause the browser to block external-app launch.
+    const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(pairCode)}`;
+    // El código viaja en el enlace de protocolo; no se necesita leer ni pedir acceso al portapapeles.
+    setStatus('Abriendo FT8 Bridge para completar la vinculación automáticamente…');
     window.location.href = handoffUrl;
-    setStatus('Solicitando a Windows que abra FT8 Bridge con el código cargado…');
-    try {
-      await navigator.clipboard.writeText(code);
-      setStatus('Código copiado. Si Windows pregunta, permite abrir LogBook FT8 Bridge.');
-    } catch {
-      setStatus('Se solicitó abrir FT8 Bridge. Si no se carga el código, cópialo manualmente desde aquí.');
-    }
   };
 
   return (
@@ -166,7 +158,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-cyan-50 p-3">
           <span className="font-mono text-2xl font-black tracking-[0.18em] text-cyan-950">{pairCode}</span>
           <button type="button" onClick={() => void copyCode()} className="inline-flex min-h-9 items-center gap-1 rounded-md border border-cyan-800/30 bg-white px-3 text-xs font-bold text-cyan-900">
-            <Copy className="h-4 w-4" /> Copiar y abrir FT8 Bridge
+            <Copy className="h-4 w-4" /> Vincular automáticamente con FT8 Bridge
           </button>
           <span className="text-xs text-cyan-900">Vence a las {expiresAt || 'en 10 minutos'} · uso único</span>
         </div>
