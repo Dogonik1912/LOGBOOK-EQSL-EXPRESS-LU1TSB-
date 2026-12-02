@@ -545,9 +545,9 @@ export const Header: React.FC<HeaderProps> = ({
         const { data, error } = await supabase.rpc('community_public_profile_details', { p_callsigns: [callsign] });
         if (!active || error) return;
         const row = Array.isArray(data) ? data.find((item: any) => String(item.callsign || '').trim().toUpperCase() === callsign) : null;
-        const hasPhoto = Boolean(String(row?.photo_data_url || '').trim() || localStorage.getItem('user_profile_photo'));
-        const hasQra = Boolean(String(row?.qra_operator || '').trim());
-        setShowProfileSetupHint(!(hasPhoto && hasQra));
+        const hasGrid = Boolean(String(row?.grid_locator || row?.maidenhead_locator || localStorage.getItem('user_grid_locator') || '').trim());
+        const hasQra = Boolean(String(row?.qra_operator || localStorage.getItem('radio_license_holder_name') || '').trim());
+        setShowProfileSetupHint(!(hasGrid && hasQra));
       } catch { /* Si no se puede consultar, no se interrumpe el uso de LogBook. */ }
     };
     void checkPublicProfileCompletion();
@@ -1121,8 +1121,8 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => { setShowProfileSetupHint(false); onOpenSettings(); }}
               className={"inline-flex min-h-9 min-w-9 items-center justify-center p-1.5 text-slate-100 rounded-lg border transition-all cursor-pointer " + (showProfileSetupHint ? "animate-pulse bg-amber-300 border-white text-slate-950 ring-4 ring-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.95)] scale-110" : "bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-500")}
-              title={showProfileSetupHint ? "Completá tu perfil público: foto y nombre de operador" : "Ajustes de estación"}
-              aria-label={showProfileSetupHint ? "Completá tu perfil público en Ajustes" : "Ajustes de estación"}
+              title={showProfileSetupHint ? "Completá tu Grid Locator y nombre de operador" : "Ajustes de estación"}
+              aria-label={showProfileSetupHint ? "Completá tu Grid Locator y nombre de operador en Ajustes" : "Ajustes de estación"}
             >
               <Settings className="w-4 h-4" />
             </button>
