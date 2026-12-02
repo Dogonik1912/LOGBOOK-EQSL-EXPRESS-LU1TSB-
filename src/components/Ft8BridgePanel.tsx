@@ -110,7 +110,9 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   };
 
   return (
-    <section id="ft8-bridge-panel" className="mb-4 rounded-xl border border-cyan-300/50 bg-white p-4 shadow-sm scroll-mt-4" aria-labelledby="ft8-bridge-title">
+    <details id="ft8-bridge-panel" className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3 scroll-mt-4">
+      <summary className="cursor-pointer list-none text-sm font-semibold text-white">LOGBOOK FT8 BRIDGE</summary>
+      <div className="space-y-3 rounded-lg border border-slate-800 p-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <RadioTower className="h-5 w-5 text-cyan-700" aria-hidden="true" />
@@ -139,7 +141,9 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
           <span className="text-xs text-cyan-900">Vence a las {expiresAt || 'en 10 minutos'} · uso único</span>
         </div>
       )}
-      <p className="mt-2 text-xs text-slate-600" role="status" aria-live="polite">{status}</p>
-    </section>
+      <p className="mt-2 text-xs text-slate-300" role="status" aria-live="polite">{status}</p>
+      <p className="text-xs leading-5 text-slate-400">Asistencia: <a href="/ft8-bridge" className="font-semibold text-cyan-300 underline">instrucciones de instalación, vinculación y configuración paso a paso</a>.</p>
+      </div>
+    </details>
   );
 };
