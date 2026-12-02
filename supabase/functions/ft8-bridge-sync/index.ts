@@ -180,12 +180,17 @@ Deno.serve(async (req: Request) => {
     if (!(await verifyBrowserIdentity(callsign, identityToken))) {
       return json({ ok: false, error: "identity_not_verified" }, 403);
     }
+    const offset = Number.isInteger(body.offset) && Number(body.offset) >= 0 ? Number(body.offset) : 0;
+    if (offset > 1000000) return json({ ok: false, error: "pull_offset_too_large" }, 400);
     const { data, error } = await db.from("logbook_qsos")
       .select("client_qso_id,payload,server_received_at")
       .eq("callsign", callsign).is("deleted_at", null)
-      .order("server_received_at", { ascending: true }).limit(1000);
+      .order("server_received_at", { ascending: true })
+      .order("client_qso_id", { ascending: true })
+      .range(offset, offset + 999);
     if (error) return json({ ok: false, error: "qso_pull_failed" }, 500);
-    return json({ ok: true, callsign, records: data ?? [], truncated: (data?.length ?? 0) === 1000 });
+    const records = data ?? [];
+    return json({ ok: true, callsign, records, nextOffset: records.length === 1000 ? offset + 1000 : null });
   }
 
   return json({ ok: false, error: "unknown_action" }, 400);
