@@ -222,10 +222,13 @@ export const ReceivedEQSLPage: React.FC = () => {
   };
 
   const returnHome = () => window.location.replace(window.location.origin + '/');
+  const returnToPost = () => window.location.replace(window.location.origin + '/?open_eqsl_inbox=1');
+  const openedFromPost = new URLSearchParams(window.location.search).has('e');
   const hasAndroidGalleryBridge = typeof window !== 'undefined' && typeof window.AndroidEQSL?.saveToGallery === 'function';
 
   return <main lang={language} className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-3 sm:p-5">
     <section className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 p-3 sm:p-6 shadow-2xl">
+      {openedFromPost && <button type="button" onClick={returnToPost} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700" aria-label="Volver a eQSL POST"><span aria-hidden="true" className="text-xl leading-none">←</span> Volver a eQSL POST</button>}
       <h1 className="text-xl sm:text-3xl font-extrabold text-amber-300 mb-2 text-center">{card?.isResponse ? 'Respuesta eQSL' : t.title}</h1>
       {!card?.isResponse && <p className="text-base sm:text-lg font-semibold text-slate-100 mb-4 text-center">{t.intro}</p>}
       {card && alreadyViewed && <p role="status" className="mb-4 rounded-lg border border-amber-400/50 bg-amber-950/60 p-3 text-center font-semibold text-amber-200">{card.isResponse ? 'Esta respuesta ya fue vista o enviada.' : 'Esta eQSL ya fue vista o descargada.'}</p>}
