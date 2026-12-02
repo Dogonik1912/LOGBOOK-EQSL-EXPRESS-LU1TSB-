@@ -253,6 +253,6 @@ export default async function handler(req, res) {
     return json(res, 400, { error: 'Acción no válida.' });
   } catch (error) {
     const missing = String(error?.message || '').includes('NOT_CONFIGURED');
-    return json(res, missing ? 503 : 500, { error: missing ? 'Las notificaciones push todavía no están configuradas en el servidor.' : 'No se pudo guardar la suscripción de notificaciones.' });
+    return json(res, missing ? 503 : 500, { error: missing ? 'Las notificaciones push todavía no están configuradas en el servidor.' : 'No se pudo completar la operación.' });
   }
 }
