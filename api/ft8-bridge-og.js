@@ -1,5 +1,5 @@
 const SITE = "https://logbook-eqsl-express-lu-1-tsb.vercel.app";
-const IMAGE = SITE + "/ft8-bridge-share.png";
+const IMAGE = "https://dmmcy0pwk6bqi.cloudfront.net/a854bc6b19c03448193dd3cc0f540d81ea646fde";
 
 module.exports = function handler(_req, res) {
   const title = "LOGBOOK FT8 BRIDGE";
@@ -17,7 +17,7 @@ module.exports = function handler(_req, res) {
 <meta property="og:type" content="website"><meta property="og:url" content="${page}">
 <meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:image" content="${IMAGE}"><meta property="og:image:secure_url" content="${IMAGE}">
-<meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="LogBook FT8 Bridge: Conexión de Radio Digital">
+<meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="LogBook FT8 Bridge: Conexión de Radio Digital">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(description)}"><meta name="twitter:image" content="${IMAGE}">
 </head><body><p><a href="${page}">Abrir LOGBOOK FT8 BRIDGE</a></p></body></html>`);
