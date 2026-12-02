@@ -770,7 +770,8 @@ function MainApp() {
         </div>
         <RadioPrefixLookup />
         <PendingEqslDeliveries />
-        <DeferredMount><NewQSOForm
+        <DeferredMount activateOnHash="ft8-bridge-panel"><NewQSOForm
+          ft8BridgePanel={<Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />}
           onAddQSO={handleAddQSO}
           onFinishContest={handleFinishContest}
           contestLogs={contestLogs}
@@ -792,9 +793,6 @@ function MainApp() {
             onOpenReply={handleOpenReplyForQSO}
           /></DeferredMount>
         </NewQSOForm></DeferredMount>
-        <DeferredMount activateOnHash="ft8-bridge-panel">
-          <Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />
-        </DeferredMount>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
           <DeferredMount><EQSLMailbox /></DeferredMount>
