@@ -357,6 +357,28 @@ export const Header: React.FC<HeaderProps> = ({
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const shareButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [shareMenuPosition, setShareMenuPosition] = useState<React.CSSProperties>({});
+  const toggleShareMenu = () => {
+    if (shareMenuOpen) {
+      setShareMenuOpen(false);
+      return;
+    }
+    setShareLanguage('auto');
+    const anchor = shareButtonRef.current?.getBoundingClientRect();
+    if (anchor) {
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const menuWidth = Math.min(240, viewportWidth - 16);
+      const menuMaxHeight = Math.min(Math.floor(viewportHeight * 0.75), viewportHeight - 16);
+      const left = Math.max(8, Math.min(anchor.left + anchor.width / 2 - menuWidth / 2, viewportWidth - menuWidth - 8));
+      let top = anchor.bottom + 8;
+      if (top + menuMaxHeight > viewportHeight - 8) top = viewportHeight - menuMaxHeight - 8;
+      if (top < anchor.bottom && anchor.top - menuMaxHeight - 8 >= 8) top = anchor.top - menuMaxHeight - 8;
+      setShareMenuPosition({ position: 'fixed', left, top, width: menuWidth, maxHeight: menuMaxHeight, zIndex: 10000 });
+    }
+    setShareMenuOpen(true);
+  };
   const [shareCopied, setShareCopied] = useState(false);
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
   const shareUrl = 'https://logbook-eqsl-express-lu-1-tsb.vercel.app/';
@@ -1051,7 +1073,8 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => { if (!shareMenuOpen) setShareLanguage('auto'); setShareMenuOpen(!shareMenuOpen); }}
+                ref={shareButtonRef}
+                onClick={toggleShareMenu}
                 aria-expanded={shareMenuOpen}
                 aria-haspopup="menu"
                 className="inline-flex min-h-9 w-full min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-500 bg-emerald-600 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-white shadow-sm transition-all cursor-pointer hover:bg-emerald-500"
@@ -1062,7 +1085,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {shareMenuOpen && (
-                <div role="menu" className="absolute left-1/2 top-full z-[100] mt-2 max-h-[min(75dvh,36rem)] w-[min(15rem,calc(100vw-2rem))] -translate-x-1/2 overflow-y-auto overscroll-contain touch-pan-y rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl sm:w-60">
+                <div role="menu" style={{ ...shareMenuPosition, overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch" }} className="rounded-xl border border-slate-700 bg-slate-900 p-2 shadow-2xl">
                   <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma del mensaje" />
                   <section className="border-b border-slate-700 pb-2">
                     <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK FT8 BRIDGE</p>
