@@ -396,6 +396,9 @@ export const Header: React.FC<HeaderProps> = ({
     { name: 'Outlook', mark: 'O', color: 'bg-sky-700', url: () => 'https://outlook.live.com/mail/0/deeplink/compose?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(message + '\\n' + url) },
   ];
   const bridgeShareText = 'Conocé LOGBOOK FT8 BRIDGE y seguí la guía paso a paso para conectarlo con LOGBOOK eQSL EXPRESS.';
+  const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isWindowsDevice = /Windows NT/i.test(navigator.userAgent);
+  const bridgeInstallerUrl = 'https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe';
   const handleShareChoice = async (name: string, url: string, targetUrl: string, message: string, title: string) => {
     setShareMenuOpen(false);
     if (name === 'Facebook' || name === 'Messenger') {
@@ -1179,6 +1182,20 @@ export const Header: React.FC<HeaderProps> = ({
                   <section className="border-b border-slate-700 pb-2">
                     <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK FT8 BRIDGE</p>
                     <p className="px-2 pb-1 text-[11px] text-slate-400">Compartí la guía de instalación y sincronización</p>
+                    {isWindowsDevice ? (
+                      <a href={bridgeInstallerUrl} onClick={() => { try { localStorage.setItem('ft8_bridge_installer_started', '1'); } catch { /* almacenamiento opcional */ } }}
+                        className="mb-2 flex w-full items-center gap-2 rounded-lg border border-cyan-500/50 bg-cyan-950/70 px-3 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-900">
+                        <Download className="h-4 w-4 shrink-0" /> Descargar e instalar FT8 Bridge para Windows
+                      </a>
+                    ) : isMobileDevice ? (
+                      <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-2 text-[11px] leading-5 text-amber-100">
+                        Estás usando un celular. FT8 Bridge se instala únicamente en una PC con Windows. Generá el código en LogBook desde el teléfono y escribilo en FT8 Bridge abierto en tu PC. No intentes abrir el instalador desde el celular.
+                      </p>
+                    ) : (
+                      <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-2 text-[11px] leading-5 text-amber-100">
+                        FT8 Bridge es un programa para Windows. Para instalarlo, abrí LogBook desde una PC con Windows.
+                      </p>
+                    )}
                     <div className="grid grid-cols-2 gap-1">
                       {makeShareOptions(bridgeShareUrl, bridgeShareText, 'LOGBOOK FT8 BRIDGE').map((option) => (
                         <button key={'bridge-' + option.name} type="button" role="menuitem"
