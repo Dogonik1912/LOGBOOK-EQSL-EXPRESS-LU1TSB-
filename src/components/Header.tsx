@@ -350,6 +350,7 @@ export const Header: React.FC<HeaderProps> = ({
     return () => window.clearInterval(timer);
   }, []);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [showInstallHint, setShowInstallHint] = useState(false);
   const [appUserCount, setAppUserCount] = useState<number | null>(null);
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
@@ -687,15 +688,24 @@ export const Header: React.FC<HeaderProps> = ({
       event.preventDefault();
       setInstallPrompt(event);
     };
+    const checkInstallHint = () => setShowInstallHint(localStorage.getItem('logbook_install_header_hint') === '1');
+    const clearInstallHint = () => {
+      localStorage.removeItem('logbook_install_header_hint');
+      setShowInstallHint(false);
+    };
     const onAppInstalled = () => {
       localStorage.setItem('logbook_pwa_installed', '1');
+      clearInstallHint();
       setIsInstalled(true);
       setInstallPrompt(null);
     };
     checkInstalled();
+    checkInstallHint();
+    window.addEventListener('logbook-install-hint', checkInstallHint);
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onAppInstalled);
     return () => {
+      window.removeEventListener('logbook-install-hint', checkInstallHint);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
@@ -976,18 +986,28 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="relative w-full px-2 sm:px-4 py-0.5 sm:py-1 flex flex-col gap-0.5">
         {/* Zona de instalación, compartir app, brújula y ajustes */}
         <div className="flex w-full flex-wrap sm:flex-nowrap items-center justify-center gap-1 sm:gap-1.5">
-          {!isInstalled && <button
-            type="button"
-            onClick={() => { void handleInstall(); }}
-            className="inline-flex min-h-9 items-center gap-1.5 px-2 sm:px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer"
-            title="Instalar LB EQSL EXPRESS en este equipo"
-          >
-            {isInstalled ? <Smartphone className="w-4 h-4" /> : <Download className="w-4 h-4" />}
-            <span className="flex flex-col items-start leading-tight">
-              <span>{isInstalled ? 'App instalada' : 'Instalar app'}</span>
-              <span className="hidden sm:inline text-[10px] font-medium opacity-90">Muy liviana: ocupa muy poco espacio</span>
-            </span>
-          </button>}
+          {!isInstalled && <div className="relative inline-flex">
+            {showInstallHint && <span aria-hidden="true" className="pointer-events-none absolute -top-7 left-1/2 z-50 -translate-x-1/2 animate-bounce text-2xl drop-shadow-lg">👇</span>}
+            <button
+              type="button"
+              onClick={() => {
+                if (showInstallHint) {
+                  localStorage.removeItem('logbook_install_header_hint');
+                  setShowInstallHint(false);
+                }
+                void handleInstall();
+              }}
+              className={"inline-flex min-h-9 items-center gap-1.5 px-2 sm:px-3 py-1 text-slate-950 text-[11px] sm:text-xs font-bold rounded-lg shadow-sm transition-all cursor-pointer " + (showInstallHint ? "animate-pulse bg-emerald-300 ring-4 ring-white scale-105" : "bg-amber-500 hover:bg-amber-400")}
+              title="Instalar LB EQSL EXPRESS en este equipo"
+              aria-label={showInstallHint ? "Paso recomendado: instalar LogBook o crear un acceso directo" : "Instalar LogBook eQSL EXPRESS"}
+            >
+              <Download className="w-4 h-4" />
+              <span className="flex flex-col items-start leading-tight">
+                <span>Instalar app</span>
+                <span className="hidden sm:inline text-[10px] font-medium opacity-90">Muy liviana: ocupa muy poco espacio</span>
+              </span>
+            </button>
+          </div>}
 
           {/* Compartir app y sus accesos meteorológicos en una columna alineada */}
           <div className="flex min-w-0 flex-col items-stretch gap-0">
