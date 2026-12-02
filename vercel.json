@@ -3,83 +3,53 @@
     {
       "source": "/",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store, max-age=0, must-revalidate"
-        }
+        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" }
       ]
     },
     {
       "source": "/index.html",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store, max-age=0, must-revalidate"
-        }
+        { "key": "Cache-Control", "value": "no-store, max-age=0, must-revalidate" }
       ]
     },
     {
       "source": "/sw.js",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, no-store, max-age=0, must-revalidate"
-        }
+        { "key": "Cache-Control", "value": "no-cache, no-store, max-age=0, must-revalidate" }
       ]
     },
     {
       "source": "/manifest.webmanifest",
       "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, max-age=0, must-revalidate"
-        }
+        { "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }
       ]
     }
   ],
   "crons": [
-    {
-      "path": "/api/events-sync",
-      "schedule": "0 4 * * *"
-    }
+    { "path": "/api/events-sync", "schedule": "0 4 * * *" }
   ],
   "git": {
-    "deploymentEnabled": {
-      "main": false
-    }
+    "deploymentEnabled": { "main": false }
   },
   "rewrites": [
     {
-      "source": "/api/events-sync",
-      "destination": "/api/events?__route=sync"
+      "source": "/ft8-bridge",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i)(WhatsApp|facebookexternalhit|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot)"
+        }
+      ],
+      "destination": "/api/ft8-bridge-og"
     },
-    {
-      "source": "/api/contest-archives",
-      "destination": "/api/events?__route=contest-archives"
-    },
-    {
-      "source": "/api/eqsl-share",
-      "destination": "/api/communications?__route=eqsl-share"
-    },
-    {
-      "source": "/api/eqsl-inbox",
-      "destination": "/api/communications?__route=eqsl-inbox"
-    },
-    {
-      "source": "/api/logbook-assistant",
-      "destination": "/api/communications?__route=assistant"
-    },
-    {
-      "source": "/api/llota-references",
-      "destination": "/api/communications?__route=llota-references"
-    },
-    {
-      "source": "/api/patent-share",
-      "destination": "/api/communications?__route=patent-share"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/api/events-sync", "destination": "/api/events?__route=sync" },
+    { "source": "/api/contest-archives", "destination": "/api/events?__route=contest-archives" },
+    { "source": "/api/eqsl-share", "destination": "/api/communications?__route=eqsl-share" },
+    { "source": "/api/eqsl-inbox", "destination": "/api/communications?__route=eqsl-inbox" },
+    { "source": "/api/logbook-assistant", "destination": "/api/communications?__route=assistant" },
+    { "source": "/api/llota-references", "destination": "/api/communications?__route=llota-references" },
+    { "source": "/api/patent-share", "destination": "/api/communications?__route=patent-share" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
