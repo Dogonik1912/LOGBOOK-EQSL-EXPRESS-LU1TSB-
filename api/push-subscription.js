@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { get, put } from '@vercel/blob';
-import { createClient } from '@supabase/supabase-js';
 
 const clean = (v, max = 80) => String(v ?? '').trim().slice(0, max);
 const json = (res, status, body) => res.status(status).json(body);
@@ -78,7 +77,7 @@ async function getCombinedUnreadCount(callsign, cfg) {
     });
     if (!privateResponse.ok) return null;
     const range = privateResponse.headers.get('content-range') || '';
-    const privateMatch = range.match(/\\/(\\d+)$/);
+    const privateMatch = range.match(/\/(\d+)$/);
     if (!privateMatch) return null;
     const privateUnread = Number(privateMatch[1]) || 0;
 
