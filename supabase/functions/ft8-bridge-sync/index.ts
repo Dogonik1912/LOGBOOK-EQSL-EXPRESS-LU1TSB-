@@ -118,6 +118,50 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, callsign: pair.callsign, deviceToken: token });
   }
 
+  if (action === "status" || action === "revoke_devices") {
+    const callsign = normalizeCallsign(body.callsign);
+    const identityToken = typeof body.identityToken === "string" ? body.identityToken.trim() : "";
+    if (!(await verifyBrowserIdentity(callsign, identityToken))) {
+      return json({ ok: false, error: "identity_not_verified" }, 403);
+    }
+
+    if (action === "revoke_devices") {
+      const now = new Date().toISOString();
+      const { data, error } = await db.from("ft8_bridge_devices")
+        .update({ revoked_at: now })
+        .eq("callsign", callsign).is("revoked_at", null)
+        .select("id");
+      if (error) return json({ ok: false, error: "device_revoke_failed" }, 500);
+      return json({ ok: true, revokedCount: data?.length ?? 0, callsign });
+    }
+
+    const { data: devices, error: deviceError } = await db.from("ft8_bridge_devices")
+      .select("id,created_at,last_seen_at")
+      .eq("callsign", callsign).is("revoked_at", null)
+      .order("created_at", { ascending: false }).limit(1);
+    if (deviceError) return json({ ok: false, error: "device_status_failed" }, 500);
+    const device = devices?.[0] ?? null;
+    const { count: qsoCount, error: qsoError } = await db.from("logbook_qsos")
+      .select("client_qso_id", { count: "exact", head: true })
+      .eq("callsign", callsign).is("deleted_at", null);
+    if (qsoError) return json({ ok: false, error: "qso_status_failed" }, 500);
+    const lastSeen = device?.last_seen_at ?? null;
+    const bridgeConnected = Boolean(lastSeen && Date.now() - new Date(lastSeen).getTime() <= 2 * 60 * 1000);
+    const lastSyncResult = (qsoCount ?? 0) > 0
+      ? await db.from("logbook_qsos").select("server_received_at")
+          .eq("callsign", callsign).is("deleted_at", null)
+          .order("server_received_at", { ascending: false }).limit(1).maybeSingle()
+      : { data: null, error: null };
+    if (lastSyncResult.error) return json({ ok: false, error: "qso_status_failed" }, 500);
+    const hasSyncedQso = (qsoCount ?? 0) > 0;
+    const paired = Boolean(device);
+    return json({
+      ok: true, paired, bridgeConnected, lastSeenAt: lastSeen,
+      lastSyncAt: lastSyncResult.data?.server_received_at ?? null,
+      hasSyncedQso, verified: paired && bridgeConnected && hasSyncedQso,
+    });
+  }
+
   if (action === "sync") {
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
