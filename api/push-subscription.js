@@ -102,16 +102,36 @@ async function getCombinedUnreadCount(callsign, cfg) {
 async function readSubscriptions(callsign, cfg) {
   try {
     const result = await get(pathFor(callsign), { access: 'private', token: cfg.blobToken });
-    if (!result || result.statusCode !== 200 || !result.stream) return [];
+    // A missing file is a valid first-time registration; other read failures must not
+    // be treated as an empty list because that could overwrite existing devices.
+    if (!result) return [];
+    if (result.statusCode !== 200 || !result.stream) throw new Error('PUSH_BLOB_READ_FAILED');
     const value = await new Response(result.stream).json();
-    return Array.isArray(value.subscriptions) ? value.subscriptions : [];
-  } catch { return []; }
+    if (!Array.isArray(value.subscriptions)) throw new Error('PUSH_BLOB_DATA_INVALID');
+    return value.subscriptions;
+  } catch (error) {
+    console.error('[push] subscription read failed', {
+      name: error?.name || 'Error',
+      code: error?.code || 'UNKNOWN',
+      statusCode: Number(error?.statusCode) || null,
+    });
+    throw error;
+  }
 }
 async function writeSubscriptions(callsign, subscriptions, cfg) {
-  await put(pathFor(callsign), JSON.stringify({ callsign, subscriptions: subscriptions.slice(-10) }), {
-    access: 'private', token: cfg.blobToken, contentType: 'application/json; charset=utf-8',
-    addRandomSuffix: false, allowOverwrite: true,
-  });
+  try {
+    await put(pathFor(callsign), JSON.stringify({ callsign, subscriptions: subscriptions.slice(-10) }), {
+      access: 'private', token: cfg.blobToken, contentType: 'application/json; charset=utf-8',
+      addRandomSuffix: false, allowOverwrite: true,
+    });
+  } catch (error) {
+    console.error('[push] subscription write failed', {
+      name: error?.name || 'Error',
+      code: error?.code || 'UNKNOWN',
+      statusCode: Number(error?.statusCode) || null,
+    });
+    throw error;
+  }
 }
 export async function sendPrivateMessagePush(callsign, item = {}) {
   if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return;
@@ -230,6 +250,11 @@ export default async function handler(req, res) {
       return json(res, 200, { ok: true });
     }
     const subscriptions = await readSubscriptions(callsign, cfg);
+    if (action === 'status') {
+      const endpoint = clean(req.body?.endpoint, 2000);
+      const stored = subscriptions.find(entry => entry?.subscription?.endpoint === endpoint);
+      return json(res, 200, { ok: true, subscribed: Boolean(stored), alertsEnabled: stored?.alertsEnabled !== false });
+    }
     if (action === 'subscribe') {
       const subscription = req.body?.subscription;
       if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
@@ -253,6 +278,12 @@ export default async function handler(req, res) {
     return json(res, 400, { error: 'Acción no válida.' });
   } catch (error) {
     const missing = String(error?.message || '').includes('NOT_CONFIGURED');
+    console.error('[push] request failed', {
+      name: error?.name || 'Error',
+      code: error?.code || 'UNKNOWN',
+      statusCode: Number(error?.statusCode) || null,
+      missingConfiguration: missing,
+    });
     return json(res, missing ? 503 : 500, { error: missing ? 'Las notificaciones push todavía no están configuradas en el servidor.' : 'No se pudo completar la operación.' });
   }
 }
