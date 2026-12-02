@@ -63,6 +63,9 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [galleryImages, setGalleryImages] = useState<Array<{ id: string; name: string; dataUrl: string }>>([]);
   const [defaultEQSLTheme, setDefaultEQSLTheme] = useState('navy');
   const [eqslSoundAlerts, setEqslSoundAlerts] = useState(true);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushStatus, setPushStatus] = useState('');
   const [gridSaveBusy, setGridSaveBusy] = useState(false);
   const [gridSaveStatus, setGridSaveStatus] = useState('');
   const [callsignSaveBusy, setCallsignSaveBusy] = useState(false);
@@ -331,6 +334,74 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       gridMapMarkerRef.current = null;
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    const checkPushSubscription = async () => {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        if (active) setPushEnabled(false);
+        return;
+      }
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (active) setPushEnabled(Boolean(subscription && Notification.permission === 'granted'));
+      } catch { if (active) setPushEnabled(false); }
+    };
+    void checkPushSubscription();
+    const onIdentityChanged = () => { void checkPushSubscription(); };
+    window.addEventListener('community-active-identity-changed', onIdentityChanged);
+    return () => { active = false; window.removeEventListener('community-active-identity-changed', onIdentityChanged); };
+  }, [isOpen]);
+
+  const togglePushNotifications = async () => {
+    if (pushBusy) return;
+    setPushBusy(true);
+    setPushStatus('');
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) throw new Error('Este navegador no admite notificaciones push.');
+      const identityToken = localStorage.getItem('community_chat_identity_token') || '';
+      const verifiedCallsign = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+      if (!identityToken || !verifiedCallsign) throw new Error('Primero verificá tu señal distintiva en este dispositivo.');
+      const registration = await navigator.serviceWorker.ready;
+      const existing = await registration.pushManager.getSubscription();
+      if (pushEnabled) {
+        if (existing) {
+          const response = await fetch('/api/push-subscription', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'unsubscribe', token: identityToken, callsign: verifiedCallsign, endpoint: existing.endpoint }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'No se pudo desactivar las notificaciones.');
+          await existing.unsubscribe();
+        }
+        setPushEnabled(false);
+        localStorage.setItem('eqsl_sound_alerts', 'false');
+        window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
+        setPushStatus('Notificaciones push desactivadas.');
+        return;
+      }
+      const publicKey = (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY as string | undefined;
+      if (!publicKey) throw new Error('Falta configurar la clave pública de notificaciones.');
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('No se autorizó el permiso. Revisá los permisos de Android/Chrome.');
+      const applicationServerKey = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(publicKey.length / 4) * 4, '=')), ch => ch.charCodeAt(0));
+      const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      const response = await fetch('/api/push-subscription', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'subscribe', token: identityToken, callsign: verifiedCallsign, subscription: subscription.toJSON(), alertsEnabled: true }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'No se pudo registrar este dispositivo.');
+      setPushEnabled(true);
+      localStorage.setItem('eqsl_sound_alerts', 'true');
+      window.dispatchEvent(new Event('eqsl-sound-setting-updated'));
+      setPushStatus('Avisos activados: eQSL y mensajes privados.');
+    } catch (error) {
+      setPushStatus(error instanceof Error ? error.message : 'No se pudo cambiar la configuración de notificaciones.');
+    } finally { setPushBusy(false); }
+  };
 
   const applyGridCoordinates = (lat: number, lon: number) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
@@ -702,6 +773,17 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         </div>
 
         <div className="space-y-4 pt-4">
+          <section className="flex items-center justify-between gap-4 rounded-xl border border-emerald-500/35 bg-slate-950/80 p-3.5" aria-label="Avisos push">
+            <div className="min-w-0">
+              <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">Avisos push</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-300">Recibir avisos de eQSL y mensajes privados, incluso con LogBook cerrada.</p>
+              {pushStatus && <p role="status" className="mt-1 text-[11px] text-amber-300">{pushStatus}</p>}
+            </div>
+            <button type="button" role="switch" aria-checked={pushEnabled} aria-label={pushEnabled ? 'Desactivar avisos push' : 'Activar avisos push'} onClick={() => void togglePushNotifications()} disabled={pushBusy} className={'relative h-8 w-16 shrink-0 rounded-full border-2 transition-colors disabled:opacity-60 ' + (pushEnabled ? 'border-emerald-300 bg-emerald-600' : 'border-rose-300 bg-rose-600')}>
+              <span className={'absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-md transition-transform ' + (pushEnabled ? 'translate-x-8' : 'translate-x-0.5')} />
+              <span className="sr-only">{pushBusy ? 'Guardando' : pushEnabled ? 'Activados' : 'Desactivados'}</span>
+            </button>
+          </section>
           <section className="rounded-xl border border-sky-500/25 bg-slate-950/70 p-3.5 space-y-3" aria-labelledby="profile-photo-title">
             <div>
               <h3 id="profile-photo-title" className="text-xs font-bold uppercase tracking-wider text-sky-300">Foto de perfil</h3>
