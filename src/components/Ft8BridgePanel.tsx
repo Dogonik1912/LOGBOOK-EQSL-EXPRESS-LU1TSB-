@@ -18,6 +18,29 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   const [expiresAt, setExpiresAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('Preparado para vincular LogBook FT8 Bridge.');
+  const panelRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    const revealPanelFromLink = () => {
+      if (window.location.hash !== '#ft8-bridge-panel') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      panel.open = true;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      panel.classList.add('ring-4', 'ring-amber-300', 'bg-amber-950', 'shadow-2xl', 'animate-pulse');
+      window.setTimeout(() => {
+        panel.classList.remove('ring-4', 'ring-amber-300', 'bg-amber-950', 'shadow-2xl', 'animate-pulse');
+      }, 6500);
+      const summary = panel.querySelector('summary');
+      if (summary instanceof HTMLElement) summary.focus({ preventScroll: true });
+    };
+    const frame = window.requestAnimationFrame(revealPanelFromLink);
+    window.addEventListener('hashchange', revealPanelFromLink);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', revealPanelFromLink);
+    };
+  }, []);
 
   const createPairCode = async () => {
     if (!supabase) {
@@ -110,7 +133,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   };
 
   return (
-    <details id="ft8-bridge-panel" className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3 scroll-mt-4">
+    <details ref={panelRef} id="ft8-bridge-panel" className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3 scroll-mt-4 transition-shadow duration-300">
       <summary className="cursor-pointer list-none text-sm font-semibold text-white">LOGBOOK FT8 BRIDGE</summary>
       <div className="space-y-3 rounded-lg border border-slate-800 p-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
