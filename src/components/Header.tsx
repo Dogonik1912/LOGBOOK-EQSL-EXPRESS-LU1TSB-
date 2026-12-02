@@ -831,7 +831,8 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!newRegistrationAdmin || !supabase) {
+    const registrationClient = supabase;
+    if (!newRegistrationAdmin || !registrationClient) {
       setNewRegistrationUnread(0);
       setNewRegistrationList([]);
       return;
@@ -840,7 +841,7 @@ export const Header: React.FC<HeaderProps> = ({
     const loadNotices = async () => {
       const token = localStorage.getItem('community_chat_identity_token') || '';
       if (!token) return;
-      const { data, error } = await supabase.rpc('get_new_community_registration_notices', { p_token: token });
+      const { data, error } = await registrationClient.rpc('get_new_community_registration_notices', { p_token: token });
       if (!active || error || !data) return;
       const callsigns = Array.isArray(data.callsigns)
         ? data.callsigns.map((item: any) => String(item?.callsign || '').trim().toUpperCase()).filter(Boolean)
