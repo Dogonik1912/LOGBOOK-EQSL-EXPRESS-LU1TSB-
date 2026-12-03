@@ -78,6 +78,12 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json();
     const action = String(body.action || "");
+    // Reject stale clients that still send archive/consent requests before identity validation
+    // so the retired 20-second history poll cannot create database traffic.
+    if (["scheduled_cleanup", "consent_status", "consent", "upload", "save_preferences", "list",
+      "mark_listened", "delete_personal_recording", "delete_recording"].includes(action)) {
+      return json({ ok: false, reason: "audio_history_removed" }, 410);
+    }
     const callsign = String(body.callsign || "").trim().toUpperCase();
     const token = String(body.device_token || "");
     const room = String(body.room || "");
