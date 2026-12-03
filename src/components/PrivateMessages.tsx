@@ -560,7 +560,7 @@ export const PrivateMessages: React.FC = () => {
         />
         <button type="button" onClick={() => setIsOpen((value) => !value)} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={isOpen}>
           <span className="lb-main-section-icon relative"><MessageCircle />
-            {(unreadTotal > 0 || deviceSyncNotifications.length > 0) && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-violet-950 bg-red-600 px-1 text-[10px] font-black text-white">{unreadTotal + deviceSyncNotifications.length > 99 ? '99+' : unreadTotal + deviceSyncNotifications.length}</span>}
+            {(unreadTotal > 0 || deviceSyncNotifications.length > 0) && <span className="lb-counter-badge absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-violet-950 px-1 text-[10px] font-black">{unreadTotal + deviceSyncNotifications.length > 99 ? '99+' : unreadTotal + deviceSyncNotifications.length}</span>}
           </span><span className="lb-main-section-title">MENSAJES PRIVADOS</span>
         </button>
       </div>
@@ -610,7 +610,7 @@ export const PrivateMessages: React.FC = () => {
                                 : <span className="text-xl leading-none" role="img" aria-label={`Bandera de ${conversation.other_callsign}`}>{profileFlag(conversation.other_callsign)}</span>}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className={'flex items-center justify-between gap-2 rounded-md px-1.5 py-1 font-mono text-sm font-black tracking-wide ' + (activeRecipient === conversation.other_callsign ? 'bg-violet-700 text-white' : 'bg-slate-950 text-amber-300')}><button type="button" onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('open-user-profile', { detail: { callsign: conversation.other_callsign } })); }} className="min-w-0 truncate text-left underline decoration-dotted underline-offset-2 hover:text-cyan-300" aria-label={`Ver perfil de ${conversation.other_callsign}`}>{conversation.other_callsign}</button>{conversation.unread_count > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white">{conversation.unread_count}</span>}</span>
+                              <span className={'flex items-center justify-between gap-2 rounded-md px-1.5 py-1 font-mono text-sm font-black tracking-wide ' + (activeRecipient === conversation.other_callsign ? 'bg-violet-700 text-white' : 'bg-slate-950 text-amber-300')}><button type="button" onClick={(event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('open-user-profile', { detail: { callsign: conversation.other_callsign } })); }} className="min-w-0 truncate text-left underline decoration-dotted underline-offset-2 hover:text-cyan-300" aria-label={`Ver perfil de ${conversation.other_callsign}`}>{conversation.other_callsign}</button>{conversation.unread_count > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs font-black text-white shadow-sm">{conversation.unread_count}</span>}</span>
                               <span className="mt-1 block truncate text-[11px] font-normal text-slate-500">{conversation.last_body}</span>
                             </span>
                           </span>

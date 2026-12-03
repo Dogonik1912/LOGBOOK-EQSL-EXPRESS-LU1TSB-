@@ -394,7 +394,7 @@ export const EQSLMailbox: React.FC = () => {
       />
       <button type="button" onClick={toggle} aria-expanded={open} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left">
         <span className="lb-main-section-icon relative"><Inbox />
-          {pendingReplies > 0 && <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-slate-900 bg-red-600 px-1 text-[10px] font-black text-white">{pendingReplies > 99 ? '99+' : pendingReplies}</span>}
+          {pendingReplies > 0 && <span className="lb-counter-badge absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-slate-900 px-1 text-[10px] font-black">{pendingReplies > 99 ? '99+' : pendingReplies}</span>}
         </span><span className="lb-main-section-title">EQSL POST</span>
       </button>
     </div>

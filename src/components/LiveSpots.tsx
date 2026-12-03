@@ -440,7 +440,7 @@ export const LiveSpots: React.FC = () => {
       />
       <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pr-1 text-left text-white hover:bg-slate-800/80">
         <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">SPOT EN VIVO</span>
-        <span className="lb-main-section-meta">({recentSpotsCount})</span>
+        <span className="lb-counter-badge inline-flex items-center rounded-full border border-emerald-300 bg-emerald-600 px-2 py-0.5 text-xs font-black tabular-nums text-white shadow-sm">({recentSpotsCount})</span>
         <ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
       </button>
     </div>

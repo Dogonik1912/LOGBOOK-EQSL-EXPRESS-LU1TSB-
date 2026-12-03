@@ -73,8 +73,16 @@
   display: inline-flex !important; min-width: 0; flex: 0 1 auto; align-items: center;
   gap: 8px; white-space: nowrap; font-size: 10px;
 }
-.lb-main-section-toggle .bg-red-600 { background-color: #dc2626 !important; color: #fff !important; }
-.lb-main-section-toggle .bg-red-600 { background-color: #dc2626 !important; color: #fff !important; }
+.lb-main-section-toggle .lb-counter-badge {
+  background-color: #16a34a !important;
+  border-color: #86efac !important;
+  color: #fff !important;
+}
+.lb-main-section-toggle .lb-counter-label {
+  color: #d4af37 !important;
+  text-transform: none !important;
+  overflow-wrap: normal !important;
+}
 .lb-main-section-toggle:hover { background: #171717 !important; }
 .lb-main-section-toggle:focus-visible { outline: 2px solid #d4af37; outline-offset: 2px; }
 /* Fila única para todos los accesos principales: ayuda a la izquierda y botón uniforme. */

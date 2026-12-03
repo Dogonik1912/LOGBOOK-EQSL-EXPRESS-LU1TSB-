@@ -1089,10 +1089,10 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="relative mt-1 flex min-h-5 w-full items-center justify-center gap-2 bg-slate-700/80 py-0.5 text-[11px] leading-tight">
           {newRegistrationAdmin && <button type="button" onClick={() => void toggleNewRegistrationList()} aria-label="Nuevos usuarios registrados" aria-expanded={newRegistrationOpen} aria-controls="logbook-new-registration-list" title="Nuevos usuarios registrados" className="relative inline-flex h-6 w-7 items-center justify-center rounded text-white hover:bg-slate-600 focus:outline-none focus:ring-1 focus:ring-red-300">
             <Bell className="h-4 w-4" />
-            {newRegistrationUnread > 0 && <span className="absolute -right-1 -top-1 inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white">{newRegistrationUnread > 99 ? '99+' : newRegistrationUnread}</span>}
+            {newRegistrationUnread > 0 && <span className="absolute -right-1 -top-1 inline-flex min-w-4 h-4 items-center justify-center rounded-full border border-emerald-300 bg-emerald-600 px-1 text-[9px] font-black leading-none text-white">{newRegistrationUnread > 99 ? '99+' : newRegistrationUnread}</span>}
           </button>}
           <span className="font-semibold tracking-wide text-sky-300">USUARIOS</span>
-          <span className="font-bold tabular-nums text-white" aria-live="polite">{appUserCount === null ? '—' : appUserCount.toLocaleString('es-ES')}</span>
+          <span className="font-bold tabular-nums text-emerald-300" aria-live="polite">{appUserCount === null ? '—' : appUserCount.toLocaleString('es-ES')}</span>
           {newRegistrationAdmin && newRegistrationOpen && <div id="logbook-new-registration-list" role="dialog" aria-label="Nuevos usuarios registrados" className="absolute left-1/2 top-full z-[90] mt-1 w-[min(18rem,calc(100vw-1rem))] -translate-x-1/2 rounded-xl border border-slate-600 bg-slate-950 p-3 text-left text-white shadow-2xl">
             <div className="mb-2 flex items-center justify-between gap-2">
               <strong className="text-xs text-sky-300">Nuevos usuarios registrados</strong>
@@ -1103,7 +1103,7 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="mx-1 h-3 w-px bg-slate-400/60" aria-hidden="true" />
           <button type="button" onClick={() => setOnlineRosterOpen((open) => !open)} aria-expanded={onlineRosterOpen} aria-controls="logbook-online-roster" className="inline-flex items-center gap-1 font-semibold tracking-wide text-emerald-300 hover:text-emerald-200 focus:outline-none focus:ring-1 focus:ring-emerald-300 rounded">
             EN LÍNEA
-            <span className="inline-flex items-center gap-1 font-bold tabular-nums text-white" aria-live="polite">
+            <span className="inline-flex items-center gap-1 font-bold tabular-nums text-emerald-300" aria-live="polite">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
               {visibleOnlineIdentityCount.toLocaleString('es-ES')}
             </span>

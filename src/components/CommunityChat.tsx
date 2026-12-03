@@ -830,7 +830,7 @@ export const CommunityChat: React.FC = () => {
           />
           <button type="button" onClick={toggleCommunityChat} aria-expanded={!chatCollapsed} className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left">
             <span className="lb-main-section-icon"><MessageCircle /></span><span className="lb-main-section-title">CHAT EXPRESS</span>
-            {communityUnreadCount > 0 && <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-black text-white" aria-label={communityUnreadCount + ' mensajes nuevos'}>{communityUnreadCount > 99 ? '99+' : communityUnreadCount}</span>}
+            {communityUnreadCount > 0 && <span className="lb-counter-badge ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[10px] font-black" aria-label={communityUnreadCount + ' mensajes nuevos'}>{communityUnreadCount > 99 ? '99+' : communityUnreadCount}</span>}
             {chatCollapsed ? <ChevronDown className="lb-main-section-chevron" /> : <ChevronUp className="lb-main-section-chevron" />}
           </button>
       </div>
