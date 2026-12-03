@@ -185,6 +185,7 @@ export const LiveSpots: React.FC = () => {
   const [showAllActivity, setShowAllActivity] = useState(() => localStorage.getItem('live_spot_show_all') !== 'false');
   const [activeIdentityType, setActiveIdentityType] = useState<'ham' | '11m'>(() => is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? '11m' : 'ham');
   const [spots, setSpots] = useState<Spot[]>([]);
+  const [recentSpotsCount, setRecentSpotsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [adminStatus, setAdminStatus] = useState('');
@@ -239,6 +240,24 @@ export const LiveSpots: React.FC = () => {
   }, []);
   const toggleFilter=(values:string[],value:string,setter:(next:string[])=>void)=>{localStorage.setItem('live_spot_filter_user_modified','1');setShowAllActivity(false);setter(values.includes(value)?values.filter(item=>item!==value):[...values,value]);};
   const enableShowAll=(checked:boolean)=>{localStorage.setItem('live_spot_filter_user_modified','1');setShowAllActivity(checked);if(checked){setSelectedBands([]);setSelectedModes([]);setSelectedContinents([]);}};
+  const loadRecentSpotsCount = async () => {
+    if (!supabase) return;
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await supabase
+      .from('live_qso_spots')
+      .select('callsign,station_callsign')
+      .gte('created_at', since);
+    if (error) {
+      console.warn('[LogBook spots] No se pudo actualizar el contador de las últimas 24 horas:', error.message);
+      return;
+    }
+    setRecentSpotsCount((data || []).filter((spot: { callsign: string | null; station_callsign: string | null }) => {
+      const remote = String(spot.callsign || '').trim().toUpperCase();
+      const own = String(spot.station_callsign || '').trim().toUpperCase();
+      return Boolean(remote && own && remote !== own);
+    }).length);
+  };
+
   const loadGridLocators = async () => {
     if (!supabase) return;
     const { data, error } = await supabase.from('live_spot_grid_locators').select('callsign,grid_locator');
@@ -339,6 +358,19 @@ export const LiveSpots: React.FC = () => {
   }, [adminCallsign, identityToken]);
 
   useEffect(() => {
+    void loadRecentSpotsCount();
+    const refreshInterval = window.setInterval(() => { void loadRecentSpotsCount(); }, 60_000);
+    const client = supabase;
+    const channel = client?.channel('live-qso-spots-count')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_qso_spots' }, () => { void loadRecentSpotsCount(); })
+      .subscribe();
+    return () => {
+      window.clearInterval(refreshInterval);
+      if (client && channel) void client.removeChannel(channel);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isExpanded) return;
     void loadSpots();
     void loadGridLocators();
@@ -408,7 +440,7 @@ export const LiveSpots: React.FC = () => {
       />
       <button type="button" onClick={() => setIsExpanded(open => !open)} aria-expanded={isExpanded} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-2 py-2.5 pr-1 text-left text-white hover:bg-slate-800/80">
         <span className="lb-main-section-icon"><Radio /></span><span className="lb-main-section-title">SPOT EN VIVO</span>
-        <span className="lb-main-section-meta">({showAllActivity ? allSpots.length : filteredSpots.length})</span>
+        <span className="lb-main-section-meta">({recentSpotsCount})</span>
         <ChevronDown className={`lb-main-section-chevron transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
       </button>
     </div>
