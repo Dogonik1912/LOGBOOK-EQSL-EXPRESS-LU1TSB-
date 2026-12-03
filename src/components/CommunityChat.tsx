@@ -215,39 +215,64 @@ export const CommunityChat: React.FC = () => {
     const client = supabase;
     if (!client || !identityToken || !activeRoom) return;
     let mounted = true;
+    let countThrough = new Date().toISOString();
     const keyFor = (target: 'ham'|'11m') => 'community_chat_last_read_' + identityToken + '_' + target;
+    const markRead = (target: 'ham'|'11m') => {
+      localStorage.setItem(keyFor(target), new Date().toISOString());
+      if (mounted) setUnreadByRoom(current => ({ ...current, [target]: 0 }));
+    };
     const refresh = async (target: 'ham'|'11m') => {
-      if (!chatCollapsed) {
-        localStorage.setItem(keyFor(target), new Date().toISOString());
-        if (mounted) setUnreadByRoom(current => ({ ...current, [target]: 0 }));
+      if (!chatCollapsed && !document.hidden) {
+        markRead(target);
         return;
       }
-      let cursor = localStorage.getItem(keyFor(target));
+      const cursor = localStorage.getItem(keyFor(target));
       if (!cursor) {
-        cursor = new Date().toISOString();
-        localStorage.setItem(keyFor(target), cursor);
-        if (mounted) setUnreadByRoom(current => ({ ...current, [target]: 0 }));
+        markRead(target);
         return;
       }
-      let query = client.from('community_messages').select('id', { count: 'exact', head: true })
-        .eq('room_key', target).gt('created_at', cursor);
+      // Snapshot boundary prevents a message arriving during the query from being
+      // counted both by the query and by the Realtime event.
+      countThrough = new Date().toISOString();
+      let query = client.from('community_messages').select('id')
+        .eq('room_key', target)
+        .gt('created_at', cursor)
+        .lte('created_at', countThrough)
+        .order('created_at', { ascending: false })
+        .limit(100);
       const own = (activeCallsign || callsign).trim().toUpperCase();
       if (own) query = query.neq('callsign', own);
-      const { count, error } = await query;
-      if (mounted && !error) setUnreadByRoom(current => ({ ...current, [target]: Number(count || 0) }));
+      const { data, error } = await query;
+      if (mounted && !error) {
+        setUnreadByRoom(current => ({ ...current, [target]: Math.min(100, data?.length || 0) }));
+      }
     };
-    const refreshActive = () => { if (!document.hidden) void refresh(activeRoom); };
-    void refresh(activeRoom);
     const channel = client.channel('community-unread-' + identityToken + '-' + activeRoom)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_messages', filter: 'room_key=eq.' + activeRoom }, () => {
-        if (chatCollapsed || document.hidden) void refresh(activeRoom);
-      }).subscribe();
-    const poll = window.setInterval(refreshActive, 15000);
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_messages', filter: 'room_key=eq.' + activeRoom }, (payload) => {
+        const incoming = payload.new as ChatMessage;
+        if (!incoming?.id) return;
+        const own = (activeCallsign || callsign).trim().toUpperCase();
+        if (own && incoming.callsign.trim().toUpperCase() === own) return;
+        if (!chatCollapsed && !document.hidden) {
+          markRead(activeRoom);
+          return;
+        }
+        if (incoming.created_at <= countThrough) return;
+        setUnreadByRoom(current => ({
+          ...current,
+          [activeRoom]: Math.min(100, (current[activeRoom] || 0) + 1),
+        }));
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') void refresh(activeRoom);
+      });
+    const refreshActive = () => { if (!document.hidden) void refresh(activeRoom); };
     window.addEventListener('logbook-app-resumed', refreshActive);
+    document.addEventListener('visibilitychange', refreshActive);
     return () => {
       mounted = false;
-      window.clearInterval(poll);
       window.removeEventListener('logbook-app-resumed', refreshActive);
+      document.removeEventListener('visibilitychange', refreshActive);
       void client.removeChannel(channel);
     };
   }, [identityToken, activeRoom, activeCallsign, callsign, chatCollapsed]);
