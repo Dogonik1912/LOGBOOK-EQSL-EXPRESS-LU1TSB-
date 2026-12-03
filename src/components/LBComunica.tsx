@@ -447,6 +447,14 @@ export const LBComunica: React.FC = () => {
   const sessionActive = isOpen || backgroundEnabled || rxInLogBook;
 
   const [activeCallsign, setActiveCallsign] = useState(readCallsign);
+  const [newBadgeSeenFor, setNewBadgeSeenFor] = useState('');
+  const newBadgeSeenKey = 'lb_comunica_new_badge_seen_v1:' + (activeCallsign.trim().toUpperCase() || deviceToken || 'device');
+  const showNewBadge = newBadgeSeenFor !== newBadgeSeenKey && localStorage.getItem(newBadgeSeenKey) !== '1';
+  useEffect(() => {
+    if (!isOpen) return;
+    localStorage.setItem(newBadgeSeenKey, '1');
+    setNewBadgeSeenFor(newBadgeSeenKey);
+  }, [isOpen, newBadgeSeenKey]);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const isDogonDualAccount = activeCallsign.trim().toUpperCase()==='DOGON1K' || (localStorage.getItem('community_chat_sd')||'').trim().toUpperCase()==='DOGON1K';
   const room: 'ham'|'11m' = isDogonDualAccount ? dogonSelectedRoom : (is11MeterStationIdentifier(activeCallsign) ? '11m' : 'ham');
@@ -1769,6 +1777,7 @@ export const LBComunica: React.FC = () => {
           aria-expanded={isOpen}
           aria-label="LB COMUNICACION, abrir sala de comunicación">
           <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
+          {showNewBadge && <span className="shrink-0 rounded-md border border-lime-200 bg-lime-400 px-2.5 py-1 text-[11px] font-black tracking-wider text-slate-950 shadow-[0_0_14px_#a3e635,0_0_24px_#84cc16aa] animate-pulse" aria-label="Novedad: nueva comunicación">NUEVO</span>}
         </button>
       </div>
 
