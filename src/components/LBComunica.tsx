@@ -447,6 +447,13 @@ export const LBComunica: React.FC = () => {
   const sessionActive = isOpen || backgroundEnabled || rxInLogBook;
 
   const [activeCallsign, setActiveCallsign] = useState(readCallsign);
+  const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
+  const isDogonDualAccount = activeCallsign.trim().toUpperCase()==='DOGON1K' || (localStorage.getItem('community_chat_sd')||'').trim().toUpperCase()==='DOGON1K';
+  const room: 'ham'|'11m' = isDogonDualAccount ? dogonSelectedRoom : (is11MeterStationIdentifier(activeCallsign) ? '11m' : 'ham');
+  const isElevenMeters = room === '11m';
+  const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
+  const [deviceToken, setDeviceToken] = useState('');
+  useEffect(() => { setDeviceToken(identityTokenForDevice()); }, []);
   const [newBadgeSeenFor, setNewBadgeSeenFor] = useState('');
   const newBadgeSeenKey = 'lb_comunica_new_badge_seen_v1:' + (activeCallsign.trim().toUpperCase() || deviceToken || 'device');
   const showNewBadge = newBadgeSeenFor !== newBadgeSeenKey && localStorage.getItem(newBadgeSeenKey) !== '1';
@@ -455,13 +462,6 @@ export const LBComunica: React.FC = () => {
     localStorage.setItem(newBadgeSeenKey, '1');
     setNewBadgeSeenFor(newBadgeSeenKey);
   }, [isOpen, newBadgeSeenKey]);
-  const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
-  const isDogonDualAccount = activeCallsign.trim().toUpperCase()==='DOGON1K' || (localStorage.getItem('community_chat_sd')||'').trim().toUpperCase()==='DOGON1K';
-  const room: 'ham'|'11m' = isDogonDualAccount ? dogonSelectedRoom : (is11MeterStationIdentifier(activeCallsign) ? '11m' : 'ham');
-  const isElevenMeters = room === '11m';
-  const roomTitle = isElevenMeters ? '11 METROS' : 'RADIOAFICIONADOS';
-  const [deviceToken, setDeviceToken] = useState('');
-  useEffect(() => { setDeviceToken(identityTokenForDevice()); }, []);
 
   // La recuperación/sincronización de identidad puede renovar el token después
   // de montar LB COMUNICACION. Actualizarlo aquí fuerza una nueva sesión Realtime
