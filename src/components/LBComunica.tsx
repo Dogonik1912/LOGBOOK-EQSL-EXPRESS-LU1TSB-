@@ -485,6 +485,42 @@ export const LBComunica: React.FC = () => {
     };
   }, [deviceToken]);
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [launcherRoomCount, setLauncherRoomCount] = useState(0);
+  const displayedRoomCount = sessionActive ? participants.length : launcherRoomCount;
+
+  // Observador pasivo: mientras el panel está cerrado, escucha Presence de la
+  // sala correspondiente sin publicar una presencia propia ni tocar el canal de audio.
+  useEffect(() => {
+    if (sessionActive) return;
+    if (!activeCallsign || !deviceToken || !supabase) {
+      setLauncherRoomCount(0);
+      return;
+    }
+    const client = supabase;
+    let mounted = true;
+    const observer = client.channel('lb-comunica:' + room, {
+      config: { presence: { key: deviceToken } },
+    });
+    const updateRoomCount = () => {
+      if (!mounted) return;
+      const state = observer.presenceState<Participant>();
+      const callsigns = new Set(
+        Object.values(state).flat()
+          .map((participant:any) => String(participant?.callsign || '').trim().toUpperCase())
+          .filter(Boolean)
+      );
+      setLauncherRoomCount(callsigns.size);
+    };
+    observer
+      .on('presence', { event: 'sync' }, updateRoomCount)
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') updateRoomCount();
+      });
+    return () => {
+      mounted = false;
+      void client.removeChannel(observer);
+    };
+  }, [sessionActive, activeCallsign, deviceToken, room]);
   const [connection, setConnection] = useState<'idle'|'connecting'|'connected'|'error'>('idle');
   const [channelGeneration,setChannelGeneration] = useState(0);
   const channelReconnectAttemptRef = useRef(0);
@@ -1775,9 +1811,15 @@ export const LBComunica: React.FC = () => {
         <button type="button" onClick={()=>openRoom()}
           className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={isOpen}
-          aria-label="LB COMUNICACION, abrir sala de comunicación">
-          <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
-          {showNewBadge && <><style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}}'}</style><span style={{animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-black tracking-wider" aria-label="Novedad: nueva comunicación">NUEVO</span></>}
+          aria-label={"LB COMUNICACION, " + displayedRoomCount + " usuarios en sala, abrir sala de comunicación"}>
+          <span className="lb-main-section-icon"><Headphones /></span>
+          <span className="min-w-0 flex flex-col">
+            <span className="lb-main-section-title">LB COMUNICACION</span>
+            <span className="text-[10px] font-semibold leading-tight text-slate-500">usuarios en sala</span>
+          </span>
+          {showNewBadge
+            ? <><style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}}'}</style><span style={{animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="ml-auto shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-black tracking-wider" aria-label="Novedad: nueva comunicación">NUEVO</span></>
+            : <span className="ml-auto inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full border border-emerald-300 bg-emerald-600 px-2 text-sm font-black tabular-nums text-white shadow-[0_0_10px_#16a34a99]" aria-label={displayedRoomCount + " usuarios en sala"}>{displayedRoomCount}</span>}
         </button>
       </div>
 
