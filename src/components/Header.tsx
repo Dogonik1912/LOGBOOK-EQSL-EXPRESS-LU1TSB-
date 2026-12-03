@@ -1179,6 +1179,24 @@ export const Header: React.FC<HeaderProps> = ({
                     </button>
                   </div>
                   <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} label="Idioma del mensaje" />
+                  <section className="pt-2">
+                    <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK eQSL EXPRESS</p>
+                    <p className="px-2 pb-1 text-[11px] text-slate-400">Elegí dónde compartir</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {makeShareOptions(shareUrl, shareText, 'LOGBOOK eQSL EXPRESS').map((option) => (
+                        <button key={'logbook-' + option.name} type="button" role="menuitem"
+                          onClick={() => handleShareChoice(option.name, option.url(), shareUrl, shareText, 'LOGBOOK eQSL EXPRESS')}
+                          className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-100 hover:bg-slate-800">
+                          <span className={option.color + " flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"}>{option.mark}</span>
+                          <span>{option.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => { void copyShareLink(shareUrl); setShareMenuOpen(false); }}
+                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
+                      <Copy className="h-4 w-4" /> Copiar link
+                    </button>
+                  </section>
                   <section className="border-b border-slate-700 pb-2">
                     <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK FT8 BRIDGE</p>
                     <p className="px-2 pb-1 text-[11px] text-slate-400">Compartí la guía de instalación y sincronización</p>
@@ -1203,24 +1221,6 @@ export const Header: React.FC<HeaderProps> = ({
                       ))}
                     </div>
                     <button type="button" onClick={() => { void copyShareLink(bridgeShareUrl); setShareMenuOpen(false); }}
-                      className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
-                      <Copy className="h-4 w-4" /> Copiar link
-                    </button>
-                  </section>
-                  <section className="pt-2">
-                    <p className="px-2 py-1.5 text-xs font-bold text-white">LOGBOOK eQSL EXPRESS</p>
-                    <p className="px-2 pb-1 text-[11px] text-slate-400">Elegí dónde compartir</p>
-                    <div className="grid grid-cols-2 gap-1">
-                      {makeShareOptions(shareUrl, shareText, 'LOGBOOK eQSL EXPRESS').map((option) => (
-                        <button key={'logbook-' + option.name} type="button" role="menuitem"
-                          onClick={() => handleShareChoice(option.name, option.url(), shareUrl, shareText, 'LOGBOOK eQSL EXPRESS')}
-                          className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-100 hover:bg-slate-800">
-                          <span className={option.color + " flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"}>{option.mark}</span>
-                          <span>{option.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <button type="button" onClick={() => { void copyShareLink(shareUrl); setShareMenuOpen(false); }}
                       className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
                       <Copy className="h-4 w-4" /> Copiar link
                     </button>
