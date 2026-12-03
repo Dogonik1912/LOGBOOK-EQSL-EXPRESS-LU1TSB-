@@ -8,7 +8,7 @@ interface Ft8BridgePanelProps {
 }
 
 function getLogBookIdentity() {
-  const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+  const callsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
   const identityToken = (localStorage.getItem('community_chat_identity_token') || '').trim();
   return { callsign, identityToken };
 }
@@ -56,17 +56,19 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
     }
     setBusy(true);
     setPairCode('');
+    setExpiresAt('');
+    setStatus('Solicitando un código seguro al servidor…');
     try {
       const { data, error } = await supabase.functions.invoke('ft8-bridge-sync', {
         body: { action: 'create_pair_code', callsign, identityToken },
       });
-      if (error) throw error;
-      if (!data?.ok || typeof data.code !== 'string') throw new Error(data?.error || 'No se pudo generar el código.');
+      if (error) throw new Error(`No se pudo contactar con el servicio de vinculación: ${error.message}`);
+      if (!data?.ok || typeof data.code !== 'string') throw new Error(data?.error === 'identity_not_verified' ? 'La identidad de este navegador no está validada. Abrí el chat de LogBook, comprobá tu indicativo y volvé a intentarlo.' : (data?.error || 'El servidor no pudo generar el código.'));
       setPairCode(data.code);
       setExpiresAt(typeof data.expiresAt === 'string' ? new Date(data.expiresAt).toLocaleTimeString() : '');
       setStatus(`Código de vinculación generado para ${data.callsign}. Úsalo una sola vez en FT8 Bridge.`);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Error al generar el código.');
+      setStatus(error instanceof Error ? error.message : 'Error inesperado al generar el código. Volvé a intentarlo.');
     } finally {
       setBusy(false);
     }
