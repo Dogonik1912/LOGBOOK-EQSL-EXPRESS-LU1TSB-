@@ -20,6 +20,8 @@ type Verification = {
 };
 
 export const Ft8BridgeOnboardingPage: React.FC = () => {
+  const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const isWindowsDevice = /Windows NT/i.test(navigator.userAgent);
   const [step, setStep] = useState(0);
   const [installerReady, setInstallerReady] = useState(false);
   const [installerStarted, setInstallerStarted] = useState(() => localStorage.getItem('ft8_bridge_installer_started') === '1');
@@ -29,7 +31,7 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
   useEffect(() => {
     let active = true;
     const checkInstaller = async () => {
-      if (!supabase) return;
+      if (!supabase || isMobileDevice || !isWindowsDevice) return;
       try {
         const { data, error } = await supabase.storage.from('ft8-bridge-downloads')
           .list('', { search: 'LogBook-FT8-Bridge-Setup-Windows.exe' });
@@ -39,7 +41,7 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
     void checkInstaller();
     const interval = window.setInterval(() => void checkInstaller(), 30000);
     return () => { active = false; window.clearInterval(interval); };
-  }, []);
+  }, [isMobileDevice, isWindowsDevice]);
 
   useEffect(() => {
     let active = true;
@@ -102,6 +104,44 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
   const currentTitle = step === 0 && installerStarted ? 'FT8 Bridge ya está instalado' : current.title;
   const currentBody = step === 0 && installerStarted ? 'No necesitás descargar ni instalarlo otra vez. Dejá FT8 Bridge instalado en Windows y continuá con el siguiente paso para vincularlo con LogBook.' : current.body;
   const Icon = current.icon;
+
+  if (isMobileDevice) {
+    return (
+      <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100">
+        <div className="mx-auto max-w-2xl">
+          <header className="rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-slate-900 to-blue-950 p-6">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">Instrucciones para celular</p>
+            <h1 className="mt-2 text-2xl font-black">LOGBOOK FT8 BRIDGE</h1>
+            <p className="mt-3 text-sm leading-6 text-slate-200">FT8 Bridge se instala y funciona únicamente en una PC con Windows 10 u 11. No se instala en teléfonos Android ni iPhone.</p>
+          </header>
+          <section className="mt-4 rounded-xl border border-cyan-400/40 bg-slate-900 p-5">
+            <h2 className="text-lg font-bold text-cyan-200">Cómo vincular tu celular con la PC</h2>
+            <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-6 text-slate-200">
+              <li>Desde este celular, abrí LogBook e iniciá sesión con el indicativo que vas a utilizar.</li>
+              <li>Entrá al panel <strong>LOGBOOK FT8 BRIDGE</strong> y pulsá <strong>Generar código de vinculación</strong>.</li>
+              <li>Dejá el código visible en el celular. Tiene un solo uso y vence a los 10 minutos.</li>
+              <li>En tu PC con Windows, abrí FT8 Bridge e introducí allí el código que aparece en el teléfono.</li>
+            </ol>
+            <p className="mt-4 rounded-lg border border-amber-400/40 bg-amber-950/40 p-3 text-sm font-semibold leading-5 text-amber-100">No descargues ni intentes instalar FT8 Bridge en este celular. El instalador es exclusivamente para PC con Windows.</p>
+            <a href="/?ft8-bridge=1#ft8-bridge-panel" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-500">Abrir LogBook y generar el código</a>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  if (!isWindowsDevice) {
+    return (
+      <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100">
+        <div className="mx-auto max-w-2xl rounded-2xl border border-cyan-400/30 bg-slate-900 p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-300">Compatibilidad</p>
+          <h1 className="mt-2 text-2xl font-black">LOGBOOK FT8 BRIDGE</h1>
+          <p className="mt-4 text-sm leading-6 text-slate-200">FT8 Bridge se instala únicamente en una PC con Windows 10 u 11. Abrí este enlace desde esa computadora para descargar el instalador.</p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100">
       <div className="mx-auto max-w-3xl">
