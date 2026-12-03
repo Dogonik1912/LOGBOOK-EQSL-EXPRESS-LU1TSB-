@@ -23,7 +23,6 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
   const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const isWindowsDevice = /Windows NT/i.test(navigator.userAgent);
   const [step, setStep] = useState(0);
-  const [installerStarted, setInstallerStarted] = useState(() => localStorage.getItem('ft8_bridge_installer_started') === '1');
   const [verification, setVerification] = useState<Verification | null>(null);
   const [statusMessage, setStatusMessage] = useState('Comprobando la vinculación con LogBook…');
 
@@ -85,8 +84,6 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
   }, []);
 
   const current = steps[step];
-  const currentTitle = step === 0 && installerStarted ? 'FT8 Bridge ya está instalado' : current.title;
-  const currentBody = step === 0 && installerStarted ? 'No necesitás descargar ni instalarlo otra vez. Dejá FT8 Bridge instalado en Windows y continuá con el siguiente paso para vincularlo con LogBook.' : current.body;
   const Icon = current.icon;
 
   if (isMobileDevice) {
@@ -154,15 +151,15 @@ export const Ft8BridgeOnboardingPage: React.FC = () => {
               </div>
               <div className="mt-5 flex items-center gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cyan-950 text-cyan-200"><Icon className="h-5 w-5" /></span>
-                <h2 className="text-lg font-bold">{currentTitle}</h2>
+                <h2 className="text-lg font-bold">{current.title}</h2>
               </div>
-              <p className="mt-4 text-sm leading-6 text-slate-300">{currentBody}</p>
-              {step === 0 && !installerStarted && <a href="https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe?download=LogBook-FT8-Bridge-Setup-Windows.exe"
+              <p className="mt-4 text-sm leading-6 text-slate-300">{current.body}</p>
+              {step === 0 && <a href="https://dldbyqdrxprvwgbezixw.supabase.co/storage/v1/object/public/ft8-bridge-downloads/LogBook-FT8-Bridge-Setup-Windows.exe?download=LogBook-FT8-Bridge-Setup-Windows.exe"
                   className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-500">
                   <Download className="h-4 w-4" /> Descargar instalador Windows
                 </a>}
-              {step === 0 && !installerStarted && <button type="button" onClick={() => { localStorage.setItem('ft8_bridge_installer_started', '1'); setInstallerStarted(true); }} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-emerald-500/60 px-4 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-950">Ya tengo FT8 Bridge instalado</button>}
-              {step === 0 && installerStarted && <p className="mt-4 text-sm text-emerald-300">Instalación reconocida. No necesitás volver a descargarlo ni instalarlo; continuá con el paso siguiente.</p>}
+              {step === 0 && <button type="button" onClick={() => setStep(1)} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-emerald-500/60 px-4 py-2 text-sm font-semibold text-emerald-300 hover:bg-emerald-950">Ya instalé FT8 Bridge</button>}
+              
               {(step === 2 || step === 3) && <a href="/?ft8-bridge=1#ft8-bridge-panel" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-600">Abrir el panel de vinculación de LogBook <ArrowRight className="h-4 w-4" /></a>}
               <div className="mt-6 flex items-center justify-between gap-3">
                 <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 disabled:opacity-40"><ArrowLeft className="h-4 w-4" /> Anterior</button>
