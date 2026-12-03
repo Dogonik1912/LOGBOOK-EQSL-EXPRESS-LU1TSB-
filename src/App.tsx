@@ -11,8 +11,6 @@ import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
 import { PendingEqslDeliveries } from './components/PendingEqslDeliveries';
 import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
 import { persistProfileContacts } from './services/profileContacts';
-import { Ft8BridgePanel } from './components/Ft8BridgePanel';
-import { Ft8BridgeOnboardingPage } from './components/Ft8BridgeOnboardingPage';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
 import { InitialSdValidation } from './components/InitialSdValidation';
@@ -24,6 +22,8 @@ import { fetchContestArchives, saveContestArchives, deleteContestArchive, type C
 
 
 
+const Ft8BridgePanel = React.lazy(() => import('./components/Ft8BridgePanel').then((m) => ({ default: m.Ft8BridgePanel })));
+const Ft8BridgeOnboardingPage = React.lazy(() => import('./components/Ft8BridgeOnboardingPage').then((m) => ({ default: m.Ft8BridgeOnboardingPage })));
 const NewQSOForm = React.lazy(() => import('./components/NewQSOForm').then((m) => ({ default: m.NewQSOForm })));
 const LiveLog = React.lazy(() => import('./components/LiveLog').then((m) => ({ default: m.LiveLog })));
 const UserSettingsModal = React.lazy(() => import('./components/UserSettingsModal').then((m) => ({ default: m.UserSettingsModal })));
@@ -69,7 +69,7 @@ function DeferredMount({ children, activateOnHash }: { children: React.ReactNode
         setActivated(true);
         observer.disconnect();
       }
-    }, { rootMargin: '600px 0px' });
+    }, { rootMargin: '1200px 0px' });
     observer.observe(host);
     return () => observer.disconnect();
   }, [activated]);
@@ -920,7 +920,7 @@ export default function App() {
     }
   }
 
-  if (window.location.pathname.replace(/\/+$/, '') === '/ft8-bridge') return <Ft8BridgeOnboardingPage />;
+  if (window.location.pathname.replace(/\/+$/, '') === '/ft8-bridge') return <Suspense fallback={<div className="min-h-screen" aria-label="Cargando FT8 Bridge" />}><Ft8BridgeOnboardingPage /></Suspense>;
   const sharedParams = new URLSearchParams(window.location.search);
   if (sharedParams.has('patent')) return <Suspense fallback={null}><PatentSharePage /></Suspense>;
   if (sharedParams.has('patentDownloaded')) return <Suspense fallback={null}><PatentDownloadedPage /></Suspense>;
