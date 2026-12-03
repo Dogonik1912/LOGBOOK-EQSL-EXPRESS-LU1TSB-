@@ -1187,11 +1187,7 @@ export const Header: React.FC<HeaderProps> = ({
                         className="mb-2 flex w-full items-center gap-2 rounded-lg border border-cyan-500/50 bg-cyan-950/70 px-3 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-900">
                         <Download className="h-4 w-4 shrink-0" /> Descargar e instalar FT8 Bridge para Windows
                       </a>
-                    ) : isMobileDevice ? (
-                      <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-2 text-[11px] leading-5 text-amber-100">
-                        Estás usando un celular. FT8 Bridge se instala únicamente en una PC con Windows. Generá el código en LogBook desde el teléfono y escribilo en FT8 Bridge abierto en tu PC. No intentes abrir el instalador desde el celular.
-                      </p>
-                    ) : (
+                    ) : isMobileDevice ? null : (
                       <p className="mb-2 rounded-lg border border-amber-500/40 bg-amber-950/50 px-3 py-2 text-[11px] leading-5 text-amber-100">
                         FT8 Bridge es un programa para Windows. Para instalarlo, abrí LogBook desde una PC con Windows.
                       </p>
