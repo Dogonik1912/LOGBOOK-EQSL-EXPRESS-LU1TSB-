@@ -383,10 +383,9 @@ export function LogBookAssistant({ section }: { section: string }) {
 
   return (
     <>
+      <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}}'}</style>
       <button type="button" onClick={() => { setOpen(true); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
-        <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}}'}</style>
-      <button type="button" onClick={() => { setOpen(true); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
-        style={{animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-black text-white shadow-[0_0_14px_#ef4444,0_0_26px_#22c55e88] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-lime-300">>
+        style={{animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-black text-white shadow-[0_0_14px_#ef4444,0_0_26px_#22c55e88] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-lime-300">
         <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
       </button>
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setOpen(false); setIsSpeaking(false); window.speechSynthesis?.cancel(); } }}>
