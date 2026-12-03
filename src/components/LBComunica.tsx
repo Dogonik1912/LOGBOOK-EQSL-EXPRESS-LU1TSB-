@@ -1777,7 +1777,8 @@ export const LBComunica: React.FC = () => {
           aria-expanded={isOpen}
           aria-label="LB COMUNICACION, abrir sala de comunicación">
           <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
-          {showNewBadge && <span className="shrink-0 rounded-md border border-lime-200 bg-lime-400 px-2.5 py-1 text-[11px] font-black tracking-wider text-slate-950 shadow-[0_0_14px_#a3e635,0_0_24px_#84cc16aa] animate-pulse" aria-label="Novedad: nueva comunicación">NUEVO</span>}
+          {showNewBadge && <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}}'}</style>
+          <span style={{animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="shrink-0 rounded-md border px-2.5 py-1 text-[11px] font-black tracking-wider" aria-label="Novedad: nueva comunicación">NUEVO</span>}
         </button>
       </div>
 
