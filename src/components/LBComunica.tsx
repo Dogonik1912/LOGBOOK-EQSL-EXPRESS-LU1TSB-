@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Headphones, Mic, Users, Wifi, X, Volume2, Play, ListMusic, Clock3, Share2, Copy, MessageCircle, Send, Mail } from 'lucide-react';
+import { Headphones, Mic, Users, Wifi, X, Volume2, Share2, Copy, MessageCircle, Send, Mail } from 'lucide-react';
 import { resolveShareLanguage, getInitialAppLanguage, type AppLanguage } from '../services/appLanguage';
 
 // Radio callsigns are spoken with the ICAO/NATO phonetic alphabet in every room
@@ -102,7 +102,6 @@ type Signal = {
   description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit;
 };
 type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
-type Recording = { id: string; callsign: string; duration_ms: number; mime_type: string; created_at: string; url: string; is_listened?: boolean };
 type QueueState = { ok: boolean; status?: 'transmitting' | 'occupied' | 'listening'; active_callsign?: string | null; active_until?: string | null; lease_id?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
 const createRadioNoise = (ctx: AudioContext, destination: AudioNode) => {
@@ -482,7 +481,6 @@ export const LBComunica: React.FC = () => {
   const [channelGeneration,setChannelGeneration] = useState(0);
   const channelReconnectAttemptRef = useRef(0);
   const [mobileListOpen, setMobileListOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [isTalking, setIsTalking] = useState(false);
   const [isQueued, setIsQueued] = useState(false);
   const [pttPending, setPttPending] = useState(false);
@@ -497,7 +495,6 @@ export const LBComunica: React.FC = () => {
   const pttMode = 'toggle' as const;
   useEffect(()=>{localStorage.removeItem('lb_comunica_ptt_mode_v2');localStorage.removeItem('lb_comunica_ptt_mode');},[]);
   const pttTouchGestureRef = useRef<{x:number;y:number;timer:ReturnType<typeof setTimeout>|null;cancelled:boolean}|null>(null);
-  const [showConsent, setShowConsent] = useState(false);
   const [pttError, setPttError] = useState('');
   const copyAudioDiagnostics = async () => {
     try {
@@ -511,13 +508,6 @@ export const LBComunica: React.FC = () => {
   const [shareBusy, setShareBusy] = useState(false);
   const [shareNotice, setShareNotice] = useState('');
   const [remoteTalkers, setRemoteTalkers] = useState<string[]>([]);
-  const [recordings, setRecordings] = useState<Recording[]>([]);
-  const [archiveUnreadCount, setArchiveUnreadCount] = useState(0);
-  const [retentionPolicy, setRetentionPolicy] = useState<'daily'|'7days'|'manual'>('7days');
-  const [saveWhenAbsent, setSaveWhenAbsent] = useState(true);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [playingIndex, setPlayingIndex] = useState(-1);
-  const [playAll, setPlayAll] = useState(false);
   const [meterLevel, setMeterLevel] = useState(0.08);
   const meterFrameRef = useRef<number | null>(null);
   const [rfGain,setRfGain]=useState(()=>readRadioPreference('rf_gain',100));
@@ -532,9 +522,6 @@ export const LBComunica: React.FC = () => {
   const talkerStatesRef = useRef<Map<string,'Transmitiendo'|'Escuchando'>>(new Map());
   const streamRef = useRef<MediaStream|null>(null);
   const prewarmedMicRef = useRef<MediaStream|null>(null);
-  const recorderRef = useRef<MediaRecorder|null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
-  const recordingStartedAtRef = useRef(0);
   const peerMapRef = useRef<Map<string,PeerEntry>>(new Map());
 
   // Autoplay can be denied until a real user gesture. Retry every live remote
@@ -591,70 +578,10 @@ export const LBComunica: React.FC = () => {
   const turnCancelledRef = useRef(false);
   const pttIntentRef = useRef(false);
   const activeLeaseRef = useRef<string|null>(null);
-  const audioPlayerRef = useRef<HTMLAudioElement|null>(null);
-  const playbackObjectUrlRef = useRef<string>('');
-  const playbackRequestRef = useRef(0);
-  const playbackContextRef = useRef<AudioContext|null>(null);
-  const playbackNodesRef = useRef<{tone:BiquadFilterNode;high:BiquadFilterNode;low:BiquadFilterNode;compressor:DynamicsCompressorNode;gate:GainNode;rf:GainNode;analyser:AnalyserNode;noiseGain:GainNode;noiseSource:AudioBufferSourceNode;qrmGain:GainNode;qrmSource:AudioBufferSourceNode;gateFrame:number|null}>({} as any);
   const iceServersRef = useRef<RTCIceServer[]>([{ urls: 'stun:stun.l.google.com:19302' }]);
   const iceServersExpiresAtRef = useRef<number|null>(null);
   const iceConfigFailureRef = useRef('');
 
-  useEffect(()=>{
-    if(!isOpen||!audioPlayerRef.current)return;
-    const player=audioPlayerRef.current;
-    player.crossOrigin='anonymous';
-    const Ctor=window.AudioContext||(window as any).webkitAudioContext;
-    if(!Ctor)return;
-    let ctx:AudioContext;
-    try{
-      ctx=new Ctor();
-      const source=ctx.createMediaElementSource(player);
-      const high=ctx.createBiquadFilter();high.type='highpass';high.Q.value=.707;
-      const low=ctx.createBiquadFilter();low.type='lowpass';low.Q.value=.707;
-      const tone=ctx.createBiquadFilter();tone.type='peaking';tone.Q.value=.85;
-      const compressor=ctx.createDynamicsCompressor();compressor.attack.value=.012;compressor.release.value=.22;
-      const analyser=ctx.createAnalyser();analyser.fftSize=512;
-      const gate=ctx.createGain();gate.gain.value=1;const rf=ctx.createGain();
-      source.connect(high);high.connect(low);low.connect(tone);tone.connect(compressor);compressor.connect(analyser);analyser.connect(gate);gate.connect(rf);
-      const noise=createRadioNoise(ctx,rf);const qrm=createRadioInterference(ctx,rf);rf.connect(ctx.destination);
-      playbackContextRef.current=ctx;
-      playbackNodesRef.current={tone,high,low,compressor,gate,rf,analyser,noiseGain:noise.gain,noiseSource:noise.source,qrmGain:qrm.gain,qrmSource:qrm.source,gateFrame:null};
-    }catch{playbackContextRef.current=null;}
-    return ()=>{
-      const nodes=playbackNodesRef.current;
-      if(nodes.gateFrame!==null&&nodes.gateFrame!==undefined)cancelAnimationFrame(nodes.gateFrame);
-      try{nodes.noiseSource?.stop();nodes.noiseSource?.disconnect();nodes.noiseGain?.disconnect();nodes.qrmSource?.stop();nodes.qrmSource?.disconnect();nodes.qrmGain?.disconnect();}catch{}
-      player.pause();player.removeAttribute('src');player.load();
-      playbackRequestRef.current++;
-      if(playbackObjectUrlRef.current){URL.revokeObjectURL(playbackObjectUrlRef.current);playbackObjectUrlRef.current='';}
-      void playbackContextRef.current?.close().catch(()=>{});
-      playbackContextRef.current=null;playbackNodesRef.current={} as any;
-    };
-  },[isOpen]);
-  useEffect(()=>{
-    const ctx=playbackContextRef.current;const n=playbackNodesRef.current;
-    if(!ctx||!n?.tone)return;
-    const now=ctx.currentTime;
-    n.high.frequency.setTargetAtTime(audioProfile==='radio'?220:10,now,.08);
-    n.low.frequency.setTargetAtTime(audioProfile==='radio'?3400:20000,now,.08);
-    n.tone.frequency.setTargetAtTime(1450+(clarifier-50)*12,now,.08);
-    n.tone.gain.setTargetAtTime(audioProfile==='radio'?1.2+((clarifier-50)/50)*1.2:0,now,.08);
-    n.compressor.threshold.setTargetAtTime(audioProfile==='radio'?-20:0,now,.08);
-    n.compressor.knee.setTargetAtTime(audioProfile==='radio'?24:0,now,.08);
-    n.compressor.ratio.setTargetAtTime(audioProfile==='radio'?1.6:1,now,.08);
-    n.rf.gain.setTargetAtTime(radioReceive?Math.max(0.32,(rfGain/100)*(radioVolume/100)):0.32,now,.04);
-    n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?((room === '11m')?0.070:0.054)-(squelch/100)*((room === '11m')?0.00034:0.00030):0,now,.18);
-    n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?((room === '11m')?0.135:0.12):0,now,.2);
-    if(n.gateFrame!==null)cancelAnimationFrame(n.gateFrame);
-    const samples=new Uint8Array(n.analyser.fftSize);
-    let voiceOpen=false;
-    const updateGate=()=>{if(playbackContextRef.current!==ctx)return;n.analyser.getByteTimeDomainData(samples);let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v;}const rms=Math.sqrt(sum/samples.length);const threshold=0.0015+(squelch/100)*.018;if(squelch<=0)voiceOpen=true;else if(voiceOpen?rms<threshold*.85:rms>threshold*1.15)voiceOpen=!voiceOpen;n.gate.gain.setTargetAtTime(voiceOpen?1:0.32,ctx.currentTime,voiceOpen?0.02:0.18);
-      n.noiseGain.gain.setTargetAtTime(audioProfile==='radio'?(voiceOpen?((room === '11m')?0.028:0.022):Math.max((room === '11m')?0.034:0.027,((room === '11m')?0.080:0.066)-squelch*((room === '11m')?0.00034:0.00030))):0,ctx.currentTime,voiceOpen?0.08:0.35);
-      n.qrmGain.gain.setTargetAtTime(audioProfile==='radio'?(voiceOpen?((room === '11m')?0.052:0.045):((room === '11m')?0.135:0.12)):0,ctx.currentTime,voiceOpen?0.12:0.3);
-      n.gateFrame=requestAnimationFrame(updateGate);};
-    n.gateFrame=requestAnimationFrame(updateGate);
-  },[audioProfile,rfGain,squelch,clarifier,radioVolume,radioReceive,isOpen,activeCallsign,room]);
   useEffect(()=>{squelchRef.current=squelch;},[squelch]);
   useEffect(()=>{audioProfileRef.current=audioProfile;},[audioProfile]);
   // Llamadas de estaciones ficticias desactivadas: prueba de comunicación real.
@@ -1156,80 +1083,7 @@ export const LBComunica: React.FC = () => {
     }
   };
 
-  const loadArchive = async () => {
-    try {
-      const data = await api('list', { mark_active: true });
-      setRoomTxAdmin(data.is_admin===true);
-      setRecordings((data.recordings || []) as Recording[]);
-      setArchiveUnreadCount(Number(data.unread_count || 0));
-      setRetentionPolicy(data.preferences?.retention_policy === 'daily' || data.preferences?.retention_policy === 'manual' ? data.preferences.retention_policy : '7days');
-      setSaveWhenAbsent(data.preferences?.save_when_absent !== false);
-    } catch (error) {
-      setPttError(error instanceof Error ? error.message : 'No se pudo abrir el archivo de audio.');
-    }
-  };
-  useEffect(() => {
-    if (!activeCallsign || !deviceToken) return;
-    let mounted = true;
-    const refresh = async () => {
-      if (document.hidden) return;
-      try {
-        const data = await api('list', { mark_active: sessionActive });
-        if (!mounted) return;
-        if (sessionActive) setRecordings((data.recordings || []) as Recording[]);
-        setArchiveUnreadCount(Number(data.unread_count || 0));
-        setRetentionPolicy(data.preferences?.retention_policy === 'daily' || data.preferences?.retention_policy === 'manual' ? data.preferences.retention_policy : '7days');
-        setSaveWhenAbsent(data.preferences?.save_when_absent !== false);
-      } catch { /* Preserve the last known badge while offline. */ }
-    };
-    void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 20000);
-    const resume = () => { if (!document.hidden) void refresh(); };
-    window.addEventListener('logbook-app-resumed', resume);
-    return () => { mounted = false; window.clearInterval(timer); window.removeEventListener('logbook-app-resumed', resume); };
-  }, [activeCallsign, deviceToken, room, sessionActive]);
-
-
-  // Actualizar el archivo de audio al regresar, sin reiniciar ni alterar WebRTC/PTT.
-  useEffect(() => {
-    const refreshArchiveAfterResume = () => {
-      if (!document.hidden && (isOpen || backgroundEnabled)) void loadArchive();
-    };
-    window.addEventListener('logbook-app-resumed', refreshArchiveAfterResume);
-    return () => window.removeEventListener('logbook-app-resumed', refreshArchiveAfterResume);
-  }, [isOpen, backgroundEnabled]);
-
-  const uploadRecording = async (blob: Blob, duration: number) => {
-    try {
-      if (!blob.size || duration < 500) return;
-      const buffer = await blob.arrayBuffer();
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
-      const data = await api('upload',{
-        audio_base64: btoa(binary),
-        duration_ms: Math.min(180000,Math.round(duration)),
-        mime_type: blob.type.split(';')[0] || 'audio/webm',
-      });
-      if (data.ok) {
-        await loadArchive();
-        const archiveChannel=channelRef.current;
-        if (archiveChannel) {
-          const status=await archiveChannel.send({
-            type:'broadcast',
-            event:'archive-updated',
-            payload:{room,origin:deviceToken,recordingId:data.recording?.id||null,createdAt:new Date().toISOString()},
-          });
-          if(status!=='ok') console.warn('LB COMUNICACION historial: aviso no confirmado',status);
-        }
-      }
-    } catch (error) {
-      console.error('LB COMUNICACION archivo:',error);
-      setPttError('La voz se transmitió, pero no se pudo guardar en el historial: '+(error instanceof Error ? error.message : 'error'));
-    }
-  };
-
-  const endLocalAudio = (save = true) => {
+  const endLocalAudio = () => {
     // Cortar el audio local antes de cualquier operación de red.
     pttIntentRef.current = false;
     turnCancelledRef.current = true;
@@ -1239,17 +1093,6 @@ export const LBComunica: React.FC = () => {
     setIsTalking(false);
     if(meterFrameRef.current!==null){cancelAnimationFrame(meterFrameRef.current);meterFrameRef.current=null;}
     setMeterLevel(0.04);
-    const recorder = recorderRef.current;
-    recorderRef.current = null;
-    if (recorder && recorder.state !== 'inactive') {
-      recorder.onstop = () => {
-        const blob = new Blob(recordedChunksRef.current,{type:recorder.mimeType || 'audio/webm'});
-        const duration = Date.now()-recordingStartedAtRef.current;
-        recordedChunksRef.current = [];
-        if (save) void uploadRecording(blob,duration);
-      };
-      recorder.stop();
-    }
     talkerStatesRef.current.delete(activeCallsign);
     try { void channelRef.current?.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}); } catch {}
     try { void channelRef.current?.send({type:'broadcast',event:'talker-state',payload:{callsign:activeCallsign,status:'Escuchando',room}}); } catch {}
@@ -1301,15 +1144,6 @@ export const LBComunica: React.FC = () => {
         return;
       }
       streamRef.current=stream;
-      recordedChunksRef.current=[];
-      recordingStartedAtRef.current=Date.now();
-      if(typeof MediaRecorder!=='undefined'){
-        const preferred=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(mime=>MediaRecorder.isTypeSupported(mime));
-        const recorder=new MediaRecorder(transmitStream,preferred?{mimeType:preferred}:undefined);
-        recorder.ondataavailable=event=>{if(event.data.size)recordedChunksRef.current.push(event.data);};
-        recorder.start(1000);
-        recorderRef.current=recorder;
-      }
       const sessionId=crypto.randomUUID();
       sessionRef.current=sessionId;
       const presence=channelRef.current.presenceState?.()||{};
@@ -1319,7 +1153,7 @@ export const LBComunica: React.FC = () => {
         const participant=values?.find(value=>value?.callsign);
         if(!participant?.callsign) continue;
         const pc=await createPeer(peerId,sessionId,String(participant.callsign));
-        if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio(false);return;}
+        if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
         const sender=pc.addTrack(micTrack,transmitStream);
         lbAudioDiag('audio-tx-track-published',{
           room,callsign:activeCallsign,peer:participant.callsign,trackId:micTrack.id,
@@ -1332,9 +1166,9 @@ export const LBComunica: React.FC = () => {
         await pc.setLocalDescription(offer);
         logWebRtcNegotiation(pc,'local-offer',peerId,sessionId,String(participant.callsign),room);
         await sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'offer',description:pc.localDescription?.toJSON()});
-        if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio(false);return;}
+        if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
       }
-      if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio(false);return;}
+      if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
       talkingRef.current=true;
       setRemainingSeconds(current=>current>0?current:30);
       setIsTalking(true);
@@ -1344,7 +1178,7 @@ export const LBComunica: React.FC = () => {
       lbAudioDiag('ptt-begin-audio-complete',{room,callsign:activeCallsign,peerCount:peers.filter(([id,values])=>id!==deviceToken&&values?.some(value=>!!value?.callsign)).length,elapsedMs:Math.round(performance.now()-beginStartedAt)});
     } catch(error) {
       pttIntentRef.current=false;
-      endLocalAudio(false);
+      endLocalAudio();
       setPttError(error instanceof DOMException && error.name==='NotAllowedError'
         ? 'No diste permiso para usar el micrófono. Habilítalo en el navegador.'
         : error instanceof Error ? error.message : 'No se pudo iniciar el micrófono. Comprueba los permisos y la conexión.');
@@ -1397,7 +1231,7 @@ export const LBComunica: React.FC = () => {
       const seconds = Math.min(180,Math.max(0,Math.ceil((new Date(data.active_until).getTime()-Date.now())/1000)));
       setRemainingSeconds(seconds);
     } else setRemainingSeconds(0);
-    if (data.status!=='transmitting' && (talkingRef.current || beginningRef.current)) endLocalAudio(true);
+    if (data.status!=='transmitting' && (talkingRef.current || beginningRef.current)) endLocalAudio();
     if (queue_action==='request' && data.status==='transmitting' && !data.lease_id) {
       throw new Error('El servidor concedió el turno sin devolver su identificador de seguridad.');
     }
@@ -1474,7 +1308,7 @@ export const LBComunica: React.FC = () => {
   const releaseTurn = async () => {
     pttIntentRef.current = false;
     turnCancelledRef.current = true;
-    endLocalAudio(true);
+    endLocalAudio();
     setIsQueued(false);
     setQueuePosition(0);
     setIsTalking(false);
@@ -1490,8 +1324,7 @@ export const LBComunica: React.FC = () => {
 
   const togglePtt = () => {
     if (talkingRef.current || beginningRef.current || pttIntentRef.current || isTalking || isQueued || pttPending || pttActionRef.current) void releaseTurn();
-    else if (localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted') void requestTurn();
-    else setShowConsent(true);
+    else void requestTurn();
   };
 
   useEffect(() => {
@@ -1499,8 +1332,7 @@ export const LBComunica: React.FC = () => {
     const onBackgroundStopped = () => setBackgroundEnabled(false);
     const onBackgroundError = (event: Event) => setPttError(String((event as CustomEvent).detail?.message || 'No se pudo iniciar el servicio Android.'));
     const onNativePtt = () => {
-      if (localStorage.getItem('lb_comunica_ptt_consent_'+activeCallsign)==='accepted') togglePtt();
-      else { setIsOpen(true); setShowConsent(true); }
+      togglePtt();
     };
     window.addEventListener('lb-native-background-ready', onBackgroundReady);
     window.addEventListener('lb-native-background-stopped', onBackgroundStopped);
@@ -1520,17 +1352,6 @@ export const LBComunica: React.FC = () => {
     const state = isTalking ? 'TRANSMITIENDO' : activeSpeaker ? 'OCUPADO · ' + activeSpeaker : connection === 'connected' ? 'RECIBIENDO · ' + roomTitle : 'CONECTANDO · ' + roomTitle;
     bridge.updateCommunicationState(state, String(Math.max(0, remainingSeconds)));
   }, [isTalking, activeSpeaker, connection, roomTitle, remainingSeconds]);
-
-  const acceptConsent = async () => {
-    try {
-      await api('consent');
-      localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
-      setShowConsent(false);
-      await requestTurn();
-    } catch (error) {
-      setPttError(error instanceof Error ? error.message : 'No se pudo guardar tu aceptación.');
-    }
-  };
 
   const openRoom = (targetCallsign?: string) => {
     const current = (targetCallsign || readCallsign() || activeCallsign).trim().toUpperCase();
@@ -1590,7 +1411,7 @@ export const LBComunica: React.FC = () => {
       const fromEvent = event instanceof CustomEvent ? String((event.detail as {callsign?:string}|undefined)?.callsign||'') : '';
       const next = (fromEvent || readCallsign()).trim().toUpperCase();
       if (next && next!==activeCallsign) {
-        if (talkingRef.current) endLocalAudio(true);
+        if (talkingRef.current) endLocalAudio();
         setActiveCallsign(next);
       }
       const pendingParams = new URLSearchParams(window.location.search);
@@ -1696,11 +1517,6 @@ export const LBComunica: React.FC = () => {
         setRoomTxLimitSeconds(seconds);
         setRoomTxNotice('El administrador modificó el tiempo a: '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
       })
-      .on('broadcast',{event:'archive-updated'},({payload}:{payload:any})=>{
-        if(mounted && payload?.room===room && payload?.origin!==deviceToken) {
-          void loadArchive();
-        }
-      })
       .subscribe(async(status)=>{
         if (!mounted) return;
         lbAudioDiag('realtime-channel-status',{room,callsign:activeCallsign,status});
@@ -1752,7 +1568,6 @@ export const LBComunica: React.FC = () => {
                 console.warn('LB COMUNICACION tiempo máximo:',error);
               }
             })();
-            void loadArchive();
             // Tareas auxiliares en segundo plano: nunca retrasan la aparición del PTT.
             void (async()=>{
               try {
@@ -1769,9 +1584,7 @@ export const LBComunica: React.FC = () => {
                 }
               } catch(error) { lbAudioDiag('mic-prewarm-skipped',{room,callsign:activeCallsign,error:String(error).slice(0,120)}); }
             })();
-            void api('consent_status').then((consent)=>{
-              if (mounted && consent.accepted) localStorage.setItem('lb_comunica_ptt_consent_'+activeCallsign,'accepted');
-            }).catch(error=>console.warn('LB COMUNICACION consentimiento:',error));
+
           } catch (error) {
             if (mounted) {setConnection('error');setPttError(error instanceof Error?error.message:'No se pudo validar la identidad en la sala.');}
           }
@@ -1810,7 +1623,7 @@ export const LBComunica: React.FC = () => {
       channelRef.current=null;
       void channel.untrack();
       void client.removeChannel(channel);
-      if (talkingRef.current) endLocalAudio(true);
+      if (talkingRef.current) endLocalAudio();
       closeAllPeers();
       prewarmedMicRef.current?.getTracks().forEach(track=>track.stop());
       prewarmedMicRef.current=null;
@@ -1858,18 +1671,15 @@ export const LBComunica: React.FC = () => {
     setRxInLogBook(true);
     setIsOpen(false);
     setShareOpen(false);
-    setShowConsent(false);
   };
 
   const closeRoom = () => {
     void releaseTurn();
     setIsOpen(false);
     setShareOpen(false);
-    setShowConsent(false);
     if (backgroundEnabled) return;
     setConnection('idle');
     setParticipants([]);
-    setRecordings([]);
     setPttError('');
   };
 
@@ -1899,111 +1709,13 @@ export const LBComunica: React.FC = () => {
     if (!isOpen) {
       setConnection('idle');
       setParticipants([]);
-      setRecordings([]);
-      setPttError('');
+        setPttError('');
     }
-  };
-
-  const playRecording = (index:number) => {
-    const item=recordings[index];
-    const player=audioPlayerRef.current;
-    if (!item||!player) return;
-    const request=++playbackRequestRef.current;
-    setPlayingIndex(index);
-    setPttError('');
-    if (!item.is_listened) {
-      void api('mark_listened', { recording_id: item.id }).then(() => {
-        setRecordings(current => current.map(recording => recording.id === item.id ? { ...recording, is_listened: true } : recording));
-        setArchiveUnreadCount(current => Math.max(0, current - 1));
-      }).catch(error => console.warn('LB COMUNICACION leído:', error));
-    }
-    player.pause();
-    // Desbloquear el AudioContext dentro del gesto del usuario, antes de esperar la red.
-    // Si se espera a descargar el archivo, algunos navegadores móviles dejan el contexto suspendido.
-    const playbackContext=playbackContextRef.current;
-    const resumePlayback=playbackContext && playbackContext.state!=='running'
-      ? playbackContext.resume().catch(error=>{console.warn('LB COMUNICACION desbloqueo de reproducción:',error);})
-      : Promise.resolve();
-    const start=async()=>{
-      try{
-        const response=await fetch(item.url,{mode:'cors',cache:'no-store'});
-        if(!response.ok)throw new Error('HTTP '+response.status);
-        const blob=await response.blob();
-        if(!blob.size)throw new Error('El archivo de audio está vacío.');
-        if(request!==playbackRequestRef.current)return;
-        if(playbackObjectUrlRef.current)URL.revokeObjectURL(playbackObjectUrlRef.current);
-        playbackObjectUrlRef.current=URL.createObjectURL(blob);
-        player.crossOrigin='anonymous';
-        player.src=playbackObjectUrlRef.current;
-        player.playbackRate=playbackSpeed;
-        player.load();
-        await resumePlayback;
-        const ctx=playbackContextRef.current;
-        if(ctx&&ctx.state!=='running') await ctx.resume();
-        if(ctx&&ctx.state!=='running') throw new Error('El navegador mantiene suspendida la salida de audio.');
-        await player.play();
-      }catch(error){
-        if(request!==playbackRequestRef.current)return;
-        console.error('LB COMUNICACION reproducción:',error);
-        setPttError('No se pudo cargar o reproducir este audio. Comprueba la conexión y los permisos del navegador.');
-        setPlayingIndex(-1);
-      }
-    };
-    void start();
-  };
-
-  const handlePlaybackEnded = () => {
-    const finished=recordings[playingIndex];
-    if (playAll && playingIndex>=0 && playingIndex<recordings.length-1) playRecording(playingIndex+1);
-    else {setPlayingIndex(-1);setPlayAll(false);}
   };
 
   const formatDuration = (ms:number) => {
     const sec=Math.ceil(ms/1000);
     return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
-  };
-
-  const deleteRecording = async (recording:Recording) => {
-    const deleteForEveryone = roomTxAdmin;
-    if (!window.confirm(deleteForEveryone ? '¿Borrar este audio para todos los participantes de la sala?' : '¿Borrar este audio solo de tu historial personal?')) return;
-    try {
-      await api(deleteForEveryone ? 'delete_recording' : 'delete_personal_recording',{recording_id:recording.id});
-      if(recordings[playingIndex]?.id===recording.id) { audioPlayerRef.current?.pause(); setPlayingIndex(-1); }
-      setRecordings(current=>current.filter(item=>item.id!==recording.id));
-      if(deleteForEveryone) {
-        const activeChannel=channelRef.current;
-        if(activeChannel) await activeChannel.send({type:'broadcast',event:'archive-updated',payload:{room,origin:deviceToken}});
-      } else setArchiveUnreadCount(current=>Math.max(0,current-(recording.is_listened?0:1)));
-    } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo borrar el audio.'); }
-  };
-
-  const markAllRecordingsAsSeen = async () => {
-    const pending = recordings.filter(recording => !recording.is_listened);
-    if (!pending.length) return;
-    try {
-      // Persist each read marker for this user/device without playing or deleting audio.
-      for (const recording of pending) {
-        await api('mark_listened', { recording_id: recording.id });
-      }
-      const pendingIds = new Set(pending.map(recording => recording.id));
-      setRecordings(current => current.map(recording => pendingIds.has(recording.id) ? { ...recording, is_listened: true } : recording));
-      setArchiveUnreadCount(0);
-    } catch (error) {
-      // Reconcile partial success with the server so the badge never hides unread items incorrectly.
-      await loadArchive();
-      setPttError(error instanceof Error ? error.message : 'No se pudieron marcar todos los audios como vistos.');
-    }
-  };
-
-  const saveArchivePreferences = async (next: { retention_policy?: 'daily'|'7days'|'manual'; save_when_absent?: boolean }) => {
-    const retention = next.retention_policy || retentionPolicy;
-    const saveAbsent = next.save_when_absent ?? saveWhenAbsent;
-    try {
-      await api('save_preferences', { retention_policy: retention, save_when_absent: saveAbsent });
-      setRetentionPolicy(retention);
-      setSaveWhenAbsent(saveAbsent);
-      await loadArchive();
-    } catch(error) { setPttError(error instanceof Error ? error.message : 'No se pudo guardar la preferencia del historial.'); }
   };
 
   const moderateParticipant = async (target:string, moderation:'mute_temp'|'mute_permanent'|'unmute'|'block'|'unblock', minutes=5) => {
@@ -2049,15 +1761,14 @@ export const LBComunica: React.FC = () => {
             "Espera a entrar en la sala y comprueba que no haya otro operador transmitiendo.",
             "Pulsa una vez PTT ALTERNAR para comenzar a transmitir y vuelve a pulsarlo para finalizar tu transmisión.",
             "Mientras otros operadores hablan, escucha por el audio de recepción. Respeta los turnos para que todos puedan participar.",
-            "Consulta el historial de audio para volver a escuchar las grabaciones disponibles."
           ]}
-          purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas y un historial de las transmisiones."
+          purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas."
         />
         <button type="button" onClick={()=>openRoom()}
           className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={isOpen}
           aria-label="LB COMUNICACION, abrir sala de comunicación">
-          <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>{archiveUnreadCount > 0 && <span className="ml-auto inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-black text-white" aria-label={archiveUnreadCount + ' audios nuevos'}>{archiveUnreadCount > 99 ? '99+' : archiveUnreadCount}</span>}
+          <span className="lb-main-section-icon"><Headphones /></span><span className="lb-main-section-title">LB COMUNICACION</span>
         </button>
       </div>
 
@@ -2071,8 +1782,8 @@ export const LBComunica: React.FC = () => {
               {backgroundEnabled && isAndroidNativeApp && <p className="border-b border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-center text-[10px] text-emerald-100 md:hidden">La recepción seguirá activa mientras navegas dentro de LogBook. Para escuchar y transmitir al usar otras aplicaciones se necesita el componente Android.</p>}
             </header>
             {!activeCallsign ? <div className="p-6 text-center font-semibold">Primero debes validar tu SD o indicativo en el chat general.</div> : (
-              <div className={'flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pb-[calc(7rem+env(safe-area-inset-bottom))] p-1.5 sm:gap-3 sm:p-3 sm:pb-3 md:grid md:items-stretch md:gap-3 md:overflow-y-auto md:overflow-x-hidden '+(historyOpen?'md:grid-cols-[minmax(250px,.72fr)_minmax(0,1.8fr)]':'md:grid-cols-[minmax(0,.32fr)_minmax(0,2.68fr)]')}>
-                <div className={'relative order-1 flex min-w-0 flex-col items-center gap-2 overflow-visible md:overflow-visible rounded-xl border p-2.5 pb-4 text-center shadow-[inset_0_0_35px_#000c,0_12px_35px_#0009] sm:gap-3 sm:p-4 md:order-1 md:col-start-2 md:row-start-1 md:h-full md:min-h-0 md:grid md:grid-cols-2 md:content-start md:items-start md:gap-2 '+(panelLight?'border-slate-300 bg-[linear-gradient(145deg,#f8fafc,#e2e8f0_55%,#cbd5e1)] text-slate-900':'border-zinc-700 bg-[linear-gradient(145deg,#292a27,#10110f)] text-white')}>
+              <div className={'flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pb-[calc(7rem+env(safe-area-inset-bottom))] p-1.5 sm:gap-3 sm:p-3 sm:pb-3 md:grid md:grid-cols-1 md:items-stretch md:gap-3 md:overflow-y-auto md:overflow-x-hidden}>
+                <div className={'relative order-1 flex min-w-0 flex-col items-center gap-2 overflow-visible md:overflow-visible rounded-xl border p-2.5 pb-4 text-center shadow-[inset_0_0_35px_#000c,0_12px_35px_#0009] sm:gap-3 sm:p-4 md:order-1 md:col-start-1 md:row-start-1 md:h-full md:min-h-0 md:grid md:grid-cols-2 md:content-start md:items-start md:gap-2 '+(panelLight?'border-slate-300 bg-[linear-gradient(145deg,#f8fafc,#e2e8f0_55%,#cbd5e1)] text-slate-900':'border-zinc-700 bg-[linear-gradient(145deg,#292a27,#10110f)] text-white')}>
                   <div className="order-0 md:col-span-2 flex w-full items-center justify-between border-b border-amber-100/20 pb-1 text-[9px] font-black tracking-[.16em] text-amber-100"><span>LB • COMMUNICATIONS</span><span>● STANDBY</span></div>
                   <div className={'order-0 md:col-span-2 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-2.5 py-2 text-left '+(panelLight?'border-emerald-300 bg-emerald-50 text-emerald-950':'border-emerald-400/30 bg-emerald-950/50 text-emerald-100')}>
                     <span className="shrink-0 text-[10px] font-black tracking-wide">EN SALA · {participants.length}</span>
@@ -2141,48 +1852,6 @@ export const LBComunica: React.FC = () => {
                   )}
                   <p className="order-3 md:col-span-2 max-w-md text-[10px] text-slate-400">Un único transmisor por sala. Si está ocupada, PTT avisa «OCUPADO»; vuelve a pulsar cuando quede libre.</p>
                 </div>
-                <details open={historyOpen} onToggle={(e)=>setHistoryOpen(e.currentTarget.open)} className="md:col-start-1 md:row-start-1 md:min-h-0 md:overflow-y-auto rounded-xl border border-white/10 bg-slate-900/70">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-100 hover:bg-white/5">
-                    <span className="flex min-w-0 items-center gap-1.5"><ListMusic className="h-3.5 w-3.5 shrink-0 text-emerald-300"/><span className="truncate">Historial · {roomTitle}</span><span className="rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">{recordings.length}</span>{archiveUnreadCount>0&&<span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white">{archiveUnreadCount>99?'99+':archiveUnreadCount} nuevos</span>}</span>
-                    <span className="shrink-0 text-[10px] font-semibold text-emerald-300">Ver ▾</span>
-                  </summary>
-                  <div className="border-t border-white/10 p-3">
-                  <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-950/30 p-2 text-[10px]">
-                    <label className="flex items-center gap-1.5 text-slate-200">Conservar en mi teléfono
-                      <select value={retentionPolicy} onChange={e=>void saveArchivePreferences({retention_policy:e.target.value as 'daily'|'7days'|'manual'})} className="rounded border border-white/20 bg-slate-950 px-2 py-1 text-white">
-                        <option value="daily">Borrar diariamente</option><option value="7days">Conservar 7 días</option><option value="manual">Borrar manualmente</option>
-                      </select>
-                    </label>
-                    <button type="button" onClick={()=>void saveArchivePreferences({save_when_absent:!saveWhenAbsent})} className={'rounded-md border px-2 py-1 font-semibold '+(saveWhenAbsent?'border-emerald-300 bg-emerald-800 text-white':'border-white/20 bg-slate-800 text-slate-200')}>Guardar historial incluso en mi ausencia: {saveWhenAbsent?'SÍ':'NO'}</button>
-                  </div>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-sm font-bold"><ListMusic className="h-4 w-4 text-emerald-300"/>Historial de audio — {roomTitle}</h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" disabled={!recordings.some(recording=>!recording.is_listened)} onClick={()=>void markAllRecordingsAsSeen()} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${recordings.length > 0 && recordings.every(recording=>recording.is_listened) ? "bg-emerald-600 text-white border border-emerald-500 disabled:opacity-100" : "border border-emerald-400/50 text-emerald-200 disabled:opacity-40"}`}>Marcar todos como vistos</button>
-                      <button type="button" disabled={!recordings.length} onClick={()=>{setPlayAll(true);playRecording(0);}} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold disabled:opacity-40">Reproducir todo</button>
-                      <label className="flex items-center gap-1 text-xs text-slate-300">Velocidad
-                        <select value={playbackSpeed} onChange={e=>{const v=Number(e.target.value);setPlaybackSpeed(v);if(audioPlayerRef.current)audioPlayerRef.current.playbackRate=v;}} className="rounded-md border border-white/20 bg-slate-950 px-2 py-1 text-white">
-                          {[1,1.25,1.5,1.75,2].map(v=><option key={v} value={v}>{v}x</option>)}
-                        </select>
-                      </label>
-                    </div>
-                  </div>
-                  <audio ref={audioPlayerRef} className="sr-only" preload="none" onEnded={handlePlaybackEnded} onError={()=>{if(playingIndex>=0){setPttError('El archivo no pudo decodificarse o no está disponible.');setPlayingIndex(-1);}}}/>
-                  {recordings.length?(
-                    <div className="space-y-1">
-                      {recordings.map((recording,index)=>(
-                        <div key={recording.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 px-3 py-2 text-xs">
-                          <div className="flex min-w-0 flex-wrap items-center gap-2"><span aria-label={recording.is_listened?'Escuchado':'No escuchado'} title={recording.is_listened?'Escuchado':'No escuchado'} className={'h-2.5 w-2.5 shrink-0 rounded-full '+(recording.is_listened?'bg-emerald-400':'bg-red-500')}/><div className="min-w-0"><b>{recording.callsign}</b><span className="ml-2 text-slate-400">{new Date(recording.created_at).toLocaleString()}</span><span className="ml-2 text-slate-500">{formatDuration(recording.duration_ms)}</span></div>{roomTxAdmin && recording.callsign.toUpperCase()!==activeCallsign.toUpperCase() && <details className="relative"><summary className="cursor-pointer list-none rounded px-1 text-sm leading-none" aria-label={'Administrar '+recording.callsign} title={'Administrar '+recording.callsign}>⋮</summary><div className="mt-1 flex min-w-40 flex-col gap-1 rounded-lg border border-slate-600 bg-slate-950 p-2 text-left text-[10px] text-white shadow-xl"><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'mute_temp',5)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 5 minutos</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'mute_temp',60)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 1 hora</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'mute_permanent')} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar permanente</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'unmute')} className="rounded px-2 py-1 text-left hover:bg-white/10">Quitar silencio</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'block')} className="rounded px-2 py-1 text-left text-red-300 hover:bg-red-950/70">Bloquear…</button><button type="button" onClick={()=>void moderateParticipant(recording.callsign,'unblock')} className="rounded px-2 py-1 text-left hover:bg-white/10">Desbloquear</button></div></details>}</div>
-                          <div className="flex items-center gap-1">
-                            <button type="button" onClick={()=>{setPlayAll(false);playRecording(index);}} className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 px-2 py-1 text-emerald-200"><Play className="h-3 w-3"/>{playingIndex===index?'Reproduciendo':'Reproducir'}</button>
-                            <button type="button" onClick={()=>void deleteRecording(recording)} aria-label={roomTxAdmin?'Borrar audio para todos':'Borrar audio de mi historial'} title={roomTxAdmin?'Borrar para todos':'Borrar solo de mi historial'} className="rounded-md border border-red-400/40 px-2 py-1 text-red-300 hover:bg-red-950/60">{roomTxAdmin?'Borrar para todos':'Borrar de mi historial'}</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ):<p className="py-3 text-center text-xs text-slate-400">Todavía no hay intervenciones guardadas en esta sala. Se muestran según tu preferencia personal de conservación.</p>}
-                  <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Clock3 className="h-3 w-3"/>Archivo compartido de esta sala. Tu política personal solo afecta a tu vista; el administrador puede borrar audios para todos.</p>
-                  </div>
                 </details>
               </div>
             )}
@@ -2212,18 +1881,6 @@ export const LBComunica: React.FC = () => {
         </div>
       )}
 
-      {showConsent&&(isOpen||rxInLogBook)&&(
-        <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/80 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="lb-ptt-consent-title">
-          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-emerald-400/40 bg-slate-900 p-5 text-white">
-            <h3 id="lb-ptt-consent-title" className="text-lg font-bold">Activar PTT y archivo de voz</h3>
-            <p className="mt-3 text-sm text-slate-200">Esta aceptación se solicita una sola vez. Autorizas el uso del micrófono y que tus intervenciones se guarden en el archivo privado de esta sala. El historial compartido guarda todas las transmisiones para que puedas recuperarlas aunque estés ausente. Puedes configurar la conservación personal; solo el administrador puede borrar un audio para todos. Radioaficionados y 11 Metros mantienen archivos separados.</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={()=>setShowConsent(false)} className="rounded-lg border border-white/20 px-4 py-2 text-sm">Cancelar</button>
-              <button type="button" onClick={()=>void acceptConsent()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold">Acepto una sola vez</button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };
