@@ -126,7 +126,8 @@ const loadQsoBackup = async (): Promise<QSO[] | null> => {
 };
 function MainApp() {
   const [onlineOperators, setOnlineOperators] = useState<Array<{callsign:string; room:'ham'|'11m'}>>([]);
-  const [onlineIdentityTypes, setOnlineIdentityTypes] = useState<Array<'ham'|'11m'>>([]);
+  const [onlineIdentities, setOnlineIdentities] = useState<Array<{callsign:string; identity_type:'ham'|'11m'}>>([]);
+  const [onlineActiveRoom, setOnlineActiveRoom] = useState<'ham'|'11m'>(() => localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
   const [onlineIdentityTypesReady, setOnlineIdentityTypesReady] = useState(false);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
 
@@ -138,27 +139,52 @@ function MainApp() {
       users.forEach((user) => {
         const callsign = String(user?.callsign || '').trim().toUpperCase();
         if (!callsign) return;
-        unique.set(callsign, { callsign, room: user.room === '11m' ? '11m' : 'ham' });
+        const room = user.room === '11m' ? '11m' : 'ham';
+        unique.set(room + ':' + callsign, { callsign, room });
       });
       setOnlineOperators(Array.from(unique.values()).sort((a,b) => a.callsign.localeCompare(b.callsign)));
     };
     const updateIdentityTypes = (event: Event) => {
-      const detail = (event as CustomEvent<{identities?:Array<{identity_type?:string}>}>).detail;
+      const detail = (event as CustomEvent<{identities?:Array<{callsign?:string;identity_type?:string}>;activeCallsign?:string}>).detail;
       const identities = Array.isArray(detail?.identities) ? detail.identities : [];
-      const types = Array.from(new Set(identities
-        .map((identity) => identity.identity_type === '11m' ? '11m' as const : identity.identity_type === 'ham' ? 'ham' as const : null)
-        .filter((type): type is 'ham'|'11m' => type !== null)));
-      setOnlineIdentityTypes(types);
+      const normalized = identities
+        .filter((identity) => typeof identity.callsign === 'string' && identity.callsign.trim())
+        .map((identity) => ({ callsign: identity.callsign!.trim().toUpperCase(), identity_type: identity.identity_type === '11m' ? '11m' as const : 'ham' as const }));
+      setOnlineIdentities(normalized);
+      const activeCallsign = String(detail?.activeCallsign || '').trim().toUpperCase();
+      const selected = normalized.find((identity) => identity.callsign === activeCallsign);
+      if (activeCallsign === 'DOGON1K') {
+        setOnlineActiveRoom(localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
+      } else if (selected) {
+        setOnlineActiveRoom(selected.identity_type);
+      }
       setOnlineIdentityTypesReady(true);
+    };
+    const updateActiveIdentity = (event: Event) => {
+      const callsign = String((event as CustomEvent<{callsign?:string}>).detail?.callsign || '').trim().toUpperCase();
+      if (callsign === 'DOGON1K') {
+        setOnlineActiveRoom(localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
+        return;
+      }
+      const selected = onlineIdentities.find((identity) => identity.callsign === callsign);
+      if (selected) setOnlineActiveRoom(selected.identity_type);
+    };
+    const updateActiveRoom = (event: Event) => {
+      const room = (event as CustomEvent<{room?:string}>).detail?.room;
+      if (room === 'ham' || room === '11m') setOnlineActiveRoom(room);
     };
     window.addEventListener('logbook-online-users', updateOnline);
     window.addEventListener('community-account-identities-loaded', updateIdentityTypes);
+    window.addEventListener('community-active-identity-changed', updateActiveIdentity);
+    window.addEventListener('community-room-changed', updateActiveRoom);
     return () => {
       window.removeEventListener('logbook-online-users', updateOnline);
       window.removeEventListener('community-account-identities-loaded', updateIdentityTypes);
+      window.removeEventListener('community-active-identity-changed', updateActiveIdentity);
+      window.removeEventListener('community-room-changed', updateActiveRoom);
     };
-  }, []);
-  const visibleOnlineOperators = onlineOperators.filter((user) => onlineIdentityTypes.includes(user.room));
+  }, [onlineIdentities]);
+  const visibleOnlineOperators = onlineOperators.filter((user) => user.room === onlineActiveRoom);
   const [qsos, setQsos] = useState<QSO[]>(() => {
     const saved = localStorage.getItem('logbook_qsos');
     if (saved) {
@@ -727,7 +753,7 @@ function MainApp() {
               <button type="button" onClick={() => setOnlineRosterOpen(false)} className="rounded-lg p-2 hover:bg-slate-800" aria-label="Cerrar"><X className="h-5 w-5" /></button>
             </header>
             <div className="max-h-[65vh] overflow-y-auto p-3">
-              {visibleOnlineOperators.length ? <ul className="space-y-2">{visibleOnlineOperators.map((user) => <li key={user.callsign} className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-800 px-3 py-2">
+              {visibleOnlineOperators.length ? <ul className="space-y-2">{visibleOnlineOperators.map((user) => <li key={user.room + ':' + user.callsign} className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-800 px-3 py-2">
                 <button type="button" onClick={() => { setOnlineRosterOpen(false); openUserProfile(user.callsign); }} className="cursor-pointer font-mono font-bold underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-400 rounded-sm" aria-label={'Ver perfil público de '+user.callsign} title={'Ver perfil público de '+user.callsign}>{user.callsign}</button><span className={user.room === '11m' ? 'rounded-full bg-emerald-900 px-2 py-1 text-[10px] font-bold text-emerald-200' : 'rounded-full bg-sky-900 px-2 py-1 text-[10px] font-bold text-sky-200'}>{user.room === '11m' ? '11 METROS' : 'RADIOAFICIONADO'}</span>
               </li>)}</ul> : <p className="py-8 text-center text-sm text-slate-300">{onlineIdentityTypesReady ? 'No hay usuarios conectados en este momento.' : 'Cargando las identidades de esta cuenta…'}</p>}
             </div>
