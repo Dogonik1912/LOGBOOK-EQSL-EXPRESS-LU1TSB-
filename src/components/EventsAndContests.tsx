@@ -422,6 +422,14 @@ export const EventsAndContests: React.FC = () => {
   }, [countries, effectiveHomeCountry]);
   const LU1AAS_EVENT_ID = '483f62c4-9e22-4f2d-89f6-2e773c1c3501';
   const priorityEvent = events.find((item) => item.id === LU1AAS_EVENT_ID);
+  // Ficha SC Romeo Charlie: conservar su registro y compartir original, usando la imagen oficial del reglamento RCQSL.
+  const romeoCharlieScEvent = events.find((item) =>
+    item.source_url?.includes('rcqsl.com/news.php?id=62')
+    || /SC Romeo Charlie 2026|Trofeo Navidad RC 2026/i.test(item.title)
+  );
+  const romeoCharlieScCard = romeoCharlieScEvent
+    ? { ...romeoCharlieScEvent, image_url: 'https://www.rcqsl.com/media/news-documents/B2q8GcJV9cgcMEOeMX4phNwMgasIJnQoVVX8t57ovk9BqKpxhCjMiEAVsAskqf3D.jpg' }
+    : null;
   const showZonaTango = selectedType === 'ham'
     && category === 'national'
     && selectedKind === 'event'
@@ -438,12 +446,20 @@ export const EventsAndContests: React.FC = () => {
   const isSpain11mEvents = (selectedCountry || effectiveHomeCountry) === 'ES';
   const showRCDXSpain = isNational11mEvents && isSpain11mEvents;
   const displayEvents = [
+    ...(isNational11mEvents && (selectedCountry || effectiveHomeCountry) === 'AR' && romeoCharlieScCard ? [romeoCharlieScCard] : []),
     ...(showAlfaIndia ? [ALFA_INDIA_EVENT] : []),
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
     ...(isNational11mEvents ? [RCQSL_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
     ...(priorityEvent ? [priorityEvent] : []),
-    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== ALFA_INDIA_EVENT_ID && item.id !== RCDXSPAIN_EVENT.id && item.id !== RCQSL_EVENT_ID),
+    ...events.filter((item) =>
+      item.id !== LU1AAS_EVENT_ID
+      && item.id !== ZONA_TANGO_ID
+      && item.id !== ALFA_INDIA_EVENT_ID
+      && item.id !== RCDXSPAIN_EVENT.id
+      && item.id !== RCQSL_EVENT_ID
+      && item.id !== romeoCharlieScEvent?.id
+    ),
   ];
   const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(displayEvents.length / PAGE_SIZE));
