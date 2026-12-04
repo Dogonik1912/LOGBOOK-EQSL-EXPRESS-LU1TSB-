@@ -1844,10 +1844,8 @@ export const LBComunica: React.FC = () => {
           ]}
           purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas."
         />
-        {isRoomTransmitting && <style>{'@keyframes lbRoomTxFlash{0%,49%{background-color:#16a34a;box-shadow:0 0 0 2px #22c55e,0 0 18px #22c55eaa}50%,100%{background-color:transparent;box-shadow:none}}'}</style>}
         <button type="button" onClick={()=>openRoom()}
-          style={isRoomTransmitting ? {animation:'lbRoomTxFlash 0.8s steps(1,end) infinite'} : undefined}
-          className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
+          className={"lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left" + (isRoomTransmitting ? " lb-room-tx-alert" : "")}
           aria-expanded={isOpen}
           aria-label={"LB COMUNICACION, " + displayedRoomCount + " usuarios en sala, abrir sala de comunicación"}>
           <span className="lb-main-section-icon"><Headphones /></span>
