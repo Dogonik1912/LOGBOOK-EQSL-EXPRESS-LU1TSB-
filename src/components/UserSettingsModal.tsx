@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../services/supabaseClient';
-import { persistIdentity } from './InitialSdValidation';
+import { persistIdentity, verifyRecoveryStorage } from './InitialSdValidation';
 import { isValidMaidenheadLocator, maidenheadToPoint } from '../services/dxDistance';
 import { loadLeaflet } from '../services/leaflet';
 import { Settings, Check, X, Image as ImageIcon, Trash2, Mail, Copy, Trophy, ChevronDown, Camera, MapPin, Search, LocateFixed, Crosshair } from 'lucide-react';
@@ -160,6 +160,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       setRedeemCodeStatus('El navegador no permitió preparar la vinculación segura. No se modificó el registro.');
       return;
     }
+    if (!await verifyRecoveryStorage()) {
+      setRedeemCodeStatus('Este navegador no confirmó un respaldo persistente independiente. No se consumió el código. Habilitá el almacenamiento del sitio y volvé a intentarlo.');
+      return;
+    }
     setRedeemCodeBusy(true);
     setRedeemCodeStatus('Comprobando el código y vinculando esta PC…');
     try {
@@ -191,7 +195,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         setRedeemCodeStatus('El servidor recibió el código, pero aún no confirmó la identidad de esta PC. Conservá el mismo código e intentá nuevamente.');
         return;
       }
-      await persistIdentity(clean, token);
+      await persistIdentity(clean, token, true);
       try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* La identidad ya quedó guardada en el respaldo persistente. */ }
       window.dispatchEvent(new CustomEvent('community-identity-token-updated', { detail: { token } }));
       setRedeemCodeInput('');
