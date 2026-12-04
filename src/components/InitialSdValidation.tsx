@@ -372,7 +372,9 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         }
         if (isBlocked === true) { setCallsign(savedCall); setBlocked(true); setReady(true); return; }
         setCallsign(savedCall);
-        setIdentityNotice('Tu señal distintiva está guardada en este dispositivo, pero falta recuperar el vínculo seguro de identidad para usar el chat y los mensajes privados. Contactá con administración para verificarlo.');
+        setAssistantStep('register');
+        setError('Conservamos tu señal distintiva. Falta restaurar el vínculo de este dispositivo: confirmá tu SD y LogBook intentará habilitarlo sin repetir el registro ni pedirte el perfil.');
+        setRequired(true);
         setReady(true);
         return;
       }
@@ -437,6 +439,15 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           }
 
           const reason = String(registration?.reason || '');
+          if (reason === 'device_limit') {
+            if (active) {
+              setCallsign(savedCall || canonicalCall);
+              setDeviceLimit(true);
+              setReady(true);
+            }
+            return;
+          }
+
           if (reason === 'taken' || reason === 'locked') {
             if (active) {
               setCallsign(savedCall || canonicalCall);
