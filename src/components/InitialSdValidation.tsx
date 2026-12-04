@@ -112,9 +112,12 @@ const loadSavedIdentity = async (): Promise<{ callsign: string; token: string }>
   return { callsign, token };
 };
 
-export const persistIdentity = async (callsign: string, token: string) => {
+export const persistIdentity = async (callsign: string, token: string, requireIndependentBackup = false) => {
   // Keep two durable browser-side copies. Some Android browser configurations
   // deny localStorage; the first-party cookie is an independent fallback.
+  try {
+    if (navigator.storage?.persist) await navigator.storage.persist();
+  } catch { /* The browser may decline; verify actual backups below. */ }
   const identity: SavedIdentity = { callsign, token, validated: true };
   let indexedDbSaved = false;
   try {
@@ -143,6 +146,52 @@ export const persistIdentity = async (callsign: string, token: string) => {
   if (!indexedDbSaved && !cookieSaved && !localStorageSaved) {
     throw new Error('El navegador no confirmó ningún almacenamiento persistente para la identidad.');
   }
+  if (requireIndependentBackup && !indexedDbSaved && !cookieSaved) {
+    throw new Error('La recuperación requiere un respaldo independiente en IndexedDB o cookie segura. El navegador no confirmó ese respaldo.');
+  }
+};
+
+export const verifyRecoveryStorage = async (): Promise<boolean> => {
+  try {
+    if (navigator.storage?.persist) await navigator.storage.persist();
+  } catch { /* Continue with explicit read/write verification. */ }
+
+  let indexedDbReady = false;
+  try {
+    const db = await openIdentityDb();
+    indexedDbReady = await new Promise<boolean>((resolve) => {
+      const tx = db.transaction(IDENTITY_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(IDENTITY_STORE_NAME);
+      const probeKey = '__logbook_recovery_storage_probe__';
+      store.put({ probe: true }, probeKey);
+      const read = store.get(probeKey);
+      let verified = false;
+      read.onsuccess = () => { verified = Boolean(read.result?.probe === true); };
+      tx.oncomplete = () => {
+        const cleanup = db.transaction(IDENTITY_STORE_NAME, 'readwrite');
+        cleanup.objectStore(IDENTITY_STORE_NAME).delete(probeKey);
+        cleanup.oncomplete = () => { db.close(); resolve(verified); };
+        cleanup.onerror = () => { db.close(); resolve(false); };
+      };
+      tx.onerror = tx.onabort = () => { db.close(); resolve(false); };
+    });
+  } catch { indexedDbReady = false; }
+
+  let cookieReady = false;
+  try {
+    const probeName = 'logbook_recovery_storage_probe';
+    document.cookie = probeName + '=1; Max-Age=60; Path=/; SameSite=Lax; Secure';
+    cookieReady = document.cookie.split('; ').some((entry) => entry === probeName + '=1');
+    document.cookie = probeName + '=; Max-Age=0; Path=/; SameSite=Lax; Secure';
+  } catch { cookieReady = false; }
+
+  let pendingTokenReady = false;
+  try {
+    const pending = localStorage.getItem('logbook_recovery_pending_token');
+    pendingTokenReady = Boolean(pending && pending === localStorage.getItem('logbook_recovery_pending_token'));
+  } catch { pendingTokenReady = false; }
+
+  return pendingTokenReady && (indexedDbReady || cookieReady);
 };
 
 /**
@@ -401,6 +450,10 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setError('El navegador no permite guardar la identidad de este dispositivo. Habilitá el almacenamiento del sitio y volvé a intentarlo.');
       return;
     }
+    if (!await verifyRecoveryStorage()) {
+      setError('Este navegador no confirmó un respaldo persistente independiente. No se consumió el código de recuperación. Abrí LogBook en el navegador habitual con almacenamiento habilitado y volvé a intentarlo.');
+      return;
+    }
     setRecoveryBusy(true);
     setError('');
     try {
@@ -423,7 +476,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         setError('El servidor recibió la autorización, pero todavía no confirmó el registro de este dispositivo. No cierres esta pantalla; volvé a intentar con el mismo código.');
         return;
       }
-      await persistIdentity(clean, token);
+      await persistIdentity(clean, token, true);
       const saved = await loadSavedIdentity();
       if (saved.callsign !== clean || saved.token !== token) {
         setError('El acceso fue autorizado, pero el navegador no confirmó que guardó la identidad. Habilitá el almacenamiento del sitio y volvé a intentar.');
