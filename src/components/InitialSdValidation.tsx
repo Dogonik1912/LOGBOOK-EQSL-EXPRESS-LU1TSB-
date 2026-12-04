@@ -306,7 +306,18 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
             await persistIdentity(canonicalCall, token);
             if (active) {
               setCallsign(canonicalCall);
-              if (localStorage.getItem('logbook_install_assistant_pending') === '1') setInstallAssistant(true);
+              if (localStorage.getItem('logbook_install_assistant_pending') === '1') {
+                const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches
+                  || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+                if (isStandalone) {
+                  // The user already created/opened the installed shortcut. Do not
+                  // repeat the installation assistant on every subsequent launch.
+                  localStorage.removeItem('logbook_install_assistant_pending');
+                  localStorage.setItem('logbook_install_assistant_done', '1');
+                } else {
+                  setInstallAssistant(true);
+                }
+              }
               setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
               setReady(true);
             }
@@ -610,7 +621,13 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setProfileAssistant(false);
       if (profileThenInstall) {
         // Tras completar el alta, mostrar el encabezado y destacar allí la instalación.
-        try { localStorage.setItem('logbook_install_header_hint', '1'); } catch { /* La instalación sigue siendo opcional. */ }
+        try {
+          // This step is complete: leaving and reopening LogBook must not
+          // resurrect the one-time installation assistant.
+          localStorage.removeItem('logbook_install_assistant_pending');
+          localStorage.setItem('logbook_install_assistant_done', '1');
+          localStorage.setItem('logbook_install_header_hint', '1');
+        } catch { /* La instalación sigue siendo opcional. */ }
         window.dispatchEvent(new Event('logbook-install-hint'));
         setInstallAssistant(false);
         setProfileThenInstall(false);
