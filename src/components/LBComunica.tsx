@@ -515,27 +515,38 @@ export const LBComunica: React.FC = () => {
     const client = supabase;
     let mounted = true;
     const observer = client.channel('lb-comunica:' + room, {
-      config: { presence: { key: deviceToken } },
+      config: {
+        presence: { key: deviceToken },
+        broadcast: { ack: true, self: false },
+      },
     });
     const updateRoomCount = () => {
       if (!mounted) return;
       const state = observer.presenceState<Participant>();
+      const entries = Object.values(state).flat() as Participant[];
       const callsigns = new Set(
-        Object.values(state).flat()
+        entries
           .map((participant:any) => String(participant?.callsign || '').trim().toUpperCase())
           .filter(Boolean)
       );
       setLauncherRoomCount(callsigns.size);
-      setLauncherRoomTransmitting(Object.values(state).flat().some((participant:any) => participant?.status === 'Transmitiendo'));
+      setLauncherRoomTransmitting(entries.some((participant:any) =>
+        String(participant?.status || '').trim().toLowerCase() === 'transmitiendo'
+      ));
     };
     observer
       .on('presence', { event: 'sync' }, updateRoomCount)
-      // El emisor publica este evento al iniciar/finalizar TX. Escucharlo
-      // también en el observador pasivo hace que el botón principal reaccione
-      // sin tener que abrir el panel de comunicación.
+      .on('presence', { event: 'join' }, updateRoomCount)
+      .on('presence', { event: 'leave' }, updateRoomCount)
+      // El broadcast da aviso inmediato; Presence confirma el estado real
+      // y evita que el fin de un transmisor apague el aviso si otro continúa.
       .on('broadcast', { event: 'talker-state' }, ({ payload }: { payload: any }) => {
         if (!mounted || payload?.room !== room || !payload?.callsign) return;
-        setLauncherRoomTransmitting(payload.status === 'Transmitiendo');
+        if (payload.status === 'Transmitiendo') {
+          setLauncherRoomTransmitting(true);
+        } else {
+          updateRoomCount();
+        }
       })
       .subscribe(status => {
         if (status === 'SUBSCRIBED') updateRoomCount();
