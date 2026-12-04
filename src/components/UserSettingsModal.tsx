@@ -101,6 +101,64 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [adminRecoveryStatus, setAdminRecoveryStatus] = useState('');
   const [adminRecoveryBusy, setAdminRecoveryBusy] = useState(false);
   const [adminRecoveryTarget, setAdminRecoveryTarget] = useState('');
+  const [isAccessMonitorAdmin, setIsAccessMonitorAdmin] = useState(false);
+  const [accessMonitorOpen, setAccessMonitorOpen] = useState(false);
+  const [accessIncidentRows, setAccessIncidentRows] = useState<Array<{
+    callsign: string; attempts: number; first_at: string; last_at: string; status: string;
+    last_stage: string; last_reason: string; platform: string;
+    events: Array<{ stage: string; reason: string; platform: string; source: string; status: string; created_at: string }>;
+  }>>([]);
+  const [accessIncidentLoading, setAccessIncidentLoading] = useState(false);
+  const [accessIncidentError, setAccessIncidentError] = useState('');
+  const [accessIncidentBusy, setAccessIncidentBusy] = useState(false);
+
+  const loadAccessIncidents = async () => {
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    const actor = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    if (!supabase || !token || !actor || !isAccessMonitorAdmin) return;
+    setAccessIncidentLoading(true);
+    setAccessIncidentError('');
+    try {
+      const { data, error } = await supabase.rpc('admin_list_community_access_incidents', {
+        p_callsign: actor, p_token: token,
+      });
+      if (error || !data?.ok) {
+        setAccessIncidentError(data?.reason === 'not_authorized'
+          ? 'La sesión administradora ya no está autorizada. Volvé a verificar tu identidad.'
+          : 'No se pudo cargar el registro de incidencias.');
+        return;
+      }
+      setAccessIncidentRows(Array.isArray(data.incidents) ? data.incidents : []);
+    } catch {
+      setAccessIncidentError('No se pudo conectar con el registro de incidencias.');
+    } finally {
+      setAccessIncidentLoading(false);
+    }
+  };
+
+  const updateAccessIncidentStatus = async (target: string, status: 'pending' | 'review' | 'resolved') => {
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    const actor = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    if (!supabase || !token || !actor || !isAccessMonitorAdmin) return;
+    setAccessIncidentBusy(true);
+    setAccessIncidentError('');
+    try {
+      const { data, error } = await supabase.rpc('admin_update_community_access_incident', {
+        p_callsign: actor, p_token: token, p_target_callsign: target, p_status: status,
+      });
+      if (error || !data?.ok) {
+        setAccessIncidentError(data?.reason === 'not_authorized'
+          ? 'La sesión administradora ya no está autorizada.'
+          : 'No se pudo actualizar el estado de la incidencia.');
+        return;
+      }
+      await loadAccessIncidents();
+    } catch {
+      setAccessIncidentError('No se pudo actualizar el estado de la incidencia.');
+    } finally {
+      setAccessIncidentBusy(false);
+    }
+  };
 
   const generateAdminRecoveryCode = async () => {
     const token = localStorage.getItem('community_chat_identity_token') || '';
@@ -249,6 +307,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       const verifiedOnThisDevice = Boolean(verifiedCallsign && identityToken);
       setIsVerifiedCallsign(verifiedOnThisDevice);
       setIsAdminActor(false);
+      setIsAccessMonitorAdmin(false);
+      setAccessMonitorOpen(false);
+      setAccessIncidentRows([]);
+      setAccessIncidentError('');
       setAdminRecoveryCode('');
       setAdminRecoveryStatus('');
       if (supabase && verifiedOnThisDevice) {
@@ -257,7 +319,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
           p_token: identityToken,
         }).then(({ data, error }) => {
           setIsAdminActor(!error && verifiedCallsign === 'LU1TSB' && data === 'admin');
-        }, () => setIsAdminActor(false));
+          setIsAccessMonitorAdmin(!error && data === 'admin');
+        }, () => { setIsAdminActor(false); setIsAccessMonitorAdmin(false); });
       }
       setGridLocator((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
       setQraOperator('');
@@ -964,6 +1027,79 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
                     </div>
                   )}
                   {deviceRecoveryStatus && <p role="status" className="text-xs leading-relaxed text-emerald-100">{deviceRecoveryStatus}</p>}
+                </div>
+              )}
+            </section>
+          )}
+
+          {isVerifiedCallsign && isAccessMonitorAdmin && (
+            <section className="overflow-hidden rounded-xl border border-cyan-400/40 bg-cyan-950/15" aria-labelledby="access-monitor-title">
+              <button
+                type="button"
+                id="access-monitor-title"
+                onClick={() => {
+                  const next = !accessMonitorOpen;
+                  setAccessMonitorOpen(next);
+                  if (next) void loadAccessIncidents();
+                }}
+                aria-expanded={accessMonitorOpen}
+                className="flex w-full items-center justify-between gap-3 p-3.5 text-left hover:bg-cyan-950/30"
+              >
+                <span>
+                  <span className="block text-xs font-black uppercase tracking-wider text-cyan-200">Control de acceso e incidencias</span>
+                  <span className="mt-1 block text-[11px] text-slate-300">Usuarios registrados que tuvieron problemas al ingresar o recuperar el dispositivo.</span>
+                </span>
+                <ChevronDown className={'h-5 w-5 shrink-0 text-cyan-200 transition-transform ' + (accessMonitorOpen ? 'rotate-180' : '')} />
+              </button>
+              {accessMonitorOpen && (
+                <div className="space-y-3 border-t border-cyan-400/20 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-slate-300">Solo administración puede consultar y actualizar estos registros. No se almacenan tokens ni códigos de recuperación.</p>
+                    <button type="button" onClick={() => void loadAccessIncidents()} disabled={accessIncidentLoading || accessIncidentBusy} className="rounded-lg border border-cyan-400/40 px-3 py-1.5 text-xs font-bold text-cyan-100 disabled:opacity-50">
+                      {accessIncidentLoading ? 'Actualizando…' : 'Actualizar'}
+                    </button>
+                  </div>
+                  {accessIncidentError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-950/30 p-2 text-xs text-rose-200">{accessIncidentError}</p>}
+                  {accessIncidentLoading && accessIncidentRows.length === 0 && <p className="text-xs text-slate-300">Cargando incidencias…</p>}
+                  {!accessIncidentLoading && accessIncidentRows.length === 0 && <p className="rounded-lg bg-slate-900 p-3 text-xs text-slate-300">Todavía no hay incidencias registradas.</p>}
+                  <div className="max-h-[48vh] space-y-2 overflow-y-auto">
+                    {accessIncidentRows.map((item) => (
+                      <article key={item.callsign} className="space-y-2 rounded-lg border border-slate-700 bg-slate-950/80 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-sm font-black text-white">{item.callsign}</span>
+                          <span className={'rounded-full px-2 py-1 text-[10px] font-bold ' + (item.status === 'resolved' ? 'bg-emerald-950 text-emerald-200' : item.status === 'review' ? 'bg-amber-950 text-amber-200' : 'bg-rose-950 text-rose-200')}>
+                            {item.status === 'resolved' ? 'Resuelto' : item.status === 'review' ? 'Revisar' : 'Pendiente'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+                          <span>Intentos/eventos: <strong className="text-white">{item.attempts}</strong></span>
+                          <span>Dispositivo: <strong className="text-white">{item.platform}</strong></span>
+                          <span>Primero: {new Date(item.first_at).toLocaleString()}</span>
+                          <span>Último: {new Date(item.last_at).toLocaleString()}</span>
+                        </div>
+                        <p className="text-[11px] text-cyan-100">{item.last_stage === 'historical_confirmed' ? 'Incidente confirmado por el usuario: volvió a aparecer la bienvenida después de recuperar el dispositivo.' : item.last_stage === 'historical_data_anomaly' ? 'Anomalía de datos: no había una fila de dispositivo. Esto no confirma que el usuario haya visto la bienvenida.' : 'Último evento: ' + item.last_stage + (item.last_reason ? ' · ' + item.last_reason : '')}</p>
+                        {item.events?.length > 0 && (
+                          <details className="text-[11px] text-slate-300">
+                            <summary className="cursor-pointer font-semibold text-slate-200">Ver historial de eventos ({item.events.length})</summary>
+                            <div className="mt-2 space-y-1">
+                              {item.events.map((event, index) => (
+                                <p key={item.callsign + event.created_at + index} className="rounded bg-slate-900 px-2 py-1">
+                                  {new Date(event.created_at).toLocaleString()} · {event.stage} · {event.reason || 'sin detalle'} · {event.source === 'admin_history' ? 'historial confirmado' : event.source === 'data_audit' ? 'auditoría de datos' : event.platform}
+                                </p>
+                              ))}
+                            </div>
+                          </details>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {item.status !== 'resolved' ? (
+                            <button type="button" disabled={accessIncidentBusy} onClick={() => void updateAccessIncidentStatus(item.callsign, 'resolved')} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50">Marcar resuelto</button>
+                          ) : (
+                            <button type="button" disabled={accessIncidentBusy} onClick={() => void updateAccessIncidentStatus(item.callsign, 'pending')} className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-[11px] font-bold text-amber-100 disabled:opacity-50">Reabrir caso</button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
               )}
             </section>
