@@ -405,7 +405,17 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
             p_token: token,
           });
           if (!registrationError && registration?.ok) {
-            await persistIdentity(canonicalCall, token);
+            try {
+              await persistIdentity(canonicalCall, token);
+            } catch (storageError) {
+              console.warn('La identidad del dispositivo está registrada, pero no se pudo confirmar su copia local:', storageError);
+              if (active) {
+                setCallsign(canonicalCall);
+                setIdentityNotice('Este dispositivo está vinculado, pero el navegador no confirmó una copia local persistente. No vuelvas a registrarte ni generes un código. Contactá con administración si el aviso persiste.');
+                setReady(true);
+              }
+              return;
+            }
             if (active) {
               setCallsign(canonicalCall);
               if (localStorage.getItem('logbook_install_assistant_pending') === '1') {
