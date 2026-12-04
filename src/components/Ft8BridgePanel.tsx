@@ -17,6 +17,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   const [pairCode, setPairCode] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pullBusy, setPullBusy] = useState(false);
   const [status, setStatus] = useState('Preparado para vincular LogBook FT8 Bridge.');
   const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const isWindowsDevice = /Windows NT/i.test(navigator.userAgent);
@@ -75,11 +76,21 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
   };
 
   const pullInProgress = useRef(false);
-  const pullQsos = useCallback(async () => {
-    if (!supabase || pullInProgress.current) return;
+  const pullQsos = useCallback(async (showProgress = false) => {
+    if (pullInProgress.current) return;
+    if (!supabase) {
+      if (showProgress) setStatus('No se pudo conectar con el servicio de LogBook FT8 Bridge. Verificá la conexión e intentá nuevamente.');
+      return;
+    }
     const { callsign, identityToken } = getLogBookIdentity();
-    if (!callsign || !identityToken) return;
+    if (!callsign || !identityToken) {
+      if (showProgress) setStatus('No encontramos la identidad validada en este navegador. Abrí el chat de LogBook, verificá tu indicativo y volvé a pulsar «Actualizar QSOs».');
+      return;
+    }
+
     pullInProgress.current = true;
+    setPullBusy(true);
+    if (showProgress) setStatus('Consultando en el servidor los QSOs recibidos desde FT8 Bridge…');
     try {
       const rows: Array<{ payload?: unknown }> = [];
       let offset = 0;
@@ -89,7 +100,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
           body: { action: 'pull', callsign, identityToken, offset },
         });
         if (error) throw error;
-        if (!data?.ok || !Array.isArray(data.records)) throw new Error(data?.error || 'No se pudieron consultar los QSOs FT8.');
+        if (!data?.ok || !Array.isArray(data.records)) throw new Error(data?.error || 'El servidor no pudo devolver los QSOs FT8. Volvé a intentarlo.');
         rows.push(...data.records);
         pages += 1;
         if (data.nextOffset === null || data.nextOffset === undefined) break;
@@ -105,11 +116,18 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
           && typeof (item as QSO).date === 'string'
           && typeof (item as QSO).time === 'string'));
       const added = onImportQsos(qsos);
-      setStatus(`Sincronización recibida: ${added} QSO(s) nuevo(s) desde FT8 Bridge.`);
+      if (qsos.length === 0) {
+        setStatus('Consulta completada: el servidor no tiene QSOs recibidos para este indicativo.');
+      } else if (added === 0) {
+        setStatus(`Consulta completada: el servidor devolvió ${qsos.length} QSO(s), pero ya estaban cargados en tu LogBook. No había registros nuevos.`);
+      } else {
+        setStatus(`Sincronización completada: ${added} QSO(s) nuevo(s) importado(s) desde FT8 Bridge.`);
+      }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'No se pudo actualizar el libro de guardia.');
+      setStatus(error instanceof Error ? `No se pudo actualizar el libro de guardia: ${error.message}` : 'No se pudo actualizar el libro de guardia. Volvé a intentarlo.');
     } finally {
       pullInProgress.current = false;
+      setPullBusy(false);
     }
   }, [onImportQsos]);
 
@@ -154,13 +172,13 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void createPairCode()} disabled={busy}
+          <button type="button" onClick={() => void createPairCode()} disabled={busy || pullBusy}
             className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50">
             <Link2 className="h-4 w-4" /> Generar código de vinculación
           </button>
-          <button type="button" onClick={() => void pullQsos()} disabled={busy}
+          <button type="button" onClick={() => void pullQsos(true)} disabled={busy || pullBusy}
             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-            <RefreshCw className="h-4 w-4" /> Actualizar QSOs
+            <RefreshCw className={`h-4 w-4 ${pullBusy ? 'animate-spin' : ''}`} /> {pullBusy ? 'Consultando…' : 'Actualizar QSOs'}
           </button>
         </div>
       </div>
