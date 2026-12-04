@@ -363,7 +363,7 @@ export const EventsAndContests: React.FC = () => {
       const response = await fetch('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-callsign': selectedCall },
-        body: JSON.stringify({ action: 'share', id: item.id === ZONA_TANGO_ID ? ZONA_TANGO_SHARE_ID : item.id === RCDXSPAIN_EVENT.id ? RCDXSPAIN_SHARE_ID : item.id === RCQSL_EVENT_ID ? RCQSL_SHARE_ID : item.id }),
+        body: JSON.stringify({ action: 'share', id: item.id === ZONA_TANGO_ID ? ZONA_TANGO_SHARE_ID : item.id === ALFA_INDIA_EVENT_ID ? '6a8d2f41-9c73-4b16-a5e2-8f0d3c7b914e' : item.id === RCDXSPAIN_EVENT.id ? RCDXSPAIN_SHARE_ID : item.id === RCQSL_EVENT_ID ? RCQSL_SHARE_ID : item.id }),
         cache: 'no-store',
       });
       const payload = await readApiPayload(response, 'No se pudo preparar el enlace de la publicación en este momento.');
@@ -565,7 +565,7 @@ export const EventsAndContests: React.FC = () => {
                             {item.rules_url && <a href={item.rules_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Cómo ser miembro <ExternalLink className="h-3 w-3" /></a>}
                           </>
                         : (item.rules_url || item.source_url) && <a href={item.rules_url || item.source_url || '#'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Bases / información oficial <ExternalLink className="h-3 w-3" /></a>}
-                    {item.id !== ALFA_INDIA_EVENT_ID && <button type="button" onClick={() => void shareEvent(item)} className="inline-flex items-center gap-1 text-emerald-200"><Share2 className="h-3 w-3" /> Compartir</button>}
+                    <button type="button" onClick={() => void shareEvent(item)} className="inline-flex items-center gap-1 text-emerald-200"><Share2 className="h-3 w-3" /> Compartir</button>
                     {isAdmin && item.id !== ZONA_TANGO_ID && item.id !== ALFA_INDIA_EVENT_ID && <button type="button" onClick={() => void deleteEvent(item.id)} className="inline-flex items-center gap-1 text-rose-200"><Trash2 className="h-3 w-3" /> Borrar</button>}
                   </div>
                   <p className="mt-1 text-[9px] text-indigo-100/55">Fuente: {item.source_name || 'Publicación de administración'}{item.is_auto ? ' · actualización automática' : ''}</p>
