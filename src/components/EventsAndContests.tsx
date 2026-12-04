@@ -87,6 +87,27 @@ const ZONA_TANGO_EVENT: RadioEvent = {
   is_auto: false,
 };
 
+const ALFA_INDIA_EVENT_ID = 'alfa-india-argentina-11m-permanent';
+const ALFA_INDIA_EVENT: RadioEvent = {
+  id: ALFA_INDIA_EVENT_ID,
+  title: 'Agrupación Alfa India · Amigos Internacionales',
+  description: 'Agrupación internacional fundada el 7 de enero de 2026 para reunir operadores de radio de distintas partes del mundo y promover la amistad, el compañerismo y la comunicación internacional. A cada integrante se le asigna una señal distintiva única, credencial, reconocimiento institucional y chapa patente. Fundador: Carlos Oscar Galli.',
+  event_scope: 'national',
+  event_kind: 'event',
+  station_type: '11m',
+  country_code: 'AR',
+  country_name: 'Argentina',
+  organizer: 'Carlos Oscar Galli · Fundador',
+  start_at: null,
+  end_at: null,
+  rules_url: 'https://agrupacionalfaindia.blogspot.com/p/agrupacion-alfa-india-amigos.html',
+  source_url: 'https://agrupacionalfaindia.blogspot.com/',
+  source_name: 'Agrupación Alfa India · Sitio oficial',
+  image_url: 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiljo89F5NzUT-YudebFb1GhH7IpSq7u4FbbiSieuYZVTYn7IeuDKFOIP09ahiiOf-2D63sVgzVq1mntahuD416oeVC2ShC423c06oA-bwQfEFdlR1Leo1uUNrqY3WlCLhyphenenzmEpsnsRNbGuNlbndJzEalITLJt2TkYFrocyVAtsIz3k6ejBh9GA7OkSsUI/s1024/SIN%20FONDO%20-%20copia.png',
+  verified: true,
+  is_auto: false,
+};
+
 const COUNTRY_CODES: Record<string, string> = {
   Argentina:'AR',España:'ES',Canarias:'ES',Brasil:'BR',Chile:'CL',Uruguay:'UY',Colombia:'CO',Perú:'PE',Bolivia:'BO',Paraguay:'PY',
   Venezuela:'VE',Ecuador:'EC',México:'MX','Estados Unidos':'US',Canadá:'CA','Reino Unido':'GB',Italia:'IT',Francia:'FR',Alemania:'DE',
@@ -409,15 +430,20 @@ export const EventsAndContests: React.FC = () => {
   // Esto evita que el país heredado de la identidad HAM oculte la ficha RCDX Spain.
   // Fuente permanente anclada: siempre visible al consultar Eventos nacionales de 11 metros.
   // La ficha identifica España y conserva el enlace directo a la web oficial RCDX Spain.
+  const showAlfaIndia = selectedType === '11m'
+    && category === 'national'
+    && selectedKind === 'event'
+    && (selectedCountry || effectiveHomeCountry) === 'AR';
   const isNational11mEvents = selectedType === '11m' && category === 'national' && selectedKind === 'event';
   const isSpain11mEvents = (selectedCountry || effectiveHomeCountry) === 'ES';
   const showRCDXSpain = isNational11mEvents && isSpain11mEvents;
   const displayEvents = [
+    ...(showAlfaIndia ? [ALFA_INDIA_EVENT] : []),
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
     ...(isNational11mEvents ? [RCQSL_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
     ...(priorityEvent ? [priorityEvent] : []),
-    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== RCDXSPAIN_EVENT.id && item.id !== RCQSL_EVENT_ID),
+    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== ALFA_INDIA_EVENT_ID && item.id !== RCDXSPAIN_EVENT.id && item.id !== RCQSL_EVENT_ID),
   ];
   const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(displayEvents.length / PAGE_SIZE));
@@ -512,30 +538,35 @@ export const EventsAndContests: React.FC = () => {
             </div>}
             {paginatedEvents.map((item) => (
               <article key={item.id} id={item.id === sharedEventId ? 'shared-event-' + item.id : undefined} className={"overflow-hidden rounded-lg border border-white/15 bg-white/[0.07] " + (item.id === sharedEventId ? 'ring-2 ring-amber-300 shadow-xl' : '')}>
-                {item.image_url && <img src={item.image_url} alt="" loading="lazy" className="h-20 w-full object-cover" referrerPolicy="no-referrer" />}
+                {item.image_url && <img src={item.image_url} alt={item.id === ALFA_INDIA_EVENT_ID ? "Emblema de Agrupación Alfa India" : ""} loading="lazy" className={item.id === ALFA_INDIA_EVENT_ID ? "h-24 w-full bg-white/95 object-contain p-2" : "h-20 w-full object-cover"} referrerPolicy="no-referrer" />}
                 <div className="p-2">
                   <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[9px] font-black uppercase tracking-wide">
                     <span className="rounded-full bg-indigo-300/15 px-2 py-1 text-indigo-100">{item.event_scope === 'national' ? 'Nacional' : 'Internacional'}</span>
-                    <span className="rounded-full bg-amber-300/15 px-2 py-1 text-amber-100">{item.id === ZONA_TANGO_ID ? 'Fuente permanente' : item.event_kind === 'contest' ? 'Concurso' : 'Evento'}</span>
+                    <span className="rounded-full bg-amber-300/15 px-2 py-1 text-amber-100">{item.id === ZONA_TANGO_ID || item.id === ALFA_INDIA_EVENT_ID ? 'Fuente permanente' : item.event_kind === 'contest' ? 'Concurso' : 'Evento'}</span>
                     <span className="rounded-full bg-emerald-300/15 px-2 py-1 text-emerald-100">{item.station_type === '11m' ? '11 metros' : item.station_type === 'both' ? 'Ambas modalidades' : 'Radioafición'}</span>
                     {item.verified && <span className="inline-flex items-center gap-1 text-emerald-200"><ShieldCheck className="h-3 w-3" /> Fuente verificada</span>}
                   </div>
                   <h3 className="text-sm font-black leading-snug">{item.title}</h3>
-                  {item.id !== ZONA_TANGO_ID && <p className="mt-1 text-xs text-amber-100"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />{formatDate(item.start_at)}{item.end_at ? ` — ${formatDate(item.end_at)}` : ''}</p>}
+                  {item.id !== ZONA_TANGO_ID && item.id !== ALFA_INDIA_EVENT_ID && <p className="mt-1 text-xs text-amber-100"><CalendarDays className="mr-1 inline h-3.5 w-3.5" />{formatDate(item.start_at)}{item.end_at ? ` — ${formatDate(item.end_at)}` : ''}</p>}
                   {item.source_url?.includes('rcqsl.com/news.php?id=62') && <p className="mt-1 rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1.5 text-[11px] font-semibold text-amber-100">HORARIO DE REFERENCIA: UTC (Tiempo Universal Coordinado), no hora local. El reglamento oficial solo indica las fechas 11–27 de diciembre; no publica horas diarias de activación. Los límites 00:00 y 23:59 UTC representan los días completos.</p>}
                   {(item.country_name || item.country_code || item.organizer) && <p className="mt-1 text-xs text-indigo-100/80">{[item.organizer, item.country_name && item.country_name.length > 2 ? item.country_name : (item.country_code ? countryLabel(item.country_code) : '')].filter(Boolean).join(' · ')}</p>}
                   {item.description && <details className="mt-1 text-xs text-white/80"><summary className="cursor-pointer font-semibold text-cyan-200">Ver descripción y detalles</summary><p className="mt-1 whitespace-pre-line leading-relaxed">{item.description}</p><div className="mt-2 flex justify-end border-t border-white/10 pt-2"><button type="button" className="lb-disclosure-close" onClick={(event) => { const panel = event.currentTarget.closest('details'); if (panel) panel.open = false; }}>CERRAR</button></div></details>}
                   <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-white/10 pt-2 text-[11px] font-bold">
                     {item.id === ZONA_TANGO_ID
                       ? <a href="https://zonatango.wordpress.com/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Ingresar a Zona Tango <ExternalLink className="h-3 w-3" /></a>
+                      : item.id === ALFA_INDIA_EVENT_ID
+                        ? <>
+                            <a href={item.source_url || 'https://agrupacionalfaindia.blogspot.com/'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Visitar sitio oficial Alfa India <ExternalLink className="h-3 w-3" /></a>
+                            {item.rules_url && <a href={item.rules_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Conocer la agrupación <ExternalLink className="h-3 w-3" /></a>}
+                          </>
                       : item.id === RCDXSPAIN_EVENT.id
                         ? <>
                             <a href={item.source_url || 'https://www.rcdxspain.es/'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Visitar web oficial RCDX Spain <ExternalLink className="h-3 w-3" /></a>
                             {item.rules_url && <a href={item.rules_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Cómo ser miembro <ExternalLink className="h-3 w-3" /></a>}
                           </>
                         : (item.rules_url || item.source_url) && <a href={item.rules_url || item.source_url || '#'} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2">Bases / información oficial <ExternalLink className="h-3 w-3" /></a>}
-                    <button type="button" onClick={() => void shareEvent(item)} className="inline-flex items-center gap-1 text-emerald-200"><Share2 className="h-3 w-3" /> Compartir</button>
-                    {isAdmin && item.id !== ZONA_TANGO_ID && <button type="button" onClick={() => void deleteEvent(item.id)} className="inline-flex items-center gap-1 text-rose-200"><Trash2 className="h-3 w-3" /> Borrar</button>}
+                    {item.id !== ALFA_INDIA_EVENT_ID && <button type="button" onClick={() => void shareEvent(item)} className="inline-flex items-center gap-1 text-emerald-200"><Share2 className="h-3 w-3" /> Compartir</button>}
+                    {isAdmin && item.id !== ZONA_TANGO_ID && item.id !== ALFA_INDIA_EVENT_ID && <button type="button" onClick={() => void deleteEvent(item.id)} className="inline-flex items-center gap-1 text-rose-200"><Trash2 className="h-3 w-3" /> Borrar</button>}
                   </div>
                   <p className="mt-1 text-[9px] text-indigo-100/55">Fuente: {item.source_name || 'Publicación de administración'}{item.is_auto ? ' · actualización automática' : ''}</p>
                 </div>
