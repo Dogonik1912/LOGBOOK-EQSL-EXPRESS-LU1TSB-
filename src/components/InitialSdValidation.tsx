@@ -440,6 +440,17 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setError('Ingresá tu SD y el código de 8 caracteres que te entregó el administrador.');
       return;
     }
+    const platform = /Android/i.test(navigator.userAgent) ? 'android'
+      : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios'
+      : /(Windows|Macintosh|Linux)/i.test(navigator.userAgent) ? 'desktop' : 'other';
+    const logAccessIncident = async (stage: string, reason: string) => {
+      try {
+        await supabase.rpc('record_community_access_incident', {
+          p_callsign: clean, p_stage: stage, p_reason: reason, p_platform: platform,
+        });
+      } catch { /* Incident logging must never block identity recovery. */ }
+    };
+    await logAccessIncident('recovery_attempted', 'user_started_recovery');
     // Persist the new device token before contacting Supabase. If the response
     // is interrupted, the next attempt reuses the same token and redemption is idempotent.
     let token = '';
@@ -451,6 +462,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
     if (!await verifyRecoveryStorage()) {
+      await logAccessIncident('recovery_storage_unavailable', 'independent_backup_unavailable');
       setError('Este navegador no confirmó un respaldo persistente independiente. No se consumió el código de recuperación. Abrí LogBook en el navegador habitual con almacenamiento habilitado y volvé a intentarlo.');
       return;
     }
@@ -463,7 +475,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         p_new_token: token,
       });
       if (recoveryError || !data?.ok) {
-        const reason = String(data?.reason || '');
+        const reason = String(data?.reason || (recoveryError ? 'server_error' : 'unknown'));
+        await logAccessIncident('recovery_failed', reason);
         setError(reason === 'expired_or_invalid' ? 'El código venció o ya no es válido. Pedile al administrador que autorice uno nuevo.'
           : reason === 'device_in_use' ? 'Este identificador ya está vinculado a otro indicativo. Cerrá y volvé a intentar.'
           : reason === 'device_state' ? 'No se pudo confirmar el estado de los dispositivos. Contactá con administración.'
@@ -473,15 +486,18 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       // Read back the server-side device registration before confirming success.
       const { data: resolvedCall, error: resolveError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
       if (resolveError || String(resolvedCall || '').trim().toUpperCase() !== clean) {
+        await logAccessIncident('recovery_readback_failed', 'identity_not_confirmed');
         setError('El servidor recibió la autorización, pero todavía no confirmó el registro de este dispositivo. No cierres esta pantalla; volvé a intentar con el mismo código.');
         return;
       }
       await persistIdentity(clean, token, true);
       const saved = await loadSavedIdentity();
       if (saved.callsign !== clean || saved.token !== token) {
+        await logAccessIncident('recovery_persist_failed', 'identity_readback_mismatch');
         setError('El acceso fue autorizado, pero el navegador no confirmó que guardó la identidad. Habilitá el almacenamiento del sitio y volvé a intentar.');
         return;
       }
+      await logAccessIncident('recovery_succeeded', 'identity_persisted_and_verified');
       try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* La copia IndexedDB/cookie ya conserva el token. */ }
       window.dispatchEvent(new Event('user-profile-updated'));
       window.dispatchEvent(new CustomEvent('community-identity-token-updated', { detail: { token } }));
@@ -491,6 +507,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setRecoveryMode(false);
       setRequired(false);
     } catch (recoveryFailure) {
+      await logAccessIncident('recovery_persist_failed', 'durable_identity_write_failed');
       console.error('Error al persistir la recuperación del dispositivo:', recoveryFailure);
       setError('No se pudo confirmar y guardar la identidad en este dispositivo. Volvé a intentar; se conservará el mismo identificador para no duplicar el registro.');
     } finally {
