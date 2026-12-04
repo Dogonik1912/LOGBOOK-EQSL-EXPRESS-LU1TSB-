@@ -103,7 +103,7 @@ const ALFA_INDIA_EVENT: RadioEvent = {
   rules_url: 'https://agrupacionalfaindia.blogspot.com/p/agrupacion-alfa-india-amigos.html',
   source_url: 'https://agrupacionalfaindia.blogspot.com/',
   source_name: 'Agrupación Alfa India · Sitio oficial',
-  image_url: 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiljo89F5NzUT-YudebFb1GhH7IpSq7u4FbbiSieuYZVTYn7IeuDKFOIP09ahiiOf-2D63sVgzVq1mntahuD416oeVC2ShC423c06oA-bwQfEFdlR1Leo1uUNrqY3WlCLhyphenenzmEpsnsRNbGuNlbndJzEalITLJt2TkYFrocyVAtsIz3k6ejBh9GA7OkSsUI/s1024/SIN%20FONDO%20-%20copia.png',
+  image_url: 'https://blogger.googleusercontent.com/img/a/AVvXsEjkVXRUCVKgUDJCqPO9_gzDaEeig2G3C2NRmj1Zh-X8XTnXCKw2sY4NVLsYvLbpKwQNtJhKdPlUhX36CrzzBzLhhd9uT4-yOpPxnCmn0fp1Oobsw3RNYDCTiqG2j4eWu-rw2B-ENzCKvul3aeHMBVfmNoR6XBInDsxv83a2dTIJiH9WiKTEtMwJH_VERpM=s1200',
   verified: true,
   is_auto: false,
 };
