@@ -224,14 +224,14 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       if (error || !data?.ok) {
         const reason = String(data?.reason || '');
         setDeviceRecoveryStatus(reason === 'not_authorized'
-          ? 'Solo el teléfono que conserva la autorización principal puede generar el código.'
+          ? 'Solo uno de los dos dispositivos habilitados puede generar el código.'
           : reason === 'rate_limited'
             ? 'El servicio rechazó temporalmente la solicitud. Verificá la conexión y volvé a intentarlo.'
             : 'No se pudo generar el código. Verificá la conexión e intentá nuevamente.');
         return;
       }
       setDeviceRecoveryCode(String(data.code || ''));
-      setDeviceRecoveryStatus('Código válido durante 10 minutos. Usalo una sola vez en la PC.');
+      setDeviceRecoveryStatus('Código válido durante 10 minutos. Usalo una sola vez en el tercer dispositivo.');
     } finally {
       setDeviceRecoveryBusy(false);
     }
@@ -912,8 +912,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             <section className="overflow-hidden rounded-xl border border-cyan-500/35 bg-cyan-950/20" aria-labelledby="redeem-device-recovery-title">
               <div className="space-y-3 p-3.5">
                 <div>
-                  <h3 id="redeem-device-recovery-title" className="text-xs font-bold uppercase tracking-wider text-cyan-300">Vincular esta PC con el código del teléfono</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">Pegá aquí el código temporal de 8 caracteres generado desde el teléfono principal. El código vence a los 10 minutos y se utiliza una sola vez.</p>
+                  <h3 id="redeem-device-recovery-title" className="text-xs font-bold uppercase tracking-wider text-cyan-300">Habilitar esta PC con el código de otro dispositivo</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">Pegá aquí el código temporal de 8 caracteres generado desde uno de los dos dispositivos habilitados. El código vence a los 10 minutos y se utiliza una sola vez.</p>
                 </div>
                 <label htmlFor="pc-device-recovery-code" className="block text-xs font-semibold text-cyan-100">Código de recuperación</label>
                 <input
@@ -948,9 +948,9 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               </button>
               {deviceRecoveryOpen && (
                 <div id="device-recovery-panel" className="space-y-3 border-t border-emerald-500/20 p-3.5">
-                  <p className="text-xs leading-relaxed text-slate-300">Desde tu teléfono con la autorización principal, generá un código temporal para recuperar una computadora que perdió sus datos de acceso. El teléfono seguirá autorizado.</p>
+                  <p className="text-xs leading-relaxed text-slate-300">Desde cualquiera de los dos dispositivos habilitados, generá un código temporal para autorizar un tercer dispositivo. El código vence a los 10 minutos; al usarlo, se reemplaza el segundo dispositivo registrado y se conserva el primero.</p>
                   <button type="button" onClick={() => { void generateDeviceRecoveryCode(); }} disabled={deviceRecoveryBusy} className="w-full rounded-lg bg-emerald-500 px-3 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50">
-                    {deviceRecoveryBusy ? 'Generando código…' : 'Generar código para recuperar PC'}
+                    {deviceRecoveryBusy ? 'Generando código…' : 'Generar código para otro dispositivo'}
                   </button>
                   {deviceRecoveryCode && (
                     <div className="rounded-lg border border-emerald-400/40 bg-slate-950 p-3 text-center">
