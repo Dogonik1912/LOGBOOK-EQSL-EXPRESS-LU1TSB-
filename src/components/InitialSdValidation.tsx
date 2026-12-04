@@ -377,11 +377,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         return;
       }
 
-      if (!token) {
-        token = crypto.randomUUID();
-        localStorage.setItem('community_chat_identity_token', token);
-      }
-
+      // Do not create an unbound token just because the page was opened.
+      // A token is created only after the user explicitly submits a new SD.
       if (token && supabase) {
         let canonicalCall = savedCall;
         const { data: recovered, error: recoveryError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
@@ -630,6 +627,18 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
     setBusy(true);
     setError('');
     try {
+      // Never overwrite a device identity that is already bound to another SD.
+      const { data: linkedCall, error: linkedCallError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
+      if (linkedCallError) {
+        setError('No se pudo comprobar si este dispositivo ya está vinculado. No se modificó ninguna identidad; volvé a intentarlo.');
+        return;
+      }
+      const linkedCallsign = typeof linkedCall === 'string' ? linkedCall.trim().toUpperCase() : '';
+      if (linkedCallsign && linkedCallsign !== clean) {
+        setError('Este dispositivo ya está vinculado a ' + linkedCallsign + '. Para usar otra señal distintiva necesitás un dispositivo independiente.');
+        return;
+      }
+
       const { data: isBlocked, error: blockError } = await supabase.rpc('community_is_blocked', { p_callsign: clean });
       if (blockError) {
         setError('No se pudo comprobar el estado de acceso. Volvé a intentarlo más tarde.');
