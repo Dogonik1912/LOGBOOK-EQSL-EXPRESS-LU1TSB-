@@ -10,6 +10,7 @@ import { detectBrowserLanguage, getLocalizedShareText, normalizeLanguage, resolv
 import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { LanguageSelector } from './LanguageSelector';
 import { countryForCallsign, flagForCallsign } from '../services/callsignCountry';
+import { openUserProfile } from './UserPublicProfile';
 
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
 type OnlineIdentity = { callsign: string; room: 'ham' | '11m' };
@@ -1098,7 +1099,7 @@ export const Header: React.FC<HeaderProps> = ({
               <strong className="text-xs text-sky-300">Nuevos usuarios registrados</strong>
               <button type="button" onClick={() => setNewRegistrationOpen(false)} aria-label="Cerrar lista" className="rounded px-2 py-1 text-slate-300 hover:bg-slate-800"><X className="h-4 w-4" /></button>
             </div>
-            {newRegistrationLoading ? <p className="py-2 text-xs text-slate-400">Cargando…</p> : newRegistrationList.length ? <ul className="max-h-64 space-y-1 overflow-y-auto">{newRegistrationList.map((station) => <li key={station} className="rounded-md border border-slate-800 bg-slate-900 px-2 py-1.5 font-mono text-sm font-bold">{station}</li>)}</ul> : <p className="py-2 text-xs text-slate-400">Todavía no hay registros nuevos.</p>}
+            {newRegistrationLoading ? <p className="py-2 text-xs text-slate-400">Cargando…</p> : newRegistrationList.length ? <ul className="max-h-64 space-y-1 overflow-y-auto">{newRegistrationList.map((station) => <li key={station}><button type="button" onClick={() => { setNewRegistrationOpen(false); openUserProfile(station); }} className="w-full rounded-md border border-slate-800 bg-slate-900 px-2 py-2 text-left font-mono text-sm font-bold text-sky-300 hover:border-sky-500 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label={`Abrir perfil de ${station}`} title={`Ver perfil de ${station}`}>{station}</button></li>)}</ul> : <p className="py-2 text-xs text-slate-400">Todavía no hay registros nuevos.</p>}
           </div>}
           <span className="mx-1 h-3 w-px bg-slate-400/60" aria-hidden="true" />
           <button type="button" onClick={() => setOnlineRosterOpen((open) => !open)} aria-expanded={onlineRosterOpen} aria-controls="logbook-online-roster" className="inline-flex items-center gap-1 font-semibold tracking-wide text-emerald-300 hover:text-emerald-200 focus:outline-none focus:ring-1 focus:ring-emerald-300 rounded">
