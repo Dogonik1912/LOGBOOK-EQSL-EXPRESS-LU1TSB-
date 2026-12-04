@@ -406,7 +406,7 @@ export const Header: React.FC<HeaderProps> = ({
         try { await navigator.share({ title, text: message, url: targetUrl }); return; }
         catch (error) { if ((error as Error)?.name === 'AbortError') return; }
       }
-      try { await navigator.clipboard.writeText(message + ' ' + targetUrl); } catch { /* El botón Copiar link sigue disponible. */ }
+      try { await navigator.clipboard.writeText(message + ' ' + targetUrl); } catch { /* El botón Copiar mensaje y link sigue disponible. */ }
       window.alert('No se abrió el menú para compartir. El enlace quedó copiado si el navegador lo permitió.');
       return;
     }
@@ -418,9 +418,9 @@ export const Header: React.FC<HeaderProps> = ({
     }
     window.open(url, '_blank', 'noopener,noreferrer');
   };
-  const copyShareLink = async (url: string) => {
+  const copyShareLink = async (url: string, message?: string) => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(message ? message + '\n' + url : url);
       setShareCopied(true);
       window.setTimeout(() => setShareCopied(false), 1800);
     } catch { window.alert('No se pudo copiar automáticamente.'); }
@@ -1192,7 +1192,7 @@ export const Header: React.FC<HeaderProps> = ({
                         </button>
                       ))}
                     </div>
-                    <button type="button" onClick={() => { void copyShareLink(shareUrl); setShareMenuOpen(false); }}
+                    <button type="button" onClick={() => { void copyShareLink(shareUrl, shareText); setShareMenuOpen(false); }}
                       className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">
                       <Copy className="h-4 w-4" /> Copiar link
                     </button>
