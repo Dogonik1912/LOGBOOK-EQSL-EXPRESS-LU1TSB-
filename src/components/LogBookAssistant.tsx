@@ -172,7 +172,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const speak = async (message: ChatMessage | string) => {
-    // La voz reproduce exactamente el texto guardado y mostrado en el mismo mensaje; nunca genera ni traduce una segunda respuesta.
+    // La voz reproduce el texto mostrado, dividido en un máximo de tres tramos consecutivos.
     setIsSpeaking(false);
     if (!('speechSynthesis' in window)) {
       setNotice('Este dispositivo no dispone de voz sintetizada. Podés leer la respuesta de Mónica en pantalla.');
@@ -199,20 +199,62 @@ export function LogBookAssistant({ section }: { section: string }) {
     const selectedLanguage = language.toLowerCase().replace('_', '-');
     const lang = selectedLanguage.split('-')[0];
     const speechTag = speechLanguageTags[selectedLanguage] || speechLanguageTags[lang] || 'en-US';
-    const utterance = new SpeechSynthesisUtterance(typeof message === 'string' ? message : message.text);
-    utterance.lang = speechTag;
-    utterance.rate = 0.94;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
     const matchingLanguage = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === lang);
-    const feminineNames = /\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|katja|hedda|hazel|susan|eva|julia|female|woman)\b/i;
+    const feminineNames = /\\b(ana|anna|ava|carmen|elena|helena|laura|lucia|lucía|monica|mónica|paulina|sabina|samantha|sofia|sofía|victoria|zira|katja|hedda|hazel|susan|eva|julia|female|woman)\\b/i;
     const selectedVoice = matchingLanguage.find(voice => feminineNames.test(voice.name))
       || matchingLanguage.find(voice => /female|femenin|woman/i.test(String((voice as any).gender || '')))
       || matchingLanguage.find(voice => voice.default)
       || matchingLanguage[0];
-    if (selectedVoice) utterance.voice = selectedVoice;
-    synthesis.speak(utterance);
+
+    const fullText = typeof message === 'string' ? message : message.text;
+    const sentences = fullText.match(/[^.!?。！？]+[.!?。！？]+|[^.!?。！？]+$/g) || [fullText];
+    const chunks: string[] = [];
+    let current = '';
+    const maxChunkLength = 1000;
+    for (const sentence of sentences) {
+      const part = sentence.trim();
+      if (!part) continue;
+      if (part.length > maxChunkLength) {
+        if (current) { chunks.push(current.trim()); current = ''; }
+        const words = part.split(/\\s+/);
+        let fragment = '';
+        for (const word of words) {
+          if (fragment && (fragment + ' ' + word).length > maxChunkLength) {
+            chunks.push(fragment);
+            fragment = word;
+          } else {
+            fragment += (fragment ? ' ' : '') + word;
+          }
+        }
+        if (fragment) current = fragment;
+      } else if (current && (current + ' ' + part).length > maxChunkLength) {
+        chunks.push(current.trim());
+        current = part;
+      } else {
+        current += (current ? ' ' : '') + part;
+      }
+    }
+    if (current.trim()) chunks.push(current.trim());
+    const speechChunks = chunks.slice(0, 3);
+    if (!speechChunks.length) return;
+    if (chunks.length > 3) {
+      speechChunks[2] = speechChunks[2].replace(/[.!?…]*$/, '') + '. El resto de la explicación queda escrito en pantalla.';
+    }
+    speechChunks.forEach((chunk, index) => {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = speechTag;
+      utterance.rate = 0.94;
+      if (selectedVoice) utterance.voice = selectedVoice;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => {
+        if (index === speechChunks.length - 1) setIsSpeaking(false);
+      };
+      utterance.onerror = () => {
+        setIsSpeaking(false);
+        synthesis.cancel();
+      };
+      synthesis.speak(utterance);
+    });
   };
 
   const prepareShortQuestion = async (value: string) => {
