@@ -451,12 +451,13 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios'
       : /(Windows|Macintosh|Linux)/i.test(navigator.userAgent) ? 'desktop' : 'other';
     try {
-      await supabase.rpc('record_community_access_incident', {
+      const { error: reportError } = await supabase.rpc('record_community_access_incident', {
         p_callsign: clean,
         p_stage: 'recovery_attempted',
         p_reason: 'welcome_screen_reported',
         p_platform: platform,
       });
+      if (reportError) throw reportError;
       setReportStatus('Aviso enviado. Si tu indicativo ya está registrado, administración recibirá la incidencia para revisarla. No se modificó tu cuenta.');
     } catch {
       setReportStatus('No se pudo registrar el aviso. Revisá la conexión y volvé a intentarlo.');
