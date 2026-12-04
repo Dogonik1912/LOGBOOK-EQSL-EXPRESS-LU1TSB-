@@ -35,6 +35,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   const [recording, setRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [notice, setNotice] = useState('');
+  const [guidedMode, setGuidedMode] = useState(false);
   const avatarVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -278,6 +279,56 @@ export function LogBookAssistant({ section }: { section: string }) {
     }
   };
 
+  const startGuidedHelp = () => {
+    setGuidedMode(true);
+    setNotice('Mónica va a acompañarte paso a paso. Seguí sus indicaciones y confirmá cada avance.');
+    void sendText('Sí, quiero que me acompañes paso a paso hasta resolver esta consulta. Indicame una sola acción por vez, sin dar por hecho que ya la hice.', false);
+  };
+
+  const continueGuidedHelp = (completed: boolean) => {
+    const prompt = completed
+      ? 'Ya completé el paso anterior. Indicame solamente el siguiente paso, de a una acción por vez.'
+      : 'No pude completar el paso anterior. Ayudame a resolver ese obstáculo con una sola indicación concreta y esperá mi confirmación.';
+    void sendText(prompt, false);
+  };
+
+  const navigateToRelevantSection = () => {
+    const context = [...messages].reverse().find(item => item.role === 'user')?.text || '';
+    const latestAnswer = [...messages].reverse().find(item => item.role === 'assistant')?.text || '';
+    const source = (context + ' ' + latestAnswer).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const destinations = [
+      { keys: ['eqsl', 'tarjeta electronica', 'tarjetas'], labels: ['eqsl'] },
+      { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto'], labels: ['nuevo qso', 'libro de guardia'] },
+      { keys: ['lb comunicacion', 'comunicacion', 'ptt', 'sala de voz', 'microfono'], labels: ['lb comunicacion', 'comunicacion'] },
+      { keys: ['eventos', 'concursos'], labels: ['eventos', 'concursos'] },
+      { keys: ['distancia', 'grid locator', 'maidenhead'], labels: ['distancia'] },
+      { keys: ['morse'], labels: ['morse'] },
+      { keys: ['sdr'], labels: ['sdr'] },
+      { keys: ['propagacion', 'spots', 'dx'], labels: ['propagacion', 'spots'] },
+      { keys: ['patente', 'patentes'], labels: ['patentes'] },
+      { keys: ['directorio', 'buscar usuario', 'perfil'], labels: ['directorio', 'usuarios'] },
+      { keys: ['chat comunitario', 'chat', 'mensaje privado'], labels: ['chat', 'mensajes'] },
+      { keys: ['ft8 bridge', 'ft8'], labels: ['nuevo qso', 'ft8 bridge'] },
+    ];
+    const destination = destinations.find(item => item.keys.some(key => source.includes(key)));
+    if (!destination) {
+      setNotice('No pude identificar con seguridad el apartado exacto. Decime qué función querés abrir y Mónica te orientará.');
+      return;
+    }
+    const controls = Array.from(document.querySelectorAll<HTMLElement>('.lb-main-section-toggle'));
+    const target = controls.find(control => {
+      const label = (control.innerText || control.getAttribute('aria-label') || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+      return destination.labels.some(name => label.includes(name));
+    });
+    if (!target) {
+      setNotice('No encontré ese apartado en la pantalla actual. Mónica puede seguir guiándote con las indicaciones.');
+      return;
+    }
+    target.click();
+    window.setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    setNotice('Te llevé al apartado correspondiente. Seguí el paso que indicó Mónica.');
+  };
+
   const sendText = async (value: string, fromTranscription = false) => {
     const question = value.trim();
     if (!question || (busy && !fromTranscription)) return;
@@ -316,7 +367,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, history: messages.slice(-4).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode, history: messages.slice(-4).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
@@ -461,7 +512,17 @@ export function LogBookAssistant({ section }: { section: string }) {
           </div>
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
             {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">{greeting}</p>}
-            {messages.map((message, index) => <div key={index} className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>)}
+            {messages.map((message, index) => <React.Fragment key={message.id || index}>
+              <div className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text}</div>
+              {message.role === 'assistant' && index === messages.length - 1 && <div className="mr-5 flex flex-wrap gap-2">
+                {!guidedMode ? <button type="button" onClick={startGuidedHelp} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Acompañame paso a paso</button> : <>
+                  <button type="button" onClick={() => continueGuidedHelp(true)} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Ya hice este paso</button>
+                  <button type="button" onClick={() => continueGuidedHelp(false)} disabled={busy} className="rounded-lg border border-amber-400/60 bg-amber-950 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-900 disabled:opacity-50">Necesito ayuda</button>
+                  <button type="button" onClick={navigateToRelevantSection} disabled={busy} className="rounded-lg border border-cyan-400/60 bg-cyan-950 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-900 disabled:opacity-50">Llevame al apartado</button>
+                  <button type="button" onClick={() => { setGuidedMode(false); setNotice('Acompañamiento finalizado. Podés volver a iniciarlo cuando quieras.'); }} className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200">Terminar guía</button>
+                </>}
+              </div>}
+            </React.Fragment>)}
             {busy && <p className="flex items-center gap-2 text-xs text-cyan-200"><Loader2 className="h-4 w-4 animate-spin" /> Procesando consulta…</p>}
           </div>
           {notice && <p role="status" className="border-t border-amber-800/60 bg-amber-950/50 px-4 py-2 text-xs text-amber-200">{notice}</p>}
