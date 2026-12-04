@@ -87,29 +87,82 @@ const saveIdentityCookie = (identity: SavedIdentity): boolean => {
 };
 
 const loadSavedIdentity = async (): Promise<{ callsign: string; token: string }> => {
-  // The IndexedDB record is the durable backup written after a successful
-  // validation/recovery. Prefer it over stale localStorage values so an older
-  // token cannot make an already recovered device look unregistered.
-  const backup = await loadIdentityBackup();
-  const saved = backup?.validated && backup.callsign?.trim() && backup.token?.trim()
-    ? backup
-    : readIdentityCookie();
+  // Reconcile every first-party store against the server. A stale IndexedDB
+  // token must not hide a newer cookie/localStorage token after device recovery.
+  const candidates: SavedIdentity[] = [];
+  try {
+    const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
+    const token = (localStorage.getItem('community_chat_identity_token') || '').trim();
+    if (token) candidates.push({ callsign, token, validated: true });
+  } catch { /* Other stores may still contain the identity. */ }
 
-  if (saved?.validated && saved.callsign?.trim() && saved.token?.trim()) {
-    const callsign = saved.callsign.trim().toUpperCase();
-    const token = saved.token.trim();
-    try {
-      localStorage.setItem('community_chat_sd', callsign);
-      localStorage.setItem('user_callsign', callsign);
-      localStorage.setItem('community_chat_identity_token', token);
-      localStorage.setItem('logbook_sd_validated', '1');
-    } catch { /* La cookie persistente conserva la identidad si localStorage está bloqueado. */ }
-    return { callsign, token };
+  const backup = await loadIdentityBackup();
+  if (backup?.validated && backup.token?.trim()) candidates.push(backup);
+  const cookie = readIdentityCookie();
+  if (cookie?.token?.trim()) candidates.push(cookie);
+
+  const unique = candidates.filter((candidate, index, all) =>
+    candidate.token && all.findIndex((item) => item.token === candidate.token) === index
+  );
+
+  if (supabase && navigator.onLine) {
+    for (const candidate of unique) {
+      try {
+        const { data, error } = await supabase.rpc('resolve_community_callsign', { p_token: candidate.token });
+        const resolved = !error && typeof data === 'string' ? data.trim().toUpperCase() : '';
+        if (!resolved) continue;
+        try { await persistIdentity(resolved, candidate.token); } catch (storageError) {
+          console.warn('No se pudo sincronizar una copia de la identidad recuperada:', storageError);
+        }
+        return { callsign: resolved, token: candidate.token };
+      } catch {
+        // A temporary network failure must not erase or invalidate local identity.
+        break;
+      }
+    }
   }
 
-  const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || '').trim().toUpperCase();
-  const token = localStorage.getItem('community_chat_identity_token') || '';
-  return { callsign, token };
+  // Offline or temporary server failure: retain the best locally stored identity.
+  const fallback = unique.find((candidate) => candidate.callsign?.trim()) || unique[0];
+  if (fallback) {
+    return { callsign: (fallback.callsign || '').trim().toUpperCase(), token: fallback.token.trim() };
+  }
+  return { callsign: '', token: '' };
+};
+
+const clearSavedIdentity = async (token: string) => {
+  try {
+    if (localStorage.getItem('community_chat_identity_token') === token) {
+      localStorage.removeItem('community_chat_identity_token');
+      localStorage.removeItem('community_chat_sd');
+      localStorage.removeItem('user_callsign');
+      localStorage.removeItem('logbook_sd_validated');
+    }
+    if (localStorage.getItem('logbook_recovery_pending_token') === token) {
+      localStorage.removeItem('logbook_recovery_pending_token');
+    }
+  } catch { /* Continue clearing matching backups. */ }
+
+  try {
+    if (readIdentityCookie()?.token === token) {
+      document.cookie = IDENTITY_COOKIE_NAME + '=; Max-Age=0; Path=/; SameSite=Lax; Secure';
+    }
+  } catch { /* Ignore cookie cleanup failures. */ }
+
+  try {
+    const db = await openIdentityDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(IDENTITY_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(IDENTITY_STORE_NAME);
+      const request = store.get('current');
+      request.onsuccess = () => {
+        if (request.result?.token === token) store.delete('current');
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => resolve();
+    });
+    db.close();
+  } catch { /* A stale backup will be ignored by server-side token resolution. */ }
 };
 
 export const persistIdentity = async (callsign: string, token: string, requireIndependentBackup = false) => {
@@ -201,7 +254,7 @@ export const verifyRecoveryStorage = async (): Promise<boolean> => {
 export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [ready, setReady] = useState(false);
   const [required, setRequired] = useState(false);
-  const [assistantStep, setAssistantStep] = useState<'intro' | 'register'>('intro');
+  const [assistantStep, setAssistantStep] = useState<'intro' | 'register'>('register');
   const [installAssistant, setInstallAssistant] = useState(false);
   const [profileAssistant, setProfileAssistant] = useState(false);
   const [profileThenInstall, setProfileThenInstall] = useState(false);
@@ -564,8 +617,16 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       setError('Para ingresar, escribí una SD o indicativo válido de radioaficionado o de 11 metros con división internacional (por ejemplo LU1TSB, 4RC978 o 34RC879). No se admiten nombres, apodos ni códigos aleatorios.');
       return;
     }
-    const token = localStorage.getItem('community_chat_identity_token') || crypto.randomUUID();
-    localStorage.setItem('community_chat_identity_token', token);
+
+    let token = '';
+    try {
+      token = (localStorage.getItem('community_chat_identity_token') || '').trim() || crypto.randomUUID();
+      localStorage.setItem('community_chat_identity_token', token);
+    } catch {
+      setError('El navegador no permite guardar la identidad de este dispositivo. No se registró ningún dispositivo. Habilitá el almacenamiento del sitio y volvé a intentarlo.');
+      return;
+    }
+
     setBusy(true);
     setError('');
     try {
@@ -579,15 +640,39 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         setRequired(false);
         return;
       }
+
+      // Save and verify the identity BEFORE consuming a device slot on the server.
+      // If the browser cannot retain it, no registration is created and no recovery
+      // code will be needed just because storage failed on the first attempt.
+      try {
+        await persistIdentity(clean, token, true);
+        const localCheck = await loadIdentityBackup();
+        const cookieCheck = readIdentityCookie();
+        const localStorageCheck = localStorage.getItem('community_chat_identity_token') === token;
+        if (!(localCheck?.validated && localCheck.token === token) && !(cookieCheck?.validated && cookieCheck.token === token) && !localStorageCheck) {
+          throw new Error('No se pudo confirmar la identidad guardada.');
+        }
+      } catch (storageError) {
+        await clearSavedIdentity(token);
+        setError(storageError instanceof Error
+          ? 'No se pudo guardar la identidad antes de registrar el dispositivo. No se consumió ningún lugar de dispositivo. ' + storageError.message
+          : 'No se pudo confirmar el almacenamiento permanente. No se registró ningún dispositivo.');
+        return;
+      }
+
       const { data, error: registerError } = await supabase.rpc('register_community_callsign', {
         p_callsign: clean,
         p_token: token,
       });
       if (data?.reason === 'device_limit') {
+        await clearSavedIdentity(token);
         setDeviceLimit(true);
         return;
       }
       if (registerError || !data?.ok) {
+        if (data?.reason === 'taken' || data?.reason === 'invalid_format' || data?.reason === 'blocked') {
+          await clearSavedIdentity(token);
+        }
         setError(data?.reason === 'taken'
           ? 'Ese indicativo ya está registrado por otra persona.'
           : data?.reason === 'invalid_format'
@@ -595,20 +680,41 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
             : 'No se pudo validar el indicativo. Comprobá la conexión e intentá nuevamente.');
         return;
       }
-      await persistIdentity(clean, token);
+
+      // Confirm the server-side binding and then refresh every local copy.
+      const { data: resolvedCall, error: resolveError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
+      if (resolveError || String(resolvedCall || '').trim().toUpperCase() !== clean) {
+        setError('El servidor recibió el registro, pero todavía no confirmó el vínculo. La identidad local quedó conservada; volvé a pulsar Validar para completar sin generar otro dispositivo.');
+        return;
+      }
+      await persistIdentity(clean, token, true);
+      try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* Identity backups already contain the confirmed token. */ }
       window.dispatchEvent(new Event('user-profile-updated'));
+      setCallsign(clean);
+      setRequired(false);
+      setIdentityNotice('');
+
+      // Existing callsigns (including a newly linked second device) go straight
+      // into LogBook. Only a genuinely new callsign receives the profile wizard.
+      if (data.is_new !== true) {
+        setProfileAssistant(false);
+        setProfileThenInstall(false);
+        setInstallAssistant(false);
+        return;
+      }
+
       // The official Argentine license-holder lookup is not connected yet.
       // Use a saved verified holder name only when one is already available; never invent it.
-      const holderName = (localStorage.getItem('radio_license_holder_name') || '').trim();
-      try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* El paso de instalación también puede omitirse. */ }
-      setCallsign(clean);
+      try { localStorage.setItem('logbook_install_assistant_pending', '1'); } catch { /* The install step is optional. */ }
       setProfileGrid((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
-      // El nuevo registro completa y guarda el Grid Locator antes de finalizar.
-      // La instalación sigue siendo opcional y se ofrece después del perfil.
       setProfileThenInstall(true);
       setProfileAssistant(true);
       setInstallAssistant(false);
-      setRequired(false);
+    } catch (validationError) {
+      console.error('Error durante la validación inicial de SD:', validationError);
+      setError(validationError instanceof Error
+        ? 'No se pudo completar el ingreso. La identidad quedó conservada para reintentar sin crear otro dispositivo. ' + validationError.message
+        : 'No se pudo completar el ingreso. Volvé a intentarlo; se conservará el mismo identificador.');
     } finally {
       setBusy(false);
     }
