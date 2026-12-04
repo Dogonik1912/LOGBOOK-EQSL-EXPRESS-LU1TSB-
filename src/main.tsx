@@ -60,6 +60,19 @@ window.addEventListener('load', () => {
   }, 20000);
 }, { once: true });
 
+// Keep every Vercel URL for this app on the single production origin.
+// Browser storage (identity, profile and PWA state) is isolated per origin;
+// opening a deployment-specific URL would otherwise look like a new device.
+const CANONICAL_PRODUCTION_ORIGIN = 'https://logbook-eqsl-express-lu-1-tsb.vercel.app';
+if (
+  window.location.hostname.endsWith('.vercel.app') &&
+  window.location.origin !== CANONICAL_PRODUCTION_ORIGIN
+) {
+  window.location.replace(
+    CANONICAL_PRODUCTION_ORIGIN + window.location.pathname + window.location.search + window.location.hash
+  );
+}
+
 const rootElement = document.getElementById('root');
 if (rootElement) {
   createRoot(rootElement).render(
