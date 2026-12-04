@@ -56,13 +56,15 @@ const RCQSL_EVENT_ID = 'rcqsl-worldwide-11m-permanent';
 const RCQSL_SHARE_ID = '7c6e4d2a-9f31-4b85-a062-3e7d1c9a5f40';
 const RCQSL_EVENT: RadioEvent = {
   id: RCQSL_EVENT_ID,
-  title: 'Romeo Charlie DX Group · RCQSL oficial',
-  description: 'Página oficial internacional de Romeo Charlie: activaciones DX, estaciones especiales, concursos, trofeos, diplomas, noticias y reglamentos del grupo en 11 metros.',
+  title: 'SC Romeo Charlie 2026 · Trofeo Navidad RC',
+  description: 'Activación especial internacional SC 2026 del grupo Romeo Charlie. El Trofeo Navidad RC 2026 está abierto a operadores de todo el mundo, sean miembros RC o no. Fechas oficiales: 11 al 27 de diciembre de 2026. Consultá el reglamento y la lista de estaciones activadoras en la web oficial.',
   event_scope: 'national', event_kind: 'event', station_type: '11m',
-  country_code: null, country_name: null, organizer: 'Romeo Charlie DX Group',
-  start_at: null, end_at: null,
-  rules_url: 'https://www.rcqsl.com/', source_url: 'https://www.rcqsl.com/',
-  source_name: 'RCQSL · página oficial Romeo Charlie', image_url: null, verified: true, is_auto: false,
+  country_code: 'AR', country_name: 'Argentina', organizer: 'Romeo Charlie DX Group',
+  start_at: '2026-12-11T00:00:00Z', end_at: '2026-12-27T23:59:00Z',
+  rules_url: 'https://www.rcqsl.com/news.php?id=62', source_url: 'https://www.rcqsl.com/news.php?id=62',
+  source_name: 'RCQSL · Reglamento oficial Trofeo Navidad RC 2026',
+  image_url: 'https://www.rcqsl.com/media/news-documents/9AsZeUs2gzNe1OczuFfBEUPmRDIx4i9TKTcA5nwndxl4aB67D8YmhhAM4yeNn5fl.jpg',
+  verified: true, is_auto: false,
 };
 
 const ZONA_TANGO_ID = 'zona-tango-permanent';
@@ -423,13 +425,6 @@ export const EventsAndContests: React.FC = () => {
   const LU1AAS_EVENT_ID = '483f62c4-9e22-4f2d-89f6-2e773c1c3501';
   const priorityEvent = events.find((item) => item.id === LU1AAS_EVENT_ID);
   // Ficha SC Romeo Charlie: conservar su registro y compartir original, usando la imagen oficial del reglamento RCQSL.
-  const romeoCharlieScEvent = events.find((item) =>
-    item.source_url?.includes('rcqsl.com/news.php?id=62')
-    || /SC Romeo Charlie 2026|Trofeo Navidad RC 2026/i.test(item.title)
-  );
-  const romeoCharlieScCard = romeoCharlieScEvent
-    ? { ...romeoCharlieScEvent, image_url: 'https://www.rcqsl.com/media/news-documents/B2q8GcJV9cgcMEOeMX4phNwMgasIJnQoVVX8t57ovk9BqKpxhCjMiEAVsAskqf3D.jpg' }
-    : null;
   const showZonaTango = selectedType === 'ham'
     && category === 'national'
     && selectedKind === 'event'
@@ -446,20 +441,12 @@ export const EventsAndContests: React.FC = () => {
   const isSpain11mEvents = (selectedCountry || effectiveHomeCountry) === 'ES';
   const showRCDXSpain = isNational11mEvents && isSpain11mEvents;
   const displayEvents = [
-    ...(isNational11mEvents && (selectedCountry || effectiveHomeCountry) === 'AR' && romeoCharlieScCard ? [romeoCharlieScCard] : []),
+    ...(isNational11mEvents && (selectedCountry || effectiveHomeCountry) === 'AR' ? [RCQSL_EVENT] : []),
     ...(showAlfaIndia ? [ALFA_INDIA_EVENT] : []),
     ...(showRCDXSpain ? [RCDXSPAIN_EVENT] : []),
-    ...(isNational11mEvents ? [RCQSL_EVENT] : []),
     ...(showZonaTango ? [ZONA_TANGO_EVENT] : []),
     ...(priorityEvent ? [priorityEvent] : []),
-    ...events.filter((item) =>
-      item.id !== LU1AAS_EVENT_ID
-      && item.id !== ZONA_TANGO_ID
-      && item.id !== ALFA_INDIA_EVENT_ID
-      && item.id !== RCDXSPAIN_EVENT.id
-      && item.id !== RCQSL_EVENT_ID
-      && item.id !== romeoCharlieScEvent?.id
-    ),
+    ...events.filter((item) => item.id !== LU1AAS_EVENT_ID && item.id !== ZONA_TANGO_ID && item.id !== ALFA_INDIA_EVENT_ID && item.id !== RCDXSPAIN_EVENT.id && item.id !== RCQSL_EVENT_ID),
   ];
   const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(displayEvents.length / PAGE_SIZE));
