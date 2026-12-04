@@ -230,6 +230,9 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   // Mostrar directamente el campo SD y permitir continuar sin exigir un paso previo de selección.
   const [helpChoice, setHelpChoice] = useState<'radio' | 'other' | null>('radio');
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [reportMode, setReportMode] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportStatus, setReportStatus] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [welcome, setWelcome] = useState<{ callsign: string; name: string; language: ReturnType<typeof getRecipientLanguage> } | null>(null);
@@ -431,6 +434,36 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       window.removeEventListener('online', recheckRestrictions);
     };
   }, [ready, callsign]);
+
+  const reportAccessIssue = async () => {
+    const clean = callsign.trim().toUpperCase().replace(/[^A-Z0-9/]/g, '');
+    if (!clean || clean.length < 3 || clean.length > 24) {
+      setReportStatus('Ingresá tu indicativo para registrar el problema.');
+      return;
+    }
+    if (!supabase) {
+      setReportStatus('No se pudo conectar con el registro. Volvé a intentarlo cuando tengas conexión.');
+      return;
+    }
+    setReportBusy(true);
+    setReportStatus('');
+    const platform = /Android/i.test(navigator.userAgent) ? 'android'
+      : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios'
+      : /(Windows|Macintosh|Linux)/i.test(navigator.userAgent) ? 'desktop' : 'other';
+    try {
+      await supabase.rpc('record_community_access_incident', {
+        p_callsign: clean,
+        p_stage: 'recovery_attempted',
+        p_reason: 'welcome_screen_reported',
+        p_platform: platform,
+      });
+      setReportStatus('Aviso enviado. Si tu indicativo ya está registrado, administración recibirá la incidencia para revisarla. No se modificó tu cuenta.');
+    } catch {
+      setReportStatus('No se pudo registrar el aviso. Revisá la conexión y volvé a intentarlo.');
+    } finally {
+      setReportBusy(false);
+    }
+  };
 
   const recoverDevice = async () => {
     if (!supabase) { setError('La recuperación no está disponible ahora. Volvé a intentarlo más tarde.'); return; }
@@ -821,13 +854,14 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   }
   if (!required) return <>{identityNotice && <div className="fixed left-3 right-3 top-3 z-[10002] mx-auto max-w-xl rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-slate-900 shadow-xl" role="status"><strong className="block">Aviso de verificación de identidad</strong><p className="mt-1">{identityNotice}</p><a className="mt-2 inline-block font-bold text-sky-800 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a></div>}{welcome && (() => { const message = getLocalizedWelcome(welcome.language); return <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><section className="w-full max-w-md rounded-2xl border border-sky-300 bg-white p-6 text-center text-slate-900 shadow-2xl"><p className="text-xl font-black text-sky-800">{welcome.callsign}{welcome.name ? ` · ${welcome.name}` : ''}</p><h2 id="welcome-title" className="mt-3 text-xl font-bold">{message.title}</h2><p className="mt-4 text-base leading-relaxed">{message.body}</p><p className="mt-3 text-sm leading-relaxed text-slate-600">Gracias por completar tus datos. Te deseamos que disfrutes de LogBook eQSL EXPRESS. Si te gusta la aplicación, tenés la opción de compartirla con tus colegas. ¡Un cordial 73 y bienvenido!</p><p className="mt-2 text-xs leading-relaxed text-slate-500">Para cualquier duda, próximamente podrás consultar al Asistente Virtual.</p><button type="button" autoFocus onClick={() => setWelcome(null)} className="mt-5 min-h-12 w-full rounded-xl bg-sky-700 px-4 py-3 text-base font-black text-white shadow-lg focus:outline-none focus:ring-4 focus:ring-sky-300">{message.close}</button></section></div>; })()} {children}</>;
 
-  if (assistantStep === 'intro' && !recoveryMode) return (
+  if (assistantStep === 'intro' && !recoveryMode && !reportMode) return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-labelledby="registration-welcome-title">
       <section className="w-full max-w-md rounded-2xl border border-amber-400 bg-slate-900 p-6 text-white shadow-2xl">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/60 bg-black text-xl font-black text-amber-300">LB</div>
         <h2 id="registration-welcome-title" className="text-center text-xl font-black">¡Bienvenido a LogBook eQSL EXPRESS!</h2>
         <p className="mt-3 text-center text-sm leading-relaxed text-slate-200">Te acompañaremos para registrar tu señal distintiva y preparar un acceso directo o instalar la aplicación en tu dispositivo. Es muy sencillo y te llevará solo unos momentos.</p>
         <button type="button" onClick={() => setAssistantStep('register')} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950">Comenzar registro</button>
+        <button type="button" onClick={() => { setAssistantStep('register'); setReportMode(true); setReportStatus(''); }} className="mt-3 w-full rounded-xl border border-cyan-400/60 px-4 py-3 text-sm font-bold text-cyan-200">Soy usuario registrado y me aparece esta bienvenida</button>
         <button type="button" onClick={() => { setAssistantStep('register'); setRecoveryMode(true); }} className="mt-3 w-full rounded-xl border border-emerald-400/60 px-4 py-3 text-sm font-bold text-emerald-200">Ya soy usuario y necesito recuperar otro dispositivo</button>
       </section>
     </div>
@@ -838,6 +872,13 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       <section className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-sky-400 bg-slate-900 p-5 text-white shadow-2xl">
         <h2 id="sd-validation-title" className="text-lg font-black">Validación inicial de SD</h2>
         <p className="mt-2 text-sm text-slate-200">Para ingresar a LogBook eQSL EXPRESS, ingresá una SD o indicativo válido de radioaficionado o de 11 metros. Si no cumple los requisitos, no podrás acceder.</p>
+        {reportMode && <div className="mt-4 space-y-3 rounded-xl border border-cyan-500/40 bg-cyan-950/20 p-3">
+          <p className="text-sm text-cyan-100">Si ya estabas registrado y ahora aparece la bienvenida inicial, indicá tu SD. El sistema avisará a administración sin revelar si una cuenta existe ni cambiar tus datos.</p>
+          <label htmlFor="report-access-sd" className="block text-sm font-semibold">Tu SD o indicativo</label>
+          <input id="report-access-sd" value={callsign} onChange={(event) => setCallsign(event.target.value.toUpperCase())} autoComplete="off" maxLength={24} placeholder="Ej.: LU1ABC" className="w-full rounded-lg border border-slate-500 bg-slate-950 px-3 py-3 font-mono text-base uppercase text-white outline-none focus:border-cyan-400" />
+          <button type="button" disabled={reportBusy || !callsign.trim()} onClick={() => { void reportAccessIssue(); }} className="w-full rounded-xl bg-cyan-400 px-4 py-3 font-black text-slate-950 disabled:opacity-50">{reportBusy ? 'Enviando aviso…' : 'Registrar problema de acceso'}</button>
+          {reportStatus && <p role="status" className="text-xs leading-relaxed text-cyan-100">{reportStatus}</p>}
+        </div>}
         {recoveryMode && <div className="mt-4 space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3">
           <p className="text-sm text-emerald-100">Si el administrador ya autorizó tu recuperación, pegá aquí el código de 8 caracteres que te entregó. No generes un código desde este dispositivo. El código vence a los 10 minutos y se usa una sola vez.</p>
           <label htmlFor="recovery-sd" className="block text-sm font-semibold">Tu SD o indicativo</label>
@@ -846,13 +887,13 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
           <input id="recovery-code" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 8))} autoComplete="off" maxLength={8} placeholder="Pegá aquí el código de 8 caracteres" className="w-full rounded-lg border border-slate-500 bg-slate-950 px-3 py-3 font-mono text-lg tracking-widest uppercase text-white outline-none focus:border-emerald-400" />
           <button type="button" disabled={recoveryBusy || !callsign.trim() || recoveryCode.length !== 8} onClick={() => { void recoverDevice(); }} className="w-full rounded-xl bg-emerald-400 px-4 py-3 font-black text-slate-950 disabled:opacity-50">{recoveryBusy ? 'Recuperando…' : 'Confirmar recuperación autorizada'}</button>
         </div>}
-        {!recoveryMode && <div className="mt-4">
+        {!recoveryMode && !reportMode && <div className="mt-4">
           <label htmlFor="initial-sd" className="mb-1 block text-sm font-semibold">Ingresá tu SD o indicativo</label>
           <input id="initial-sd" value={callsign} onChange={(event) => setCallsign(event.target.value.toUpperCase())} autoComplete="off" maxLength={24} placeholder="Ej.: LU1ABC" className="w-full rounded-lg border border-slate-500 bg-slate-950 px-3 py-3 font-mono text-base uppercase text-white outline-none focus:border-sky-400" />
           <p className="mt-2 text-xs text-slate-400">Ingresá una SD o indicativo válido de radioaficionado o de 11 metros.</p>
         </div>}
         {error && <p role="alert" className="mt-3 rounded-lg bg-red-950 p-3 text-sm text-red-200">{error}</p>}
-        {!recoveryMode && <button type="button" disabled={busy || !callsign.trim()} onClick={() => { void validate(); }} className="mt-4 w-full rounded-xl bg-sky-500 px-4 py-3 font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Validando…' : 'Validar y continuar'}</button>}
+        {!recoveryMode && !reportMode && <button type="button" disabled={busy || !callsign.trim()} onClick={() => { void validate(); }} className="mt-4 w-full rounded-xl bg-sky-500 px-4 py-3 font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'Validando…' : 'Validar y continuar'}</button>}
         <p className="mt-3 text-center text-xs text-slate-400">Este aviso no volverá a aparecer en este dispositivo una vez validada la identidad.</p>
       </section>
     </div>
