@@ -431,9 +431,9 @@ export const CommunityChat: React.FC = () => {
     }
 
     let active = true;
-    // Cada ciclo de identidad usa un topic propio: evita recuperar un canal anterior
-    // que todavía está suscripto mientras su limpieza asíncrona termina.
-    const channelTopic = `logbook-community-presence-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    // Todos los dispositivos comparten el mismo topic para que la presencia sea global.
+    // El token identifica cada dispositivo y la modalidad viaja en el payload.
+    const channelTopic = 'logbook-community-presence';
     const channel = client.channel(channelTopic, {
       config: { presence: { key: identityToken } },
     });
