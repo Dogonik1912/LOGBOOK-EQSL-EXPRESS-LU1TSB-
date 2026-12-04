@@ -282,7 +282,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   const startGuidedHelp = () => {
     setGuidedMode(true);
     setNotice('Mónica va a acompañarte paso a paso. Seguí sus indicaciones y confirmá cada avance.');
-    void sendText('Sí, quiero que me acompañes paso a paso hasta resolver esta consulta. Indicame una sola acción por vez, sin dar por hecho que ya la hice.', false);
+    void sendText('Sí, quiero que me acompañes paso a paso hasta resolver esta consulta. Indicame una sola acción por vez, sin dar por hecho que ya la hice.', false, true);
   };
 
   const continueGuidedHelp = (completed: boolean) => {
@@ -329,7 +329,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     setNotice('Te llevé al apartado correspondiente. Seguí el paso que indicó Mónica.');
   };
 
-  const sendText = async (value: string, fromTranscription = false) => {
+  const sendText = async (value: string, fromTranscription = false, forceGuided = false) => {
     const question = value.trim();
     if (!question || (busy && !fromTranscription)) return;
     if (question.length > MAX_QUESTION_CHARS) { await prepareShortQuestion(question); return; }
@@ -367,7 +367,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode, history: messages.slice(-4).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, history: messages.slice(-4).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
