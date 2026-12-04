@@ -321,3 +321,28 @@
 }
 
 
+
+
+/* Aviso TX en el acceso principal: capa verde independiente del fondo base !important. */
+.lb-main-section-toggle.lb-room-tx-alert {
+  position: relative !important;
+  isolation: isolate;
+}
+.lb-main-section-toggle.lb-room-tx-alert::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: #16a34a;
+  animation: lb-room-tx-overlay 800ms steps(1, end) infinite;
+}
+.lb-main-section-toggle.lb-room-tx-alert > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes lb-room-tx-overlay {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
