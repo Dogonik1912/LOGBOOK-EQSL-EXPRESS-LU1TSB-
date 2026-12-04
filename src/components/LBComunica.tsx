@@ -497,14 +497,19 @@ export const LBComunica: React.FC = () => {
   }, [deviceToken]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [launcherRoomCount, setLauncherRoomCount] = useState(0);
+  const [launcherRoomTransmitting, setLauncherRoomTransmitting] = useState(false);
   const displayedRoomCount = sessionActive ? participants.length : launcherRoomCount;
+  const isRoomTransmitting = sessionActive
+    ? participants.some(participant => participant.status === 'Transmitiendo')
+    : launcherRoomTransmitting;
 
   // Observador pasivo: mientras el panel está cerrado, escucha Presence de la
   // sala correspondiente sin publicar una presencia propia ni tocar el canal de audio.
   useEffect(() => {
-    if (sessionActive) return;
+    if (sessionActive) { setLauncherRoomTransmitting(false); return; }
     if (!activeCallsign || !deviceToken || !supabase) {
       setLauncherRoomCount(0);
+      setLauncherRoomTransmitting(false);
       return;
     }
     const client = supabase;
@@ -521,6 +526,7 @@ export const LBComunica: React.FC = () => {
           .filter(Boolean)
       );
       setLauncherRoomCount(callsigns.size);
+      setLauncherRoomTransmitting(Object.values(state).flat().some((participant:any) => participant?.status === 'Transmitiendo'));
     };
     observer
       .on('presence', { event: 'sync' }, updateRoomCount)
@@ -529,6 +535,7 @@ export const LBComunica: React.FC = () => {
       });
     return () => {
       mounted = false;
+      setLauncherRoomTransmitting(false);
       void client.removeChannel(observer);
     };
   }, [sessionActive, activeCallsign, deviceToken, room]);
@@ -1665,7 +1672,7 @@ export const LBComunica: React.FC = () => {
           }
         }
       });
-    const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
+    const syncVisibility = () => { void channel.track({callsign:activeCallsign,status:talkingRef.current?'Transmitiendo':'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}).catch(()=>{}); };
     document.addEventListener('visibilitychange',syncVisibility);
     const releaseOnExit = () => { const leaseId=activeLeaseRef.current; if(leaseId) void api('queue',{queue_action:'release',lease_id:leaseId,lease_legacy:false}).catch(()=>{}); };
     window.addEventListener('pagehide',releaseOnExit);
@@ -1819,7 +1826,9 @@ export const LBComunica: React.FC = () => {
           ]}
           purpose="Permite mantener comunicados de voz en tiempo real desde LogBook, con salas diferenciadas."
         />
+        {isRoomTransmitting && !showNewBadge && <style>{'@keyframes lbRoomTxFlash{0%,49%{background-color:#16a34a;box-shadow:0 0 0 2px #22c55e,0 0 18px #22c55eaa}50%,100%{background-color:transparent;box-shadow:none}}'}</style>}
         <button type="button" onClick={()=>openRoom()}
+          style={isRoomTransmitting && !showNewBadge ? {animation:'lbRoomTxFlash 0.8s steps(1,end) infinite'} : undefined}
           className="lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={isOpen}
           aria-label={"LB COMUNICACION, " + displayedRoomCount + " usuarios en sala, abrir sala de comunicación"}>
