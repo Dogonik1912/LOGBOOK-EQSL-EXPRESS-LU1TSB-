@@ -659,12 +659,11 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
   );
   if (deviceLimit) return (
     <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-slate-950/90 p-4" role="alertdialog" aria-modal="true" aria-labelledby="device-limit-title">
-      <section className="w-full max-w-md rounded-2xl border border-red-400 bg-slate-900 p-6 text-white shadow-2xl">
-        <h2 id="device-limit-title" className="text-xl font-black text-red-300">Acceso bloqueado — Límite de dispositivos alcanzado</h2>
-        <p className="mt-3 text-sm leading-relaxed text-slate-200">Este indicativo ya tiene 2 dispositivos autorizados. Si cambiaste de teléfono o computadora, o necesitás reemplazar un dispositivo, comunicate con el administrador para solicitar la revisión y autorización.</p>
-        <p className="mt-4 text-sm font-semibold">Correo de administración:</p>
-        <a className="mt-1 block break-all text-sky-300 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a>
-        <p className="mt-4 text-xs text-slate-400">No necesitás crear otra cuenta ni proporcionar datos personales adicionales.</p>
+      <section className="w-full max-w-md rounded-2xl border border-amber-400 bg-slate-900 p-6 text-white shadow-2xl">
+        <h2 id="device-limit-title" className="text-xl font-black text-amber-200">Ya hay dos dispositivos habilitados</h2>
+        <p className="mt-3 text-sm leading-relaxed text-slate-200">Para habilitar este tercer dispositivo, generá un código desde uno de los dos dispositivos que ya usan esta SD o indicativo e ingresalo aquí. El código es de un solo uso y vence a los 10 minutos.</p>
+        <button type="button" onClick={() => { setDeviceLimit(false); setRecoveryMode(true); setAssistantStep('register'); setError(''); }} className="mt-5 min-h-12 w-full rounded-xl bg-emerald-400 px-4 py-3 font-black text-slate-950">YA TENGO UN CÓDIGO · HABILITAR ESTE DISPOSITIVO</button>
+        <p className="mt-3 text-center text-xs text-slate-400">Se mantienen como máximo dos dispositivos activos por SD. La autorización reemplaza el segundo dispositivo registrado y conserva el primero.</p>
       </section>
     </div>
   );
