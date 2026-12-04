@@ -479,6 +479,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       : /(Windows|Macintosh|Linux)/i.test(navigator.userAgent) ? 'desktop' : 'other';
     const logAccessIncident = async (stage: string, reason: string) => {
       try {
+        if (!supabase) return;
         await supabase.rpc('record_community_access_incident', {
           p_callsign: clean, p_stage: stage, p_reason: reason, p_platform: platform,
         });
