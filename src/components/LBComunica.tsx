@@ -530,6 +530,13 @@ export const LBComunica: React.FC = () => {
     };
     observer
       .on('presence', { event: 'sync' }, updateRoomCount)
+      // El emisor publica este evento al iniciar/finalizar TX. Escucharlo
+      // también en el observador pasivo hace que el botón principal reaccione
+      // sin tener que abrir el panel de comunicación.
+      .on('broadcast', { event: 'talker-state' }, ({ payload }: { payload: any }) => {
+        if (!mounted || payload?.room !== room || !payload?.callsign) return;
+        setLauncherRoomTransmitting(payload.status === 'Transmitiendo');
+      })
       .subscribe(status => {
         if (status === 'SUBSCRIBED') updateRoomCount();
       });
