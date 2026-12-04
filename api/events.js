@@ -8,6 +8,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const ZONA_TANGO_SHARE_ID = '8d0d9c5a-5b3d-4b2e-9f61-5a4b8f6c2d10';
 const RCDXSPAIN_SHARE_ID = '4f3b2a1c-7d8e-4a91-9b62-5c3d8e1f0a74';
 const RCQSL_SHARE_ID = '7c6e4d2a-9f31-4b85-a062-3e7d1c9a5f40';
+const ALFA_INDIA_SHARE_ID = '6a8d2f41-9c73-4b16-a5e2-8f0d3c7b914e';
 const RCDXSPAIN_EVENT = {
   id: 'rcdxspain-spain-11m-permanent',
   title: 'RCDX Spain · Grupo internacional DX en 11 metros',
@@ -27,6 +28,19 @@ const RCQSL_EVENT = {
   start_at: null, end_at: null,
   rules_url: 'https://www.rcqsl.com/', source_url: 'https://www.rcqsl.com/',
   source_name: 'RCQSL · página oficial Romeo Charlie', image_url: null, verified: true, is_auto: false,
+};
+const ALFA_INDIA_EVENT = {
+  id: 'alfa-india-argentina-11m-permanent',
+  title: 'Agrupación Alfa India · Amigos Internacionales',
+  description: 'Agrupación internacional fundada el 7 de enero de 2026 para reunir operadores de radio de distintas partes del mundo y promover la amistad, el compañerismo y la comunicación internacional. A cada integrante se le asigna una señal distintiva única, credencial, reconocimiento institucional y chapa patente. Fundador: Carlos Oscar Galli.',
+  event_scope: 'national', event_kind: 'event', station_type: '11m',
+  country_code: 'AR', country_name: 'Argentina', organizer: 'Carlos Oscar Galli · Fundador',
+  start_at: null, end_at: null,
+  rules_url: 'https://agrupacionalfaindia.blogspot.com/p/agrupacion-alfa-india-amigos.html',
+  source_url: 'https://agrupacionalfaindia.blogspot.com/',
+  source_name: 'Agrupación Alfa India · Sitio oficial',
+  image_url: 'https://blogger.googleusercontent.com/img/a/AVvXsEjkVXRUCVKgUDJCqPO9_gzDaEeig2G3C2NRmj1Zh-X8XTnXCKw2sY4NVLsYvLbpKwQNtJhKdPlUhX36CrzzBzLhhd9uT4-yOpPxnCmn0fp1Oobsw3RNYDCTiqG2j4eWu-rw2B-ENzCKvul3aeHMBVfmNoR6XBInDsxv83a2dTIJiH9WiKTEtMwJH_VERpM=s1200',
+  verified: true, is_auto: false,
 };
 const ZONA_TANGO_EVENT = {
   id: 'zona-tango-permanent',
@@ -232,7 +246,9 @@ export default async function handler(req, res) {
         return res.end();
       }
       let sharedEvent;
-      if (sharedId === RCQSL_SHARE_ID) {
+      if (sharedId === ALFA_INDIA_SHARE_ID) {
+        sharedEvent = ALFA_INDIA_EVENT;
+      } else if (sharedId === RCQSL_SHARE_ID) {
         sharedEvent = RCQSL_EVENT;
       } else if (sharedId === ZONA_TANGO_SHARE_ID) {
         sharedEvent = ZONA_TANGO_EVENT;
@@ -310,7 +326,7 @@ export default async function handler(req, res) {
       const body = req.body || {};
       if (body.action === 'share') {
         const id = String(body.id || '').trim();
-        if (id === ZONA_TANGO_SHARE_ID || id === RCDXSPAIN_SHARE_ID || id === RCQSL_SHARE_ID) {
+        if (id === ZONA_TANGO_SHARE_ID || id === RCDXSPAIN_SHARE_ID || id === RCQSL_SHARE_ID || id === ALFA_INDIA_SHARE_ID) {
           return json(res, 200, { token: id + '.' + shareSignature(id, secret) });
         }
         if (!UUID_RE.test(id)) return json(res, 400, { error: 'Identificador de publicación no válido.' });
