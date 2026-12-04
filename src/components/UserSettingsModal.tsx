@@ -210,6 +210,17 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       setRedeemCodeStatus('Ingresá los 8 caracteres del código generado en el teléfono.');
       return;
     }
+    const platform = /Android/i.test(navigator.userAgent) ? 'android'
+      : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'ios'
+      : /(Windows|Macintosh|Linux)/i.test(navigator.userAgent) ? 'desktop' : 'other';
+    const logAccessIncident = async (stage: string, reason: string) => {
+      try {
+        await supabase?.rpc('record_community_access_incident', {
+          p_callsign: clean, p_stage: stage, p_reason: reason, p_platform: platform,
+        });
+      } catch { /* Monitoring never blocks device linking. */ }
+    };
+    await logAccessIncident('recovery_attempted', 'secondary_device_link_started');
     let token = '';
     try {
       token = localStorage.getItem('logbook_recovery_pending_token') || crypto.randomUUID();
@@ -219,6 +230,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       return;
     }
     if (!await verifyRecoveryStorage()) {
+      await logAccessIncident('recovery_storage_unavailable', 'independent_backup_unavailable');
       setRedeemCodeStatus('Este navegador no confirmó un respaldo persistente independiente. No se consumió el código. Habilitá el almacenamiento del sitio y volvé a intentarlo.');
       return;
     }
@@ -231,12 +243,14 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         p_new_token: token,
       });
       if (error) {
+        await logAccessIncident('recovery_failed', 'server_error');
         console.error('Error RPC al validar el código de recuperación:', error);
         setRedeemCodeStatus('No se pudo contactar con el servicio de vinculación: ' + error.message);
         return;
       }
       if (!data?.ok) {
-        const reason = String(data?.reason || '');
+        const reason = String(data?.reason || 'unknown');
+        await logAccessIncident('recovery_failed', reason);
         setRedeemCodeStatus(reason === 'expired_or_invalid'
           ? 'El código venció o ya no es válido. Generá uno nuevo desde el teléfono.'
           : reason === 'invalid_code'
@@ -250,16 +264,19 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       }
       const { data: resolvedCall, error: resolveError } = await supabase.rpc('resolve_community_callsign', { p_token: token });
       if (resolveError || String(resolvedCall || '').trim().toUpperCase() !== clean) {
+        await logAccessIncident('recovery_readback_failed', 'identity_not_confirmed');
         setRedeemCodeStatus('El servidor recibió el código, pero aún no confirmó la identidad de esta PC. Conservá el mismo código e intentá nuevamente.');
         return;
       }
       await persistIdentity(clean, token, true);
+      await logAccessIncident('recovery_succeeded', 'identity_persisted_and_verified');
       try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* La identidad ya quedó guardada en el respaldo persistente. */ }
       window.dispatchEvent(new CustomEvent('community-identity-token-updated', { detail: { token } }));
       setRedeemCodeInput('');
       setRedeemCodeStatus('PC vinculada correctamente. El teléfono conserva su autorización principal.');
       onUpdate();
     } catch (failure) {
+      await logAccessIncident('recovery_persist_failed', 'durable_identity_write_failed');
       console.error('Error al vincular esta PC con el código del teléfono:', failure);
       const detail = failure instanceof Error ? failure.message : String(failure || 'error desconocido');
       setRedeemCodeStatus('No se pudo guardar la identidad en esta PC: ' + detail);
