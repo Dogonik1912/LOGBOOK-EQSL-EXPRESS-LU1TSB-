@@ -342,7 +342,7 @@ const getDiagnosticCodecMode = (): string => {
   }
 };
 // Prueba A/B aislada: añadir ?lb_codec_test=pcmu en ambos dispositivos fuerza
-// PCMU (G.711) solo para las negociaciones nuevas de LB COMUNICACION.
+// PCMU (G.711) solo para las negociaciones nuevas de LB MODULACION.
 // Sin el parámetro, la lista de códecs y el comportamiento normal no cambian.
 const applyDiagnosticCodecPreferences = (pc: RTCPeerConnection, callsign: string, room: string, peerId: string, sessionId: string) => {
   const mode = getDiagnosticCodecMode();
@@ -475,7 +475,7 @@ export const LBComunica: React.FC = () => {
   }, [isOpen, newBadgeSeenKey]);
 
   // La recuperación/sincronización de identidad puede renovar el token después
-  // de montar LB COMUNICACION. Actualizarlo aquí fuerza una nueva sesión Realtime
+  // de montar LB MODULACION. Actualizarlo aquí fuerza una nueva sesión Realtime
   // y evita que el dispositivo siga autenticándose con un token obsoleto.
   useEffect(() => {
     const refreshIdentityToken = (event?: Event) => {
@@ -780,7 +780,7 @@ export const LBComunica: React.FC = () => {
       const activeChannel=channelRef.current;
       if(activeChannel) {
         const status=await activeChannel.send({type:'broadcast',event:'room-settings',payload:{room,max_tx_seconds:seconds,updated_by:activeCallsign}});
-        if(status!=='ok') console.warn('LB COMUNICACION tiempo máximo: aviso no confirmado',status);
+        if(status!=='ok') console.warn('LB MODULACION tiempo máximo: aviso no confirmado',status);
       }
     } catch(error) {
       setPttError(error instanceof Error?error.message:'No se pudo guardar el tiempo máximo.');
@@ -975,7 +975,7 @@ export const LBComunica: React.FC = () => {
         void sendSignal({
         from: deviceToken, to: peerId, callsign: activeCallsign, sessionId,
         kind: 'ice', candidate: event.candidate.toJSON(),
-        }).catch(error => { lbAudioDiag('ice-signal-error', { room, callsign, message:String(error).slice(0,160) }); console.warn('LB COMUNICACION ICE signal:', error); });
+        }).catch(error => { lbAudioDiag('ice-signal-error', { room, callsign, message:String(error).slice(0,160) }); console.warn('LB MODULACION ICE signal:', error); });
       }
     };
     const restartIceConnection = async () => {
@@ -1026,7 +1026,7 @@ export const LBComunica: React.FC = () => {
         logWebRtcNegotiation(pc, 'local-ice-restart-offer', peerId, sessionId, callsign, room);
         await sendSignal({ from: deviceToken, to: peerId, callsign: activeCallsign, sessionId, kind: 'offer', description: pc.localDescription?.toJSON() });
       } catch (error) {
-        console.warn('LB COMUNICACION ICE restart:', error);
+        console.warn('LB MODULACION ICE restart:', error);
       }
     };
     const handlePeerState = (state: string) => {
@@ -1083,7 +1083,7 @@ export const LBComunica: React.FC = () => {
           }
           if (stat.type === 'inbound-rtp' && ((stat as any).kind === 'audio' || (stat as any).mediaType === 'audio')) {
             lbAudioDiag('rtp-inbound-audio', { room, callsign, bytes:(stat as any).bytesReceived??0, packets:(stat as any).packetsReceived??0, audioLevel:(stat as any).audioLevel??null, totalAudioEnergy:(stat as any).totalAudioEnergy??null, totalSamplesDuration:(stat as any).totalSamplesDuration??null, voiceActivityFlag:(stat as any).voiceActivityFlag??null, trackIdentifier:(stat as any).trackIdentifier??null, codecId:(stat as any).codecId??null, lost:(stat as any).packetsLost??0 });
-            console.debug('LB COMUNICACION WebRTC RX', callsign, {
+            console.debug('LB MODULACION WebRTC RX', callsign, {
               bytesReceived: (stat as any).bytesReceived ?? 0,
               packetsReceived: (stat as any).packetsReceived ?? 0,
               audioLevel: (stat as any).audioLevel ?? null,
@@ -1158,7 +1158,7 @@ export const LBComunica: React.FC = () => {
         else pendingIceRef.current.set(key,[...(pendingIceRef.current.get(key)||[]),payload.candidate]);
       }
     } catch (error) {
-      console.error('LB COMUNICACION señal:',error);
+      console.error('LB MODULACION señal:',error);
       setPttError('No se pudo establecer el audio con '+payload.callsign+'.');
     }
   };
@@ -1630,7 +1630,7 @@ export const LBComunica: React.FC = () => {
               iceConfigFailureRef.current = iceError instanceof Error ? iceError.message : 'turn_unavailable';
               iceServersRef.current = [{ urls: 'stun:stun.l.google.com:19302' }];
               iceServersExpiresAtRef.current = null;
-              console.error('LB COMUNICACION ICE inicial: TURN no está disponible o no es válido.', iceError);
+              console.error('LB MODULACION ICE inicial: TURN no está disponible o no es válido.', iceError);
             }
             await channel.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()});
             // La sala queda operativa en cuanto Presence y TURN están listos.
@@ -1645,7 +1645,7 @@ export const LBComunica: React.FC = () => {
                 if([30,60,90,120,150,180].includes(seconds)) setRoomTxLimitSeconds(seconds);
                 setRoomTxAdmin(data.is_admin===true);
               } catch(error) {
-                console.warn('LB COMUNICACION tiempo máximo:',error);
+                console.warn('LB MODULACION tiempo máximo:',error);
               }
             })();
             // Tareas auxiliares en segundo plano: nunca retrasan la aparición del PTT.
@@ -1731,7 +1731,7 @@ export const LBComunica: React.FC = () => {
   const shareUrl = () => { const url = new URL(window.location.origin + window.location.pathname); url.searchParams.set('open_lb_comunica', room); return url.toString(); };
   const makeShareText = async () => {
     const language = resolveShareLanguage(shareLanguage);
-    const base = 'Te invito a participar en LB COMUNICACION, la sala de voz de LogBook eQSL EXPRESS para ' + (room === 'ham' ? 'Radioaficionados' : '11 Metros') + '. Para ingresar debes registrar y validar primero tu SD o indicativo en LogBook. Abre este enlace: ' + shareUrl();
+    const base = 'Te invito a participar en LB MODULACION, la sala de voz de LogBook eQSL EXPRESS para ' + (room === 'ham' ? 'Radioaficionados' : '11 Metros') + '. Para ingresar debes registrar y validar primero tu SD o indicativo en LogBook. Abre este enlace: ' + shareUrl();
     if (language === 'es') return base;
     try { const response = await fetch('/api/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: base, language }) }); if (response.ok) { const data = await response.json(); if (typeof data?.translated === 'string' && data.translated.trim()) return data.translated; } } catch { /* fallback */ }
     return base;
@@ -1739,10 +1739,10 @@ export const LBComunica: React.FC = () => {
   const shareInvitation = async (kind: 'native'|'whatsapp'|'telegram'|'email'|'copy') => {
     setShareBusy(true); setShareNotice('');
     try { const text = await makeShareText(); const url = shareUrl();
-      if (kind === 'native') { if (navigator.share) await navigator.share({ title: 'LB COMUNICACION', text, url }); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
+      if (kind === 'native') { if (navigator.share) await navigator.share({ title: 'LB MODULACION', text, url }); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
       else if (kind === 'whatsapp') window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
       else if (kind === 'telegram') window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text), '_blank', 'noopener');
-      else if (kind === 'email') window.location.href = 'mailto:?subject=' + encodeURIComponent('Invitación a LB COMUNICACION') + '&body=' + encodeURIComponent(text);
+      else if (kind === 'email') window.location.href = 'mailto:?subject=' + encodeURIComponent('Invitación a LB MODULACION') + '&body=' + encodeURIComponent(text);
       else { await navigator.clipboard.writeText(text); setShareNotice('Invitación copiada.'); }
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) setShareNotice('No se pudo compartir. Inténtalo de nuevo.'); } finally { setShareBusy(false); }
   };
@@ -1834,10 +1834,10 @@ export const LBComunica: React.FC = () => {
     <>
       <div className="lb-main-section-row lb-communication-launcher">
         <InfoHelpButton
-          title="LB COMUNICACION"
-          summary="LB COMUNICACION te permite hablar en directo con otros operadores de LogBook mediante salas de voz separadas para Radioaficionados y 11 Metros."
+          title="LB MODULACION"
+          summary="LB MODULACION te permite hablar en directo con otros operadores de LogBook mediante salas de voz separadas para Radioaficionados y 11 Metros."
           steps={[
-            "Pulsa LB COMUNICACION y selecciona la sala que corresponde a tu actividad: Radioaficionados o 11 Metros.",
+            "Pulsa LB MODULACION y selecciona la sala que corresponde a tu actividad: Radioaficionados o 11 Metros.",
             "Espera a entrar en la sala y comprueba que no haya otro operador transmitiendo.",
             "Pulsa una vez PTT ALTERNAR para comenzar a transmitir y vuelve a pulsarlo para finalizar tu transmisión.",
             "Mientras otros operadores hablan, escucha por el audio de recepción. Respeta los turnos para que todos puedan participar.",
@@ -1847,10 +1847,10 @@ export const LBComunica: React.FC = () => {
         <button type="button" onClick={()=>openRoom()}
           className={"lb-main-section-toggle flex min-w-0 flex-1 items-center gap-3 text-left" + (isRoomTransmitting ? " lb-room-tx-alert" : "")}
           aria-expanded={isOpen}
-          aria-label={"LB COMUNICACION, " + displayedRoomCount + " usuarios en sala, abrir sala de comunicación"}>
+          aria-label={"LB MODULACION, " + displayedRoomCount + " usuarios en sala, abrir sala de comunicación"}>
           <span className="lb-main-section-icon"><Headphones /></span>
           <span className="min-w-0 flex flex-col md:flex-1">
-            <span className="lb-main-section-title">LB COMUNICACION</span>
+            <span className="lb-main-section-title">LB MODULACION</span>
             <span className="text-[10px] font-semibold leading-tight text-slate-500 md:hidden">usuarios en sala</span>
           </span>
           {showNewBadge
@@ -1865,13 +1865,13 @@ export const LBComunica: React.FC = () => {
         </button>
       </div>
 
-      {(backgroundEnabled || rxInLogBook) && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-3 right-3 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-2.5 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0 flex-1"><span className="block text-[10px] font-black tracking-wide">LB COMUNICACION · {isTalking?'TRANSMITIENDO':activeSpeaker?'SALA OCUPADA':'ESCUCHANDO'}</span><span className="block truncate text-[11px] text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" disabled={connection!=='connected'} onPointerDown={(e)=>{e.preventDefault();togglePtt();}} aria-label={isTalking?'Finalizar transmisión':'Iniciar transmisión'} aria-pressed={isTalking} title={isTalking?'Finalizar transmisión':'Pulsar para transmitir'} className={'inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-40 '+(isTalking?'border-red-300 bg-red-700 text-white':activeSpeaker||isQueued?'border-amber-300 bg-amber-800 text-white':'border-emerald-300 bg-emerald-700 text-white')}><Mic className="h-4 w-4"/>{isTalking?'FIN TX':'PTT'}</button><button type="button" onClick={()=>{updateRxMode(false);setIsOpen(true);}} className="rounded-lg bg-slate-700 px-2.5 py-2 text-[11px] font-bold">Volver</button><button type="button" onClick={()=>{void releaseTurn();updateRxMode(false);if(backgroundEnabled)disableBackgroundAudio();else{setConnection('idle');setParticipants([]);setPttError('');}}} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label="Cerrar LB COMUNICACION" title="Cerrar LB COMUNICACION"><X className="h-6 w-6 stroke-[3]"/></button></div>}
+      {(backgroundEnabled || rxInLogBook) && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-3 right-3 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-2.5 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0 flex-1"><span className="block text-[10px] font-black tracking-wide">LB MODULACION · {isTalking?'TRANSMITIENDO':activeSpeaker?'SALA OCUPADA':'ESCUCHANDO'}</span><span className="block truncate text-[11px] text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" disabled={connection!=='connected'} onPointerDown={(e)=>{e.preventDefault();togglePtt();}} aria-label={isTalking?'Finalizar transmisión':'Iniciar transmisión'} aria-pressed={isTalking} title={isTalking?'Finalizar transmisión':'Pulsar para transmitir'} className={'inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-40 '+(isTalking?'border-red-300 bg-red-700 text-white':activeSpeaker||isQueued?'border-amber-300 bg-amber-800 text-white':'border-emerald-300 bg-emerald-700 text-white')}><Mic className="h-4 w-4"/>{isTalking?'FIN TX':'PTT'}</button><button type="button" onClick={()=>{updateRxMode(false);setIsOpen(true);}} className="rounded-lg bg-slate-700 px-2.5 py-2 text-[11px] font-bold">Volver</button><button type="button" onClick={()=>{void releaseTurn();updateRxMode(false);if(backgroundEnabled)disableBackgroundAudio();else{setConnection('idle');setParticipants([]);setPttError('');}}} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label="Cerrar LB MODULACION" title="Cerrar LB MODULACION"><X className="h-6 w-6 stroke-[3]"/></button></div>}
       {isOpen && (
         <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/80 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="lb-comunica-title">
           <section className={'flex h-[100dvh] max-h-[100dvh] min-h-0 w-full max-w-7xl sm:h-[94dvh] sm:max-h-[94dvh] flex-col overflow-hidden rounded-none border border-emerald-400/40 shadow-2xl sm:rounded-2xl '+(panelLight?'bg-slate-100 text-slate-900':'bg-slate-950 text-white')}>
             <header className={'flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4 sm:py-3 '+(panelLight?'border-slate-300':'border-white/10')}>
-              <div className="min-w-0 flex-1"><h2 id="lb-comunica-title" className="truncate text-base font-bold tracking-wide">LB COMUNICACION</h2><p className={'text-xs font-semibold '+(isElevenMeters&&panelLight?'text-emerald-700':'text-emerald-300')}>Sala {roomTitle}</p></div>
-              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB COMUNICACION"><Share2 className="h-4 w-4"/>Compartir</button></div>
+              <div className="min-w-0 flex-1"><h2 id="lb-comunica-title" className="truncate text-base font-bold tracking-wide">LB MODULACION</h2><p className={'text-xs font-semibold '+(isElevenMeters&&panelLight?'text-emerald-700':'text-emerald-300')}>Sala {roomTitle}</p></div>
+              <div className="flex max-w-full flex-wrap items-center justify-end gap-1"><button type="button" onClick={()=>{setShareOpen(true);setShareLanguage("auto");setShareNotice("");}} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-100" aria-label="Compartir LB MODULACION"><Share2 className="h-4 w-4"/>Compartir</button></div>
               {backgroundEnabled && isAndroidNativeApp && <p className="border-b border-emerald-400/30 bg-emerald-950/60 px-3 py-1.5 text-center text-[10px] text-emerald-100 md:hidden">La recepción seguirá activa mientras navegas dentro de LogBook. Para escuchar y transmitir al usar otras aplicaciones se necesita el componente Android.</p>}
             </header>
             {!activeCallsign ? <div className="p-6 text-center font-semibold">Primero debes validar tu SD o indicativo en el chat general.</div> : (
@@ -1949,7 +1949,7 @@ export const LBComunica: React.FC = () => {
             )}
             <footer className="flex shrink-0 justify-center gap-2 border-t border-white/10 px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
               <button type="button" onClick={enterRxInLogBook} disabled={!activeCallsign || connection!=='connected'} className="inline-flex min-h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl border border-emerald-300/70 bg-emerald-700 px-4 py-3 text-sm font-black text-white shadow-md transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40" aria-label="RX dentro de LogBook: ocultar sala y seguir escuchando" title="Seguir escuchando mientras navegas por LogBook"><Headphones className="h-5 w-5"/>RX DENTRO DE LOGBOOK</button>
-              <button type="button" onClick={closeRoom} className="inline-flex min-h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl border border-red-300/70 bg-red-700 px-5 py-3 text-sm font-black text-white shadow-md transition hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-300" aria-label="Cerrar LB COMUNICACION" title="Cerrar LB COMUNICACION"><X className="h-5 w-5"/>CERRAR</button>
+              <button type="button" onClick={closeRoom} className="inline-flex min-h-12 w-full max-w-xs items-center justify-center gap-2 rounded-xl border border-red-300/70 bg-red-700 px-5 py-3 text-sm font-black text-white shadow-md transition hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-300" aria-label="Cerrar LB MODULACION" title="Cerrar LB MODULACION"><X className="h-5 w-5"/>CERRAR</button>
             </footer>
           </section>
         </div>
@@ -1957,7 +1957,7 @@ export const LBComunica: React.FC = () => {
       {shareOpen && isOpen && (
         <div className="fixed inset-0 z-[130] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/90 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="lb-share-title">
           <section className="w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-emerald-400/40 bg-slate-900 p-4 text-white shadow-2xl">
-            <header className="flex items-center justify-between gap-3"><h3 id="lb-share-title" className="flex items-center gap-2 text-base font-black"><Share2 className="h-5 w-5 text-emerald-300"/>Compartir LB COMUNICACION</h3><button type="button" onClick={()=>setShareOpen(false)} className="rounded-lg p-2 text-slate-300" aria-label="Cerrar"><X className="h-5 w-5"/></button></header>
+            <header className="flex items-center justify-between gap-3"><h3 id="lb-share-title" className="flex items-center gap-2 text-base font-black"><Share2 className="h-5 w-5 text-emerald-300"/>Compartir LB MODULACION</h3><button type="button" onClick={()=>setShareOpen(false)} className="rounded-lg p-2 text-slate-300" aria-label="Cerrar"><X className="h-5 w-5"/></button></header>
             <p className="mt-2 rounded-lg bg-slate-950 p-3 text-sm">Invita a otros operadores a la sala <b>{roomTitle}</b>. Quien reciba el enlace y no tenga una SD o indicativo validado deberá registrarse primero.</p>
             <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage}/>
             <div className="mt-3 grid grid-cols-2 gap-2">
