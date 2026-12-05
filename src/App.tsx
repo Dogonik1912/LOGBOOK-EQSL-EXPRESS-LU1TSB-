@@ -130,6 +130,16 @@ function MainApp() {
   const [onlineActiveRoom, setOnlineActiveRoom] = useState<'ham'|'11m'>(() => localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
   const [onlineIdentityTypesReady, setOnlineIdentityTypesReady] = useState(false);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
+  const [privateMessagesExpanded, setPrivateMessagesExpanded] = useState(false);
+
+  useEffect(() => {
+    const handlePrivateMessagesLayout = (event: Event) => {
+      const detail = (event as CustomEvent<{open?: boolean}>).detail;
+      setPrivateMessagesExpanded(detail?.open === true);
+    };
+    window.addEventListener('private-messages-layout', handlePrivateMessagesLayout);
+    return () => window.removeEventListener('private-messages-layout', handlePrivateMessagesLayout);
+  }, []);
 
   useEffect(() => {
     const updateOnline = (event: Event) => {
@@ -820,9 +830,9 @@ function MainApp() {
           /></DeferredMount>
         </NewQSOForm></DeferredMount>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-          <DeferredMount><EQSLMailbox /></DeferredMount>
-          <DeferredMount><PrivateMessages /></DeferredMount>
+        <div className={`grid grid-cols-1 gap-2 mb-3 ${privateMessagesExpanded ? "" : "sm:grid-cols-2"}`}>
+          <div className={privateMessagesExpanded ? "hidden" : "min-w-0"}><DeferredMount><EQSLMailbox /></DeferredMount></div>
+          <div className="min-w-0"><DeferredMount><PrivateMessages /></DeferredMount></div>
         </div>
 
         <DeferredMount><LBComunica /></DeferredMount>
