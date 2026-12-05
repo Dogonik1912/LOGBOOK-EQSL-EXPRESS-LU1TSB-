@@ -543,7 +543,7 @@ export const PrivateMessages: React.FC = () => {
   };
 
   return (
-    <section ref={privateSectionRef} className={`lb-main-section-shell min-w-0 overflow-hidden rounded-xl border border-violet-300 bg-violet-950 p-2.5 text-white sm:p-3 shadow-sm ${isOpen ? 'sm:col-span-3' : ''}`} aria-label="Mensajes privados">
+    <section ref={privateSectionRef} className={`lb-main-section-shell min-w-0 overflow-hidden rounded-xl border border-violet-300 bg-violet-950 p-2.5 text-white sm:p-3 shadow-sm ${isOpen ? 'sm:col-span-2' : ''}`} aria-label="Mensajes privados">
       <div className="lb-main-section-row">
         <InfoHelpButton
           title="Mensajes privados"
