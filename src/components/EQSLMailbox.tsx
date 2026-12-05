@@ -170,8 +170,8 @@ export const EQSLMailbox: React.FC = () => {
     const count = deleteAll ? items.length : ids.length;
     if (!count) return;
     const confirmed = window.confirm(deleteAll
-      ? `¿Vaciar el buzón eQSL POST y eliminar sus ${count} tarjetas? Esta acción no se puede deshacer.`
-      : `¿Eliminar ${count === 1 ? 'esta eQSL' : 'las ' + count + ' eQSL seleccionadas'}? Esta acción no se puede deshacer.`);
+      ? `¿Vaciar el buzón eQSL POST y eliminar sus ${count} tarjetas? Las tarjetas que ya estén en tu galería pública permanecerán allí. Esta acción no se puede deshacer.`
+      : `¿Eliminar ${count === 1 ? 'esta eQSL' : 'las ' + count + ' eQSL seleccionadas'} solamente del buzón? Las tarjetas que estén en tu galería pública permanecerán allí. Esta acción no se puede deshacer.`);
     if (!confirmed) return;
     setDeleting(true);
     setError('');

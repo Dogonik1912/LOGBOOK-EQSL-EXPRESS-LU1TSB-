@@ -104,7 +104,8 @@ async function handlePublicProfile(req, res) {
     const galleryRows = [];
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await admin.from('community_profile_eqsl_gallery')
-        .select('recipient_callsign,sender_callsign,station_type,card,received_at')
+        .select('recipient_callsign,sender_callsign,station_type,source_share_id,card,received_at')
+        .eq('is_visible', true)
         .in('recipient_callsign', aliases).order('received_at', { ascending: false }).range(offset, offset + 999);
       if (error) throw error;
       const page = Array.isArray(data) ? data : [];
@@ -135,7 +136,7 @@ async function handlePublicProfile(req, res) {
     for (const spot of spotsOwnResult.data || []) addSpot(spot, spot.station_callsign, spot.callsign);
     for (const spot of spotsRemoteResult.data || []) addSpot(spot, spot.callsign, spot.station_callsign);
     return json(res, 200, { identities, contacts: Array.from(contacts.values()), gallery: galleryRows.map(item => ({
-      senderCallsign: item.sender_callsign, stationType: item.station_type, receivedAt: item.received_at, card: item.card,
+      sourceShareId: item.source_share_id, senderCallsign: item.sender_callsign, stationType: item.station_type, receivedAt: item.received_at, card: item.card,
     })) });
   } catch (error) {
     console.error('[public-profile] load failed:', error?.message || error);

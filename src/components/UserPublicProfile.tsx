@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MapPin, MessageCircle, X, Map as MapIcon, Share2 } from 'lucide-react';
+import { MapPin, MessageCircle, X, Map as MapIcon, Share2, Trash2 } from 'lucide-react';
 import { DistanceShareModal } from './DistanceShareModal';
 import { supabase } from '../services/supabaseClient';
 import { countryForCallsign, flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
@@ -8,7 +8,7 @@ import { isValidMaidenheadLocator, maidenheadToPoint } from '../services/dxDista
 type PublicProfile = { callsign: string; photo: string; qraOperator: string; grid: string; location: string; elevation: number | null; loading: boolean };
 type ProfileIdentity = { callsign: string; identity_type: 'ham' | '11m' };
 type ProfileContact = { stationType: 'ham' | '11m'; remoteCallsign: string; country: string; division: string; band: string };
-type ProfileGalleryItem = { senderCallsign: string; stationType: 'ham' | '11m'; receivedAt: string; card: { from?: string; to?: string; date?: string; band?: string; mode?: string; frequency?: string; imageDataUrl?: string } };
+type ProfileGalleryItem = { sourceShareId: string; senderCallsign: string; stationType: 'ham' | '11m'; receivedAt: string; card: { from?: string; to?: string; date?: string; band?: string; mode?: string; frequency?: string; imageDataUrl?: string } };
 type PublicProfileOverview = { identities: ProfileIdentity[]; contacts: ProfileContact[]; gallery: ProfileGalleryItem[] };
 
 type GridPoint = { latitude: number; longitude: number };
@@ -273,6 +273,8 @@ export const UserPublicProfile: React.FC = () => {
   const [overview, setOverview] = useState<PublicProfileOverview | null>(null);
   const [activeType, setActiveType] = useState<'ham' | '11m'>('ham');
   const [selectedGalleryIndex, setSelectedGalleryIndex] = useState<number | null>(null);
+  const [galleryDeleting, setGalleryDeleting] = useState(false);
+  const [galleryDeleteError, setGalleryDeleteError] = useState('');
   const galleryTouchStartX = React.useRef<number | null>(null);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const [isDogonOwner, setIsDogonOwner] = useState(false);
@@ -400,6 +402,8 @@ export const UserPublicProfile: React.FC = () => {
   const activeIdentity = visibleIdentities.find(item => item.identity_type === activeType) || visibleIdentities[0];
   const displayCallsign = activeIdentity?.callsign || profile.callsign;
   const is11m = activeIdentity?.identity_type === '11m';
+  const activeLocalCallsign = String(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+  const canManageGallery = Boolean(activeLocalCallsign && activeLocalCallsign === displayCallsign);
   const activeContacts = (overview?.contacts || []).filter(item => item.stationType === (is11m ? '11m' : 'ham'));
   const destinationMap = new Map<string, { key: string; remoteCallsign: string; country: string; division: string; bands: Set<string> }>();
   for (const item of activeContacts) {
@@ -422,6 +426,27 @@ export const UserPublicProfile: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedGalleryIndex, activeGallery.length]);
   const selectedGalleryItem = selectedGalleryIndex === null ? null : activeGallery[selectedGalleryIndex] || null;
+  const deleteSelectedGalleryItem = async () => {
+    if (!canManageGallery || !selectedGalleryItem || galleryDeleting) return;
+    const confirmed = window.confirm('¿Borrar esta eQSL solamente de tu galería pública? La tarjeta seguirá en tu buzón de recibidas.');
+    if (!confirmed) return;
+    const identityToken = String(localStorage.getItem('community_chat_identity_token') || '').trim();
+    if (!identityToken) { setGalleryDeleteError('No se pudo verificar tu identidad para borrar de la galería.'); return; }
+    setGalleryDeleting(true);
+    setGalleryDeleteError('');
+    try {
+      const response = await fetch('/api/eqsl-inbox', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete-gallery', token: identityToken, callsign: displayCallsign, id: selectedGalleryItem.sourceShareId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || 'No se pudo borrar la eQSL de la galería.');
+      setOverview(current => current ? { ...current, gallery: current.gallery.filter(item => item.sourceShareId !== selectedGalleryItem.sourceShareId) } : current);
+      setSelectedGalleryIndex(null);
+    } catch (error) {
+      setGalleryDeleteError(error instanceof Error ? error.message : 'No se pudo borrar la eQSL de la galería.');
+    } finally { setGalleryDeleting(false); }
+  };
 
   const flag = flagForCallsign(displayCallsign, undefined, is11m);
   const country = countryForCallsign(displayCallsign, undefined, is11m) || 'País no identificado';
@@ -482,7 +507,8 @@ export const UserPublicProfile: React.FC = () => {
         <div className='flex min-h-0 flex-1 items-center justify-center bg-slate-950 p-2 sm:p-4'>
           {selectedGalleryItem.card.imageDataUrl ? <img src={selectedGalleryItem.card.imageDataUrl} alt={'eQSL recibida de ' + selectedGalleryItem.senderCallsign} className='max-h-[72dvh] max-w-full rounded-lg object-contain' /> : <div className='w-full rounded-xl bg-slate-800 p-8 text-center'><p className='text-lg font-bold'>{selectedGalleryItem.card.from || selectedGalleryItem.senderCallsign} → {selectedGalleryItem.card.to || displayCallsign}</p><p className='mt-3'>{selectedGalleryItem.card.date || ''}</p><p className='text-sm text-slate-300'>{selectedGalleryItem.card.band || ''} · {selectedGalleryItem.card.mode || ''} · {selectedGalleryItem.card.frequency || ''}</p></div>}
         </div>
-        <footer className='flex items-center justify-between gap-3 border-t border-slate-700 p-3'><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index - 1 + activeGallery.length) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>← Anterior</button><div className='min-w-0 text-center text-xs text-slate-300'>{selectedGalleryItem.card.date || ''} · {selectedGalleryItem.card.band || ''} · {selectedGalleryItem.card.mode || ''}</div><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index + 1) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>Siguiente →</button></footer>
+        <footer className='flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 p-3'><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index - 1 + activeGallery.length) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>← Anterior</button><div className='min-w-0 text-center text-xs text-slate-300'>{selectedGalleryItem.card.date || ''} · {selectedGalleryItem.card.band || ''} · {selectedGalleryItem.card.mode || ''}</div><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index + 1) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>Siguiente →</button></footer>
+        {canManageGallery && <div className='border-t border-slate-700 p-3'><button type='button' disabled={galleryDeleting} onClick={() => void deleteSelectedGalleryItem()} className='mx-auto flex items-center justify-center gap-2 rounded-lg border border-rose-500/60 bg-rose-950/50 px-4 py-2.5 text-sm font-bold text-rose-200 hover:bg-rose-900 disabled:opacity-50'><Trash2 className='h-4 w-4' />{galleryDeleting ? 'Borrando…' : 'Borrar solo de la galería'}</button>{galleryDeleteError && <p role='alert' className='mt-2 text-center text-xs text-rose-300'>{galleryDeleteError}</p>}</div>}
       </section>
     </div>}
     {activeType === 'ham' && mapOpen && isValidMaidenheadLocator(profile.grid) && <GridStationsMap callsign={displayCallsign} grid={profile.grid} autoOpenShare={autoShare} onAutoShareConsumed={() => setAutoShare(false)} onClose={() => { setMapOpen(false); setAutoShare(false); }} />}
