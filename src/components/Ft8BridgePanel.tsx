@@ -151,7 +151,7 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
       return;
     }
     if (!isWindowsDevice) {
-      setStatus('FT8 Bridge solo funciona en una PC con Windows. Abrí LogBook desde esa computadora para completar la vinculación automática.');
+      setStatus('FT8 Bridge solo funciona en una PC con Windows. Abrí LogBook desde esa computadora para completar la vinculación.');
       return;
     }
     const handoffUrl = `logbookft8bridge://pair?code=${encodeURIComponent(pairCode)}`;
@@ -168,10 +168,16 @@ export const Ft8BridgePanel: React.FC<Ft8BridgePanelProps> = ({ onImportQsos }) 
           <RadioTower className="h-5 w-5 text-cyan-700" aria-hidden="true" />
           <div>
             <h2 id="ft8-bridge-title" className="font-bold text-slate-900">LogBook FT8 Bridge</h2>
-            <p className="text-xs text-slate-600">Vincula el programa Windows y recibe automáticamente sus QSOs.</p>
+            <p className="text-xs text-slate-600">Abre el programa Windows y mantiene activa la recepción UDP y la sincronización de QSOs.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {isWindowsDevice && (
+            <a href="logbookft8bridge://open" onClick={() => setStatus('Solicitando la apertura de FT8 Bridge. Si Windows lo pregunta, autorizá abrir LogBook FT8 Bridge. Si ya está abierto, continuará escuchando UDP y sincronizando.')}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-emerald-400 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900">
+              <RadioTower className="h-4 w-4" /> Abrir / reactivar FT8 Bridge
+            </a>
+          )}
           <button type="button" onClick={() => void createPairCode()} disabled={busy || pullBusy}
             className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-700 disabled:opacity-50">
             <Link2 className="h-4 w-4" /> Generar código de vinculación
