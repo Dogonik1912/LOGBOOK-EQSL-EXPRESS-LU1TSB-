@@ -397,6 +397,17 @@ export const UserPublicProfile: React.FC = () => {
     localStorage.setItem('community_chat_active_room',next);
     window.dispatchEvent(new CustomEvent('community-room-changed',{detail:{room:next}}));
   };
+  const galleryLengthForKeyboard = (overview?.gallery || []).filter(item => item.stationType === activeType).length;
+  useEffect(() => {
+    if (selectedGalleryIndex === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedGalleryIndex(null);
+      if (galleryLengthForKeyboard > 0 && event.key === 'ArrowRight') setSelectedGalleryIndex(index => index === null ? null : (index + 1) % galleryLengthForKeyboard);
+      if (galleryLengthForKeyboard > 0 && event.key === 'ArrowLeft') setSelectedGalleryIndex(index => index === null ? null : (index - 1 + galleryLengthForKeyboard) % galleryLengthForKeyboard);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedGalleryIndex, galleryLengthForKeyboard]);
   if (!profile) return null;
   const visibleIdentities = overview?.identities?.length ? overview.identities : [{ callsign: profile.callsign, identity_type: is11MeterStationIdentifier(profile.callsign) ? '11m' as const : 'ham' as const }];
   const activeIdentity = visibleIdentities.find(item => item.identity_type === activeType) || visibleIdentities[0];
@@ -415,16 +426,6 @@ export const UserPublicProfile: React.FC = () => {
   }
   const destinations = Array.from(destinationMap.values()).sort((a, b) => a.country.localeCompare(b.country));
   const activeGallery = (overview?.gallery || []).filter(item => item.stationType === (is11m ? '11m' : 'ham'));
-  useEffect(() => {
-    if (selectedGalleryIndex === null) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedGalleryIndex(null);
-      if (event.key === 'ArrowRight') setSelectedGalleryIndex(index => index === null ? null : (index + 1) % activeGallery.length);
-      if (event.key === 'ArrowLeft') setSelectedGalleryIndex(index => index === null ? null : (index - 1 + activeGallery.length) % activeGallery.length);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedGalleryIndex, activeGallery.length]);
   const selectedGalleryItem = selectedGalleryIndex === null ? null : activeGallery[selectedGalleryIndex] || null;
   const deleteSelectedGalleryItem = async () => {
     if (!canManageGallery || !selectedGalleryItem || galleryDeleting) return;
