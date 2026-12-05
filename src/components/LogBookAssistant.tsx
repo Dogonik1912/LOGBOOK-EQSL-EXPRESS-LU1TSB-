@@ -298,7 +298,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     const source = messages.slice(-12).map(item => item.text).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
     const asksDeleteQso = /\\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\\b/.test(source)
       && /\\b(qso|contacto|registro)\\b/.test(source);
-    const destinations = [
+    const destinations: Array<{ keys: string[]; labels: string[]; parentLabels?: string[] }> = [
       ...(asksDeleteQso ? [{ keys: ['qso', 'contacto', 'libro de guardia', 'archivo de log'], labels: ['archivo de log'], parentLabels: ['libro de guardia'] }] : []),
       { keys: ['eqsl', 'tarjeta electronica', 'tarjetas'], labels: ['eqsl', 'bandeja eqsl'] },
       { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto', 'qso'], labels: ['libro de guardia', 'nuevo qso'] },
