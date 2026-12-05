@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (action === "sync") {
+  if (action === "sync" || action === "heartbeat") {
     const auth = req.headers.get("authorization") ?? "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
     if (token.length < 40) return json({ ok: false, error: "missing_device_token" }, 401);
@@ -187,6 +187,14 @@ Deno.serve(async (req: Request) => {
     const { data: device, error: deviceError } = await db.from("ft8_bridge_devices")
       .select("id,callsign").eq("token_hash", tokenHash).is("revoked_at", null).maybeSingle();
     if (deviceError || !device) return json({ ok: false, error: "device_not_authorized" }, 401);
+
+    if (action === "heartbeat") {
+      const lastSeenAt = new Date().toISOString();
+      const { error: heartbeatError } = await db.from("ft8_bridge_devices")
+        .update({ last_seen_at: lastSeenAt }).eq("id", device.id);
+      if (heartbeatError) return json({ ok: false, error: "heartbeat_update_failed" }, 500);
+      return json({ ok: true, lastSeenAt });
+    }
 
     if (!Array.isArray(body.records) || body.records.length < 1 || body.records.length > 100) {
       return json({ ok: false, error: "records_must_contain_1_to_100_qsos" }, 400);
