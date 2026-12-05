@@ -717,7 +717,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         setError('El servidor recibió el registro, pero todavía no confirmó el vínculo. La identidad local quedó conservada; volvé a pulsar Validar para completar sin generar otro dispositivo.');
         return;
       }
-      await persistIdentity(clean, token, true);
+      await persistIdentity(clean, token);
       try { localStorage.removeItem('logbook_recovery_pending_token'); } catch { /* Identity backups already contain the confirmed token. */ }
       window.dispatchEvent(new Event('user-profile-updated'));
       setCallsign(clean);
