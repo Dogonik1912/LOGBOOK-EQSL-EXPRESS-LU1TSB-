@@ -293,40 +293,66 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const navigateToRelevantSection = () => {
-    const context = [...messages].reverse().find(item => item.role === 'user')?.text || '';
-    const latestAnswer = [...messages].reverse().find(item => item.role === 'assistant')?.text || '';
-    const source = (context + ' ' + latestAnswer).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    // Conservamos el objetivo inicial: los mensajes de ayuda («ya hice este paso»,
+    // «necesito ayuda») no deben borrar el tema que originó la guía.
+    const source = messages.map(item => item.text).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const asksDeleteQso = /\\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\\b/.test(source)
+      && /\\b(qso|contacto|registro)\\b/.test(source);
     const destinations = [
-      { keys: ['eqsl', 'tarjeta electronica', 'tarjetas'], labels: ['eqsl'] },
-      { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto'], labels: ['nuevo qso', 'libro de guardia'] },
+      ...(asksDeleteQso ? [{ keys: ['qso', 'contacto', 'libro de guardia', 'archivo de log'], labels: ['archivo de log'], parentLabels: ['libro de guardia'] }] : []),
+      { keys: ['eqsl', 'tarjeta electronica', 'tarjetas'], labels: ['eqsl', 'bandeja eqsl'] },
+      { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto', 'qso'], labels: ['libro de guardia', 'nuevo qso'] },
       { keys: ['lb comunicacion', 'comunicacion', 'ptt', 'sala de voz', 'microfono'], labels: ['lb comunicacion', 'comunicacion'] },
       { keys: ['eventos', 'concursos'], labels: ['eventos', 'concursos'] },
-      { keys: ['distancia', 'grid locator', 'maidenhead'], labels: ['distancia'] },
+      { keys: ['distancia', 'grid locator', 'maidenhead'], labels: ['calculador de distancia', 'distancia'] },
       { keys: ['morse'], labels: ['morse'] },
       { keys: ['sdr'], labels: ['sdr'] },
       { keys: ['propagacion', 'spots', 'dx'], labels: ['propagacion', 'spots'] },
       { keys: ['patente', 'patentes'], labels: ['patentes'] },
       { keys: ['directorio', 'buscar usuario', 'perfil'], labels: ['directorio', 'usuarios'] },
-      { keys: ['chat comunitario', 'chat', 'mensaje privado'], labels: ['chat', 'mensajes'] },
-      { keys: ['ft8 bridge', 'ft8'], labels: ['nuevo qso', 'ft8 bridge'] },
+      { keys: ['chat comunitario', 'chat', 'mensaje privado'], labels: ['chat comunitario', 'chat', 'mensajes privados'] },
+      { keys: ['ft8 bridge', 'ft8'], labels: ['logbook ft8 bridge', 'ft8 bridge'] },
     ];
     const destination = destinations.find(item => item.keys.some(key => source.includes(key)));
     if (!destination) {
-      setNotice('No pude identificar con seguridad el apartado exacto. Decime qué función querés abrir y Mónica te orientará.');
+      setNotice('Quiero llevarte al lugar correcto. Decime qué querés hacer y voy a conservar esa consulta durante toda la guía.');
       return;
     }
-    const controls = Array.from(document.querySelectorAll<HTMLElement>('.lb-main-section-toggle'));
-    const target = controls.find(control => {
-      const label = (control.innerText || control.getAttribute('aria-label') || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-      return destination.labels.some(name => label.includes(name));
-    });
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const findControl = (labels: string[]) => Array.from(document.querySelectorAll<HTMLElement>('button[aria-expanded]'))
+      .find(control => {
+        const label = normalize((control.innerText || control.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim());
+        return labels.some(name => label.includes(name));
+      });
+    const openControl = (control: HTMLElement) => {
+      if (control.getAttribute('aria-expanded') !== 'true') control.click();
+      control.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    if (destination.parentLabels?.length) {
+      const parent = findControl(destination.parentLabels);
+      if (!parent) {
+        setNotice('Identifiqué que necesitás el Archivo de log, pero no pude localizar su acceso en esta pantalla. Mónica puede seguir guiándote sin hacerte empezar de nuevo.');
+        return;
+      }
+      openControl(parent);
+      window.setTimeout(() => {
+        const target = findControl(destination.labels);
+        if (!target) {
+          setNotice('Abrí el Libro de Guardia. No pude desplegar automáticamente el Archivo de log; te indico cómo encontrarlo.');
+          return;
+        }
+        openControl(target);
+        setNotice('Te llevé al Archivo de log. Allí podrás buscar el QSO y usar la acción para eliminar ese contacto.');
+      }, 250);
+      return;
+    }
+    const target = findControl(destination.labels);
     if (!target) {
-      setNotice('No encontré ese apartado en la pantalla actual. Mónica puede seguir guiándote con las indicaciones.');
+      setNotice('No pude localizar ese apartado en esta pantalla. No voy a inventar un acceso: seguí la guía y te indicaré dónde encontrarlo.');
       return;
     }
-    target.click();
-    window.setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-    setNotice('Te llevé al apartado correspondiente. Seguí el paso que indicó Mónica.');
+    openControl(target);
+    setNotice('Te llevé al apartado correspondiente. Seguimos desde ahí, un paso por vez.');
   };
 
   const sendText = async (value: string, fromTranscription = false, forceGuided = false) => {
@@ -367,7 +393,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, history: messages.slice(-4).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, history: messages.slice(-12).map(item => ({ role: item.role, text: item.text })), learnedContext: learnedContext.slice(0, 1800) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
