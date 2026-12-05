@@ -558,7 +558,7 @@ export const PrivateMessages: React.FC = () => {
           ]}
           purpose="Te permite conversar, intercambiar información, coordinar contactos y comunicarte con operadores de otros países sin que el idioma sea una barrera."
         />
-        <button type="button" onClick={() => setIsOpen((value) => !value)} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={isOpen}>
+        <button type="button" onClick={() => { const next = !isOpen; setIsOpen(next); window.dispatchEvent(new CustomEvent("private-messages-layout", { detail: { open: next } })); }} className="lb-main-section-toggle flex min-h-[56px] min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={isOpen}>
           <span className="lb-main-section-icon relative"><MessageCircle />
             {(unreadTotal > 0 || deviceSyncNotifications.length > 0) && <span className="lb-counter-badge absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-violet-950 px-1 text-[10px] font-black">{unreadTotal + deviceSyncNotifications.length > 99 ? '99+' : unreadTotal + deviceSyncNotifications.length}</span>}
           </span><span className="lb-main-section-title">MENSAJES PRIVADOS</span>
