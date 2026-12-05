@@ -272,6 +272,8 @@ export const UserPublicProfile: React.FC = () => {
   const [autoShare, setAutoShare] = useState(false);
   const [overview, setOverview] = useState<PublicProfileOverview | null>(null);
   const [activeType, setActiveType] = useState<'ham' | '11m'>('ham');
+  const [selectedGalleryIndex, setSelectedGalleryIndex] = useState<number | null>(null);
+  const galleryTouchStartX = React.useRef<number | null>(null);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const [isDogonOwner, setIsDogonOwner] = useState(false);
   useEffect(() => {
@@ -281,6 +283,7 @@ export const UserPublicProfile: React.FC = () => {
       setMapOpen(false);
       setAutoShare(false);
       setOverview(null);
+      setSelectedGalleryIndex(null);
       setActiveType(is11MeterStationIdentifier(callsign) ? '11m' : 'ham');
       setProfile({ callsign, photo: '', qraOperator: '', grid: '', location: '', elevation: null, loading: true });
     };
@@ -408,6 +411,17 @@ export const UserPublicProfile: React.FC = () => {
   }
   const destinations = Array.from(destinationMap.values()).sort((a, b) => a.country.localeCompare(b.country));
   const activeGallery = (overview?.gallery || []).filter(item => item.stationType === (is11m ? '11m' : 'ham'));
+  useEffect(() => {
+    if (selectedGalleryIndex === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedGalleryIndex(null);
+      if (event.key === 'ArrowRight') setSelectedGalleryIndex(index => index === null ? null : (index + 1) % activeGallery.length);
+      if (event.key === 'ArrowLeft') setSelectedGalleryIndex(index => index === null ? null : (index - 1 + activeGallery.length) % activeGallery.length);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedGalleryIndex, activeGallery.length]);
+  const selectedGalleryItem = selectedGalleryIndex === null ? null : activeGallery[selectedGalleryIndex] || null;
 
   const flag = flagForCallsign(displayCallsign, undefined, is11m);
   const country = countryForCallsign(displayCallsign, undefined, is11m) || 'País no identificado';
@@ -441,14 +455,14 @@ export const UserPublicProfile: React.FC = () => {
         </div>
       </section>}
       {overview && <section className='mt-4 rounded-xl border border-slate-700 bg-slate-950 p-3'>
-        <div className='flex items-center justify-between gap-2'><h5 className='text-sm font-black uppercase tracking-wide text-sky-200'>Galería de eQSL recibidas</h5><span className='rounded-full bg-slate-800 px-2 py-1 text-xs tabular-nums'>{activeGallery.length}</span></div>
-        <p className='mt-1 text-[11px] text-slate-400'>Se conserva la primera tarjeta recibida de cada estación.</p>
+        <div className='flex items-center justify-between gap-2'><h5 className='text-sm font-black uppercase tracking-wide text-sky-200'>Galería de eQSL recibidas</h5><span className='rounded-full bg-slate-800 px-2 py-1 text-xs font-bold tabular-nums'>{activeGallery.length} recibidas</span></div>
+        <p className='mt-1 text-[11px] text-slate-400'>Colección completa · Tocá una tarjeta para ampliarla y deslizar entre las recibidas.</p>
         {activeGallery.length ? <div className='mt-3 grid grid-cols-2 gap-2'>
-          {activeGallery.map(item => <article key={item.senderCallsign} className='min-w-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-900 p-2'>
+          {activeGallery.map((item, index) => <button type='button' key={item.receivedAt + ':' + item.senderCallsign + ':' + (item.card.date || '') + ':' + index} onClick={() => setSelectedGalleryIndex(index)} className='min-w-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-900 p-2 text-left transition hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400'>
             <strong className='block truncate text-center font-mono text-sm'>{item.senderCallsign}</strong>
             {item.card.imageDataUrl ? <img src={item.card.imageDataUrl} alt={'eQSL recibida de ' + item.senderCallsign} loading='lazy' className='mt-2 h-28 w-full rounded bg-white object-contain' /> : <div className='mt-2 flex h-28 flex-col items-center justify-center rounded bg-slate-800 text-center text-xs text-slate-300'><span>{item.card.date || ''}</span><span>{item.card.band || ''} · {item.card.mode || ''}</span></div>}
             <p className='mt-1 text-center text-[10px] text-slate-400'>{item.card.date || ''} · {item.card.band || ''}</p>
-          </article>)}
+          </button>)}
         </div> : <p className='mt-3 text-xs text-slate-400'>Todavía no hay eQSL recibidas en esta modalidad.</p>}
       </section>}
       <div className='mt-5 space-y-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm'>
@@ -462,6 +476,15 @@ export const UserPublicProfile: React.FC = () => {
       <button type='button' disabled={displayCallsign === (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase()} onClick={() => { const target = displayCallsign; setProfile(null); window.dispatchEvent(new CustomEvent('open-private-message', { detail: { callsign: target } })); }} className='mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3 font-bold text-white hover:bg-sky-600 disabled:opacity-40'><MessageCircle className='h-4 w-4' />Enviar mensaje privado</button>
       <button type='button' onClick={() => setProfile(null)} className='mt-2 w-full rounded-xl border border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-200'>Cerrar</button>
     </section>
+    {selectedGalleryItem && selectedGalleryIndex !== null && <div className='fixed inset-0 z-[12000] flex items-center justify-center bg-slate-950/95 p-3 sm:p-6' role='dialog' aria-modal='true' aria-label='Visor de eQSL recibidas' onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedGalleryIndex(null); }} onTouchStart={(event) => { galleryTouchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const start = galleryTouchStartX.current; galleryTouchStartX.current = null; if (start === null) return; const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (Math.abs(delta) > 45) setSelectedGalleryIndex(index => index === null ? null : (index + (delta < 0 ? 1 : -1) + activeGallery.length) % activeGallery.length); }}>
+      <section className='flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-sky-400/50 bg-slate-900 text-white shadow-2xl'>
+        <header className='flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3'><div className='min-w-0'><h4 className='font-black'>eQSL recibida de {selectedGalleryItem.senderCallsign}</h4><p className='text-xs text-slate-400'>{selectedGalleryIndex + 1} de {activeGallery.length}</p></div><button type='button' onClick={() => setSelectedGalleryIndex(null)} className='rounded-lg p-2 text-slate-200 hover:bg-slate-800' aria-label='Cerrar visor'><X className='h-5 w-5' /></button></header>
+        <div className='flex min-h-0 flex-1 items-center justify-center bg-slate-950 p-2 sm:p-4'>
+          {selectedGalleryItem.card.imageDataUrl ? <img src={selectedGalleryItem.card.imageDataUrl} alt={'eQSL recibida de ' + selectedGalleryItem.senderCallsign} className='max-h-[72dvh] max-w-full rounded-lg object-contain' /> : <div className='w-full rounded-xl bg-slate-800 p-8 text-center'><p className='text-lg font-bold'>{selectedGalleryItem.card.from || selectedGalleryItem.senderCallsign} → {selectedGalleryItem.card.to || displayCallsign}</p><p className='mt-3'>{selectedGalleryItem.card.date || ''}</p><p className='text-sm text-slate-300'>{selectedGalleryItem.card.band || ''} · {selectedGalleryItem.card.mode || ''} · {selectedGalleryItem.card.frequency || ''}</p></div>}
+        </div>
+        <footer className='flex items-center justify-between gap-3 border-t border-slate-700 p-3'><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index - 1 + activeGallery.length) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>← Anterior</button><div className='min-w-0 text-center text-xs text-slate-300'>{selectedGalleryItem.card.date || ''} · {selectedGalleryItem.card.band || ''} · {selectedGalleryItem.card.mode || ''}</div><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index + 1) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>Siguiente →</button></footer>
+      </section>
+    </div>}
     {activeType === 'ham' && mapOpen && isValidMaidenheadLocator(profile.grid) && <GridStationsMap callsign={displayCallsign} grid={profile.grid} autoOpenShare={autoShare} onAutoShareConsumed={() => setAutoShare(false)} onClose={() => { setMapOpen(false); setAutoShare(false); }} />}
   </div>;
 };

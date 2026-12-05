@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { archiveReceivedCard, readInboxExact } from '../lib/eqsl-inbox-handler.js';
 
 const json = (res, status, body) => res.status(status).json(body);
 const recentLookups = new Map();
@@ -81,13 +82,35 @@ async function handlePublicProfile(req, res) {
     } else if (identity?.identity_type) identities = [{ callsign: requested, identity_type: identity.identity_type }];
     const aliases = identities.map(item => item.callsign);
     const typeByCall = new Map(identities.map(item => [item.callsign, item.identity_type]));
-    const [historyResult, spotsOwnResult, spotsRemoteResult, galleryResult] = await Promise.all([
+    // Recuperar tarjetas históricas del buzón y archivarlas de forma idempotente.
+    const inboxCfg = { admin, storage: admin.storage.from('eqsl-private') };
+    for (const alias of aliases) {
+      const expectedType = stationType(alias);
+      if (!expectedType) continue;
+      const inboxItems = await readInboxExact(alias, inboxCfg);
+      for (const item of inboxItems) {
+        const senderStation = clean(item?.from, 40).toUpperCase();
+        if (!item?.id || !senderStation) continue;
+        try { await archiveReceivedCard(item.id, alias, senderStation, expectedType, inboxCfg); }
+        catch (archiveError) { console.warn('[public-profile] No se pudo recuperar una eQSL histórica:', archiveError?.message || archiveError); }
+      }
+    }
+    const [historyResult, spotsOwnResult, spotsRemoteResult] = await Promise.all([
       admin.from('community_profile_contacts').select('owner_callsign,qso_key,remote_callsign,station_type,country_name,division,band,qso_date,qso_time').in('owner_callsign', aliases).limit(5000),
       admin.from('live_qso_spots').select('spot_key,callsign,station_callsign,qso_date,qso_time,band,frequency,mode,country').in('station_callsign', aliases).limit(5000),
       admin.from('live_qso_spots').select('spot_key,callsign,station_callsign,qso_date,qso_time,band,frequency,mode,country').in('callsign', aliases).limit(5000),
-      admin.from('community_profile_eqsl_gallery').select('recipient_callsign,sender_callsign,station_type,card,received_at').in('recipient_callsign', aliases).order('received_at', { ascending: true }).limit(30),
     ]);
-    for (const result of [historyResult, spotsOwnResult, spotsRemoteResult, galleryResult]) if (result.error) throw result.error;
+    for (const result of [historyResult, spotsOwnResult, spotsRemoteResult]) if (result.error) throw result.error;
+    const galleryRows = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await admin.from('community_profile_eqsl_gallery')
+        .select('recipient_callsign,sender_callsign,station_type,card,received_at')
+        .in('recipient_callsign', aliases).order('received_at', { ascending: false }).range(offset, offset + 999);
+      if (error) throw error;
+      const page = Array.isArray(data) ? data : [];
+      galleryRows.push(...page);
+      if (page.length < 1000) break;
+    }
     const contacts = new Map();
     for (const row of historyResult.data || []) {
       const owner = String(row.owner_callsign || '').trim().toUpperCase();
@@ -111,7 +134,7 @@ async function handlePublicProfile(req, res) {
     };
     for (const spot of spotsOwnResult.data || []) addSpot(spot, spot.station_callsign, spot.callsign);
     for (const spot of spotsRemoteResult.data || []) addSpot(spot, spot.callsign, spot.station_callsign);
-    return json(res, 200, { identities, contacts: Array.from(contacts.values()), gallery: (galleryResult.data || []).map(item => ({
+    return json(res, 200, { identities, contacts: Array.from(contacts.values()), gallery: galleryRows.map(item => ({
       senderCallsign: item.sender_callsign, stationType: item.station_type, receivedAt: item.received_at, card: item.card,
     })) });
   } catch (error) {
