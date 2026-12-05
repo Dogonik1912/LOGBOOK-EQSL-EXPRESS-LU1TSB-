@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibility);
     void checkPublishedAssets();
-    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 60 * 1000);
+    const publishedAssetCheckInterval = window.setInterval(() => void checkPublishedAssets(), 10 * 60 * 1000);
     navigator.serviceWorker.ready.then((readyRegistration) => {
       if (disposed) return;
       registration = readyRegistration;
