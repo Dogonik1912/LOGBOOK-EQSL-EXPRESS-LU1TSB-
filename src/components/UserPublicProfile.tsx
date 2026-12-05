@@ -292,51 +292,78 @@ export const UserPublicProfile: React.FC = () => {
     let active = true;
     const callsign = profile.callsign;
     const load = async () => {
-      let photo = ''; let qraOperator = ''; let grid = '';
-      if (supabase) {
-        // Una única consulta pública devuelve los mismos campos para cualquier
-        // SD/indicativo registrado, sin depender de que sea LU1TSB ni del RLS
-        // de lectura directa de las tablas internas.
-        const { data, error } = await supabase.rpc('community_public_profile_details', { p_callsigns: [callsign] });
-        if (error) {
-          console.warn('[LogBook] No se pudieron cargar los datos públicos del perfil:', error.message);
-        } else if (Array.isArray(data)) {
-          const details = data.find((row: any) => String(row.callsign || '').trim().toUpperCase() === callsign);
-          if (details) {
-            photo = String(details.photo_data_url || '');
-            qraOperator = String(details.qra_operator || '').trim();
-            grid = String(details.grid_locator || '').trim().toUpperCase();
+      // Las consultas de identidad y estadísticas no dependen entre sí:
+      // ejecutarlas juntas evita sumar sus tiempos de espera.
+      const detailsPromise = (async () => {
+        if (!supabase) return null;
+        try {
+          const { data, error } = await supabase.rpc('community_public_profile_details', { p_callsigns: [callsign] });
+          if (error) {
+            console.warn('[LogBook] No se pudieron cargar los datos públicos del perfil:', error.message);
+            return null;
           }
+          if (!Array.isArray(data)) return null;
+          return data.find((row: any) => String(row.callsign || '').trim().toUpperCase() === callsign) || null;
+        } catch (error) {
+          console.warn('[LogBook] Falló la consulta de datos públicos del perfil:', error);
+          return null;
         }
-      }
-      let loadedOverview: PublicProfileOverview | null = null;
-      try {
-        const response = await fetch('/api/directory?action=public-profile&callsign=' + encodeURIComponent(callsign), { cache: 'no-store' });
-        if (response.ok) loadedOverview = await response.json() as PublicProfileOverview;
-      } catch { /* El perfil básico sigue disponible si fallan las estadísticas públicas. */ }
+      })();
+      const overviewPromise = (async (): Promise<PublicProfileOverview | null> => {
+        try {
+          // Se respeta la caché pública de 60 s configurada por el servidor.
+          const response = await fetch('/api/directory?action=public-profile&callsign=' + encodeURIComponent(callsign));
+          if (response.ok) return await response.json() as PublicProfileOverview;
+        } catch {
+          // La ficha básica sigue disponible si falla la consulta de estadísticas.
+        }
+        return null;
+      })();
+
+      const [details, loadedOverview] = await Promise.all([detailsPromise, overviewPromise]);
+      if (!active) return;
+
+      const photo = String(details?.photo_data_url || '');
+      const qraOperator = String(details?.qra_operator || '').trim();
+      const grid = String(details?.grid_locator || '').trim().toUpperCase();
       const point = maidenheadCenter(grid);
-      let elevation: number | null = null;
-      let location = '';
+
+      setOverview(loadedOverview);
+      if (loadedOverview?.identities?.length) {
+        const requested = loadedOverview.identities.find(item => item.callsign === callsign);
+        setActiveType(requested?.identity_type || loadedOverview.identities[0].identity_type);
+      }
+
+      // La ficha principal queda visible sin esperar geocodificación ni altitud.
+      setProfile({ callsign, photo, qraOperator, grid, location: '', elevation: null, loading: false });
+
+      // Estos datos complementarios se calculan después y actualizan solo
+      // la ficha que sigue abierta, sin bloquear su presentación.
       if (point) {
-        const [place] = await Promise.all([
+        void Promise.all([
           localityForGrid(grid, point),
-          (async () => {
+          (async (): Promise<number | null> => {
             try {
               const url = 'https://api.open-meteo.com/v1/elevation?latitude=' + point.latitude.toFixed(5) + '&longitude=' + point.longitude.toFixed(5);
               const response = await fetch(url);
-              if (response.ok) { const result = await response.json(); const value = Number(result?.elevation?.[0]); if (Number.isFinite(value)) elevation = Math.round(value); }
-            } catch { /* La ficha sigue disponible aunque falle el servicio de elevación. */ }
+              if (response.ok) {
+                const result = await response.json();
+                const value = Number(result?.elevation?.[0]);
+                if (Number.isFinite(value)) return Math.round(value);
+              }
+            } catch {
+              // La ficha permanece disponible aunque falle el servicio de elevación.
+            }
+            return null;
           })(),
-        ]);
-        location = place;
-      }
-      if (active) {
-        setOverview(loadedOverview);
-        if (loadedOverview?.identities?.length) {
-          const requested = loadedOverview.identities.find(item => item.callsign === callsign);
-          setActiveType(requested?.identity_type || loadedOverview.identities[0].identity_type);
-        }
-        setProfile({ callsign, photo, qraOperator, grid, location, elevation, loading: false });
+        ]).then(([location, elevation]) => {
+          if (!active) return;
+          setProfile(current => current?.callsign === callsign
+            ? { ...current, location, elevation }
+            : current);
+        }).catch(() => {
+          // Los datos principales ya están visibles; un fallo secundario no los afecta.
+        });
       }
     };
     void load();
