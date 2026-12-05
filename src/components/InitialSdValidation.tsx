@@ -675,7 +675,7 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
       // If the browser cannot retain it, no registration is created and no recovery
       // code will be needed just because storage failed on the first attempt.
       try {
-        await persistIdentity(clean, token, true);
+        await persistIdentity(clean, token);
         const localCheck = await loadIdentityBackup();
         const cookieCheck = readIdentityCookie();
         const localStorageCheck = localStorage.getItem('community_chat_identity_token') === token;
