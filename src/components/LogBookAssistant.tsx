@@ -295,7 +295,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   const navigateToRelevantSection = () => {
     // Conservamos el objetivo inicial: los mensajes de ayuda («ya hice este paso»,
     // «necesito ayuda») no deben borrar el tema que originó la guía.
-    const source = messages.map(item => item.text).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const source = messages.slice(-12).map(item => item.text).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
     const asksDeleteQso = /\\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\\b/.test(source)
       && /\\b(qso|contacto|registro)\\b/.test(source);
     const destinations = [
