@@ -491,10 +491,12 @@ export const CommunityChat: React.FC = () => {
 
     return () => {
       active = false;
-      // No publicar una lista vacía al desmontar/recrear el efecto: eso borraba
-      // momentáneamente el contador compartido aunque los demás usuarios siguieran conectados.
-      void channel.untrack().finally(() => {
-        void client.removeChannel(channel);
+      // Retirar el canal inmediatamente. Esperar a untrack() antes de removeChannel()
+      // dejaba el topic registrado durante la transición de identidad/sala y podía
+      // provocar intentos de añadir callbacks sobre un canal que ya estaba suscrito.
+      // removeChannel() realiza la baja y libera el topic en una sola operación.
+      void client.removeChannel(channel).catch((removeError) => {
+        console.warn('[LogBook presencia global] No se pudo retirar el canal:', removeError);
       });
     };
   }, [activeCallsign, callsign, identityToken, activeRoom]);
