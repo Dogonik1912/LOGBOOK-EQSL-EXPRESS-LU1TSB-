@@ -15,7 +15,7 @@ export interface QSO {
   rstSent: string;       // e.g. "59", "599", "-05"
   rstRcvd: string;       // e.g. "59", "599", "+02"
   email: string;         // Email del corresponsal (se completa al elegir MAIL)
-  eqslDeliveryMethod?: 'email' | 'whatsapp' | 'telegram' | 'tiktok'; // Vía elegida para la eQSL de este QSO
+  eqslDeliveryMethod?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post'; // Vía elegida para la eQSL de este QSO
   whatsapp?: string;     // WhatsApp / Teléfono (dígitos limpios para wa.me)
   whatsappRaw?: string;  // Formato original (ej. 0054 9 388...)
   whatsappUsername?: string; // Alias de WhatsApp cuando esté disponible
