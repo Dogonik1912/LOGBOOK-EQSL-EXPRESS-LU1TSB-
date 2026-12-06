@@ -250,7 +250,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       station: {
         callsign: identity,
         sd: getSavedCbStationCallsign() || (is11MeterStationIdentifier(identity) ? identity : ''),
-        name: '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
+        name: contestMode ? String((contestConfig.customFields.find((field) => /nombre/i.test(field.label)) ? customQsoValues[contestConfig.customFields.find((field) => /nombre/i.test(field.label))!.id] : '') || '').trim() : '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
       },
       qsoDefaults: { band, frequency, mode, timeMode },
       bandMode: 'SINGLE', selectedBands: [band],
