@@ -833,8 +833,10 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
             <button
               type="button"
               onClick={handleSendEmail}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+              className={`inline-flex items-center gap-1.5 px-4 py-2 text-white text-xs font-extrabold rounded-lg shadow-sm transition-colors cursor-pointer ${purpose === 'send' ? 'bg-emerald-600 hover:bg-emerald-500 animate-pulse ring-2 ring-amber-300 ring-offset-2 ring-offset-slate-900' : 'bg-sky-600 hover:bg-sky-500'}`}
+              title={purpose === 'send' ? 'Enviar esta eQSL al correo guardado en el QSO' : 'Enviar por Email'}
             >
+              {purpose === 'send' && <span aria-hidden="true" className="inline-block animate-bounce text-base">👉</span>}
               <Mail className="w-4 h-4" />
               {purpose === 'send' ? 'ENVIAR eQSL AL CORREO' : 'Enviar por Email'}
             </button>
