@@ -736,6 +736,8 @@ function MainApp() {
       frequency: qso.frequency,
       mode: qso.mode,
       rst: qso.rstSent || '59',
+      rstSent: qso.rstSent || '59',
+      rstRcvd: qso.rstRcvd || '59',
       email: qso.email || '',
     });
     setIsSendEQSLModalOpen(true);
