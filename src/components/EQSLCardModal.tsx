@@ -150,9 +150,17 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   const myCallsign = getUserCallsign();
   // Distinguir los QSOs de banda ciudadana para mostrar la señal de estación CB.
   const isCBQSO = /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso?.band || ''));
-  const cardSenderCallsign = isCBQSO
-    ? (qso?.stationCallsign || localStorage.getItem('cb_station_callsign') || '11 METROS')
-    : (qso?.stationCallsign || myCallsign);
+  const isValidHamCallsign = (value: string) => /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\\/[A-Z0-9]{1,5})?$/.test(value.trim().toUpperCase());
+  const isValidCBCallsign = (value: string) => /^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/.test(value.trim().toUpperCase());
+  // Un QSO histórico puede pertenecer a otra identidad que la activa ahora.
+  // Elegir siempre una señal propia válida del mismo tipo de banda que el contacto.
+  const senderCandidates = isCBQSO
+    ? [qso?.stationCallsign, localStorage.getItem('cb_station_callsign'), localStorage.getItem('community_chat_active_callsign'), localStorage.getItem('community_chat_sd'), myCallsign]
+    : [qso?.stationCallsign, localStorage.getItem('ham_station_callsign'), localStorage.getItem('user_callsign'), localStorage.getItem('community_chat_active_callsign'), myCallsign];
+  const cardSenderCallsign = String(senderCandidates.find((value) => {
+    const candidate = String(value || '').trim().toUpperCase();
+    return isCBQSO ? isValidCBCallsign(candidate) : isValidHamCallsign(candidate);
+  }) || '').trim().toUpperCase();
   const myName = localStorage.getItem('user_name')?.trim() || '';
   const myQth = localStorage.getItem('user_qth') || 'Argentina';
   const myGrid = localStorage.getItem('user_grid') || 'GF05te';
