@@ -39,7 +39,7 @@ interface LiveLogProps {
   onDeleteQSO: (id: string) => void;
   onDeleteQSOs?: (ids: string[]) => void;
   onDeleteArchivedLog?: (kind: 'contest' | 'llota', id: string) => void;
-  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram') => void;
+  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl-post') => void;
   onImportADIF: (newQsos: QSO[]) => void;
   onSendEQSLEmail?: (qso: QSO) => void;
 }
@@ -911,6 +911,16 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                           title="Compartir QSO por WhatsApp"
                         >
                           <Share2 className="w-3.5 h-3.5" />
+                        </button>
+
+                        {/* Compartir por Telegram */}
+                        <button type="button" onClick={() => onOpenEQSL(q, 'telegram')} className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer" title="Compartir eQSL por Telegram">
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </button>
+
+                        {/* Compartir por TikTok */}
+                        <button type="button" onClick={() => onOpenEQSL(q, 'tiktok')} className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer" title="Compartir eQSL por TikTok">
+                          <Music2 className="w-3.5 h-3.5" />
                         </button>
 
                         {/* Generar tarjeta eQSL */}
