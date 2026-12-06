@@ -43,6 +43,7 @@ interface LiveLogProps {
   onOpenEQSL: (qso: QSO) => void;
   onImportADIF: (newQsos: QSO[]) => void;
   onOpenReply?: (qso: QSO) => void;
+  onSendEQSLEmail?: (qso: QSO) => void;
 }
 
 export const LiveLog: React.FC<LiveLogProps> = ({
@@ -56,6 +57,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   onOpenEQSL,
   onImportADIF,
   onOpenReply,
+  onSendEQSLEmail,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -897,11 +899,11 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         {/* Enviar email directo con mailto y firma */}
                         <button
                           type="button"
-                          onClick={() => onOpenReply ? onOpenReply(q) : handleStartEditEmail(q)}
-                          className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                          title={q.email ? `Elegir diseño de eQSL y preparar el correo para ${q.email}` : 'Abrir el diseñador de eQSL e ingresar el correo del corresponsal'}
+                          onClick={() => onSendEQSLEmail ? onSendEQSLEmail(q) : handleStartEditEmail(q)}
+                          className="p-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                          title={q.email ? `Crear y enviar una eQSL nueva a ${q.email}` : 'Crear una eQSL nueva y completar el correo del corresponsal'}
                         >
-                          <Mail className="w-3.5 h-3.5" />
+                          <Send className="w-3.5 h-3.5" />
                         </button>
 
                         {/* Compartir por WhatsApp con firma dinámica */}
