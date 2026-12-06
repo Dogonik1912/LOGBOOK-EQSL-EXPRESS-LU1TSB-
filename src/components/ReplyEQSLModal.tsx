@@ -82,6 +82,7 @@ interface ReplyEQSLModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaveQSO?: (qso: QSO) => void;
+  mode?: 'reply' | 'send';
 }
 
 export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
@@ -89,6 +90,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
   isOpen,
   onClose,
   onSaveQSO,
+  mode = 'reply',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -383,7 +385,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
     if (!hasMatchingStationCategory(activeMyCall, normalizedRecipient, band, frequency)) {
       throw new Error('No se puede enviar esta respuesta: radioafición y 11 metros son categorías separadas. Comprobá ambas señales distintivas, la banda y la frecuencia.');
     }
-    const cardData = { from: activeMyCall, to: normalizedRecipient, date, time, band, frequency, mode, rstSent, rstRcvd, isResponse: true, imageDataUrl: canvas.toDataURL('image/jpeg', 0.72) };
+    const cardData = { from: activeMyCall, to: normalizedRecipient, date, time, band, frequency, mode, rstSent, rstRcvd, isResponse: mode !== 'send', imageDataUrl: canvas.toDataURL('image/jpeg', 0.72) };
     if (sendToInbox) {
       const identityCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
       if (!identityCallsign) throw new Error('Primero guardá y verificá tu señal distintiva en el chat comunitario de este dispositivo.');
@@ -507,16 +509,37 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
 
   // El correo incluye el enlace a la tarjeta visual completa para verla y descargarla.
   const handleSendEmail = async () => {
-    if (!emailTo.trim()) { window.alert('Ingresá el correo del remitente original o elegí WhatsApp o Telegram para responder.'); return; }
-    if (!handleSaveToLocalLog()) return;
+    if (!emailTo.trim()) { window.alert('Ingresá el correo del corresponsal antes de enviar la eQSL.'); return; }
+    if (mode !== 'send' && !handleSaveToLocalLog()) return;
     const activeMyCall = myCall.trim().toUpperCase() || (isCBStationBand(band) ? (localStorage.getItem('cb_station_callsign') || '') : DEFAULT_CALLSIGN);
     let cardUrl = '';
     try { cardUrl = await createReplyCardLink(); } catch (error) { window.alert(error instanceof Error ? error.message : 'No se pudo crear el enlace de la tarjeta.'); return; }
-    const subject = encodeURIComponent(`Respuesta a tu eQSL de ${activeMyCall}`);
-    const body = encodeURIComponent(getLocalizedEQSLNotification(resolveShareLanguage(shareLanguage, replyToCall || initialData?.replyToCall), 'reply', cardUrl));
-    requestChatInvitation('reply');
-    window.open(`mailto:${emailTo.trim()}?subject=${subject}&body=${body}`, '_blank');
-    returnToHome();
+    const modeLabel = String(initialData?.mode || 'SSB');
+    let subjectText = `Respuesta a tu eQSL de ${activeMyCall}`;
+    let bodyText = getLocalizedEQSLNotification(resolveShareLanguage(shareLanguage, replyToCall || initialData?.replyToCall), 'reply', cardUrl);
+    if (mode === 'send') {
+      subjectText = `eQSL de ${activeMyCall} para ${replyToCall.trim().toUpperCase()} [${band} ${modeLabel}]`;
+      bodyText = [
+        `Hola ${replyToCall.trim().toUpperCase()},`,
+        '',
+        'Te envío mi tarjeta eQSL correspondiente al QSO registrado en LogBook eQSL Express:',
+        `Indicativo: ${replyToCall.trim().toUpperCase()}`,
+        `Fecha: ${date} · Hora: ${time} UTC`,
+        `Banda: ${band} · Frecuencia: ${frequency} MHz`,
+        `Modo: ${modeLabel}`,
+        `RST enviado/recibido: ${rstSent} / ${rstRcvd}`,
+        '',
+        `Abrir y descargar mi tarjeta eQSL: ${cardUrl}`,
+        '',
+        `73 cordiales de ${activeMyCall}`,
+        'LogBook eQSL Express',
+      ].join('\n');
+    } else {
+      requestChatInvitation('reply');
+    }
+    window.open(`mailto:${emailTo.trim()}?subject=${encodeURIComponent(subjectText)}&body=${encodeURIComponent(bodyText)}`, '_blank');
+    if (mode === 'send') onClose();
+    else returnToHome();
   };
   // Guardar automáticamente el QSO de respuesta antes de abrir el canal externo.
   // La aplicación no puede confirmar si WhatsApp, Telegram o el cliente de correo terminó enviándolo.
@@ -566,10 +589,10 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white">
-                Responder con mi eQSL · {replyToCall}
+                {mode === 'send' ? `Enviar mi eQSL · ${replyToCall}` : `Responder con mi eQSL · ${replyToCall}`}
               </h2>
               <p className="text-xs text-slate-400">
-                Emití tu tarjeta eQSL de respuesta con tu propia foto de fondo y confirmación 2-Way
+                {mode === 'send' ? 'Prepará una eQSL nueva con los datos del QSO del Libro de Guardia y enviala al correo indicado.' : 'Emití tu tarjeta eQSL de respuesta con tu propia foto de fondo y confirmación 2-Way'}
               </p>
             </div>
           </div>
@@ -611,9 +634,9 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Enviar la eQSL a este correo (editable)</label>
+            <label className="block text-[11px] text-slate-300 mb-1">{mode === 'send' ? 'Enviar eQSL a este correo' : 'Enviar la eQSL a este correo (editable)'}</label>
             <input type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="correo@ejemplo.com" className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white" />
-            <p className="mt-1 text-[10px] leading-snug text-slate-400">Se completa con el correo guardado en Archivo de log. El diseño que elijas se incluirá en el mensaje como enlace para abrir y descargar tu tarjeta eQSL.</p>
+            <p className="mt-1 text-[10px] leading-snug text-slate-400">{mode === 'send' ? 'Correo recuperado del Libro de Guardia. El modelo seleccionado se enviará como enlace para abrir y descargar la tarjeta.' : 'Se completa con el correo guardado en Archivo de log. El diseño que elijas se incluirá en el mensaje como enlace para abrir y descargar tu tarjeta eQSL.'}</p>
           </div>
           <div>
             <label className="block text-[11px] text-slate-300 mb-1">
@@ -660,7 +683,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
 
         {/* Selector de plantillas disponibles también en la respuesta */}
         <div className="mb-3">
-          <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-slate-300"><Palette className="w-4 h-4 text-sky-400" /> Elegí un diseño para tu eQSL de respuesta</div>
+          <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-slate-300"><Palette className="w-4 h-4 text-sky-400" /> {mode === 'send' ? 'Elegí el modelo de eQSL que vas a enviar' : 'Elegí un diseño para tu eQSL de respuesta'}</div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {REPLY_EQSL_THEMES.map((item) => (
               <button key={item.id} type="button" onClick={() => handleThemeChange(item.id)} aria-pressed={theme === item.id && !customBgImage}
@@ -795,7 +818,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={handleSendReplyByEQSLPost} disabled={eqslPostSending} className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold rounded-lg shadow-sm disabled:opacity-60"><Mail className="w-4 h-4" />{eqslPostSending ? 'ENVIANDO…' : 'ENVIAR RESPUESTA POR eQSL POST'}</button>
+            {mode !== 'send' && <button type="button" onClick={handleSendReplyByEQSLPost} disabled={eqslPostSending} className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold rounded-lg shadow-sm disabled:opacity-60"><Mail className="w-4 h-4" />{eqslPostSending ? 'ENVIANDO…' : 'ENVIAR RESPUESTA POR eQSL POST'}</button>}
             <button
               type="button"
               onClick={handleDownloadReplyPNG}
@@ -811,10 +834,10 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
             >
               <Mail className="w-4 h-4" />
-              Enviar por Email
+              {mode === 'send' ? 'ENVIAR eQSL AL CORREO' : 'Enviar por Email'}
             </button>
 
-            <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
+            {mode !== 'send' && <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
             <button
               type="button"
               onClick={handleShareWhatsApp}
@@ -822,7 +845,8 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
             >
               <Share2 className="w-4 h-4" />
               WhatsApp
-            </button>
+            </button>}
+
           </div>
         </div>
       </div>
