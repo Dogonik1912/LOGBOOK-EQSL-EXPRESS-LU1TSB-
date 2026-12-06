@@ -73,6 +73,8 @@ interface ReplyEQSLModalProps {
     frequency?: string;
     mode?: string;
     rst?: string;
+    rstSent?: string;
+    rstRcvd?: string;
     email?: string;
     whatsapp?: string;
     whatsappUsername?: string;
@@ -181,8 +183,8 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
       setBand(initialData.band || '40m');
       setFrequency(initialData.frequency || '7.120');
       setMode(initialData.mode || 'SSB');
-      setRstSent(initialData.rst || '59');
-      setRstRcvd(initialData.rst || '59');
+      setRstSent(initialData.rstSent || initialData.rst || '59');
+      setRstRcvd(initialData.rstRcvd || initialData.rst || '59');
       setEmailTo(initialData.email || '');
       setCustomBgImage(localStorage.getItem('eqsl_custom_bg') || null);
       try { setGalleryImages(JSON.parse(localStorage.getItem('eqsl_gallery_images') || '[]')); } catch { setGalleryImages([]); }
