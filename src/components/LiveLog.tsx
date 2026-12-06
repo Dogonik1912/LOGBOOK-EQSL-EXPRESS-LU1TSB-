@@ -64,7 +64,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); setShowMailFields(false); };
   const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok') => {
     if (!deliveryPickerQso) return;
-    if (method === 'email' && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail.trim())) return;
+    if (method === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail.trim())) return;
     onUpdateQSO({ ...deliveryPickerQso, eqslDeliveryMethod: method, ...(method === 'email' ? { email: deliveryEmail.trim() } : {}) });
     setDeliveryPickerQso(null);
   };
@@ -776,10 +776,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
 
                     {/* Estado eQSL */}
                     <td className="py-2.5 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => onOpenEQSL(q, q.eqslDeliveryMethod)}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer ${
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${
                           q.qslSent
                             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
                             : 'bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20'
@@ -787,8 +785,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         title={q.qslSent ? 'Tarjeta compartida por correo o WhatsApp' : 'Ver o emitir tarjeta eQSL'}
                       >
                         {q.qslSent ? '✓ Enviada' : 'Emitir eQSL'}
-                      </button>
-                      <div className="mt-1 flex justify-center gap-1">
+                      </button<div className="mt-1 flex justify-center gap-1">
                         <button type="button" onClick={() => onUpdateQSO({ ...q, qslSent: !q.qslSent })} className={`rounded px-1.5 py-0.5 text-[9px] border ${q.qslSent ? 'border-emerald-500/50 text-emerald-300 bg-emerald-500/10' : 'border-slate-700 text-slate-400'}`} title="Marcar si la eQSL fue enviada">
                           E: {q.qslSent ? 'Sí' : 'No'}
                         </button>
@@ -862,7 +859,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <label className="mb-1 block text-xs font-semibold text-slate-300">Correo del corresponsal</label>
               <input type="email" value={deliveryEmail} onChange={(e) => setDeliveryEmail(e.target.value)} placeholder="correo@ejemplo.com" className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white" />
               {activeLog === 'ham' && deliveryPickerQso.callsign && <a href={`https://www.qrz.com/db/${encodeURIComponent(deliveryPickerQso.callsign.trim().toUpperCase())}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200"><ExternalLink className="h-3.5 w-3.5" /> Abrir perfil en QRZ</a>}
-              <button type="button" onClick={() => chooseDeliveryMethod('email')} disabled={!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail.trim())} className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">SELECCIONAR MAIL</button>
+              <button type="button" onClick={() => chooseDeliveryMethod('email')} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail.trim())} className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">SELECCIONAR MAIL</button>
             </div>}
           </div>
         </div>
