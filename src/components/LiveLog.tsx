@@ -802,7 +802,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                       <div className="flex items-center justify-end gap-1.5">
                         <button type="button" onClick={() => setEditingQso({ ...q })} className="rounded-lg p-1.5 text-sky-300 hover:bg-slate-800" title="Editar todos los datos de este QSO" aria-label={`Editar QSO ${q.callsign}`}><Edit2 className="h-4 w-4" /></button>
                         <button type="button" onClick={() => openDeliveryPicker(q)} className="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-sky-600" title="Elegir la vía para compartir esta eQSL">
-                          <Share2 className="h-3.5 w-3.5" /> COMPARTIR
+                          <Share2 className="h-3.5 w-3.5" /> SELECCIONAR MEDIO
                         </button>
                         <button type="button" onClick={() => onOpenEQSL(q, q.eqslDeliveryMethod)} className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-950 hover:bg-amber-400" title="Elegir el diseño de eQSL y enviarlo por la vía seleccionada">
                           <FileText className="h-3.5 w-3.5" /> EMITIR eQSL
