@@ -792,6 +792,19 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                           <span className={`truncate text-xs ${q.email ? 'text-sky-300 font-medium' : 'text-slate-600 italic'}`}>
                             {q.email || 'Sin email (clic)'}
                           </span>
+                          {activeLog === 'ham' && q.callsign && (
+                            <a
+                              href={`https://www.qrz.com/db/${encodeURIComponent(q.callsign.trim().toUpperCase())}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(event) => event.stopPropagation()}
+                              className="shrink-0 rounded p-1 text-amber-300 hover:bg-slate-700 hover:text-amber-200"
+                              title={`Abrir ficha de ${q.callsign} en QRZ.com`}
+                              aria-label={`Abrir perfil QRZ.com de ${q.callsign}`}
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
                           <Edit2 className="w-2.5 h-2.5 text-slate-500 group-hover/email:text-sky-400 shrink-0 opacity-0 group-hover/email:opacity-100 transition-opacity" />
                         </div>
                       )}
@@ -870,16 +883,14 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                     <td className="py-2.5 px-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {/* Enviar email directo con mailto y firma */}
-                        {q.email && (
-                          <button
-                            type="button"
-                            onClick={() => handleSendEmailDirect(q)}
-                            className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                            title={`Enviar eQSL por correo a ${q.email}`}
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => q.email && onOpenReply ? onOpenReply(q) : handleStartEditEmail(q)}
+                          className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                          title={q.email ? `Preparar eQSL con los datos de este QSO y enviarla por correo a ${q.email}` : 'Añadir correo del corresponsal para enviar la eQSL'}
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                        </button>
 
                         {/* Compartir por WhatsApp con firma dinámica */}
                         <button
