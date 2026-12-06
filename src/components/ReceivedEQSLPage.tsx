@@ -162,16 +162,6 @@ export const ReceivedEQSLPage: React.FC = () => {
     ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 28px sans-serif'; ctx.fillText(t.thanks, 600, 650, 1080);
   }, [card, t]);
 
-  // After the web download starts, leave a brief window for the optional Android fallback,
-  // then return home automatically unless the native save reported a failure.
-  useEffect(() => {
-    if (!downloadAttempted || !card?.isResponse || galleryStatus !== '') return;
-    const timer = window.setTimeout(() => {
-      window.location.replace(window.location.origin + '/');
-    }, 8000);
-    return () => window.clearTimeout(timer);
-  }, [downloadAttempted, card?.isResponse, galleryStatus]);
-
   const getReplyAppUrl = () => {
     if (shareId) return window.location.origin + '/?reply_eqsl=' + encodeURIComponent(shareId);
     if (!card) return window.location.origin + '/';
@@ -228,7 +218,7 @@ export const ReceivedEQSLPage: React.FC = () => {
 
   return <main lang={language} className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-3 sm:p-5">
     <section className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 p-3 sm:p-6 shadow-2xl">
-      {openedFromPost && <button type="button" onClick={returnToPost} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700" aria-label="Volver a eQSL POST"><span aria-hidden="true" className="text-xl leading-none">←</span> Volver a eQSL POST</button>}
+      {openedFromPost && !card?.isResponse && <button type="button" onClick={returnToPost} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700" aria-label="Volver a eQSL POST"><span aria-hidden="true" className="text-xl leading-none">←</span> Volver a eQSL POST</button>}
       <h1 className="text-xl sm:text-3xl font-extrabold text-amber-300 mb-2 text-center">{card?.isResponse ? 'Respuesta eQSL' : t.title}</h1>
       {!card?.isResponse && <p className="text-base sm:text-lg font-semibold text-slate-100 mb-4 text-center">{t.intro}</p>}
       {card && alreadyViewed && <p role="status" className="mb-4 rounded-lg border border-amber-400/50 bg-amber-950/60 p-3 text-center font-semibold text-amber-200">{card.isResponse ? 'Esta respuesta ya fue vista o enviada.' : 'Esta eQSL ya fue vista o descargada.'}</p>}
@@ -249,13 +239,7 @@ export const ReceivedEQSLPage: React.FC = () => {
             <p className="text-sm text-slate-200">Accept the invitation to open LogBook eQSL EXPRESS, enter your callsign (SD), choose your language and reply using any available method.</p>
             <a href={getReplyAppUrl()} className="block rounded-xl bg-emerald-400 px-5 py-4 text-center text-base font-extrabold text-slate-950 shadow-lg hover:bg-emerald-300">YES, I WANT TO REPLY</a>
           </div>}
-          {card.isResponse && downloadAttempted && <div className="space-y-3 rounded-xl border border-slate-700 p-3 text-center">
-            <p role="status" className="text-sm text-slate-200">La descarga web se inició. Si la imagen no quedó guardada en tu Galería, podés intentar la alternativa disponible.</p>
-            {hasAndroidGalleryBridge && <button onClick={saveToAndroidGallery} className="w-full rounded-xl border border-amber-300 px-4 py-3 font-bold text-amber-200 hover:bg-slate-800">Guardar en la Galería del dispositivo</button>}
-            {galleryStatus === 'saved' && <p role="status" className="text-sm font-semibold text-green-300">Imagen guardada y verificada en la Galería. Volviendo al inicio…</p>}
-            {galleryStatus === 'failed' && <p role="alert" className="text-sm text-red-300">No se pudo confirmar el guardado en la Galería. La descarga web sigue disponible; podés intentarlo de nuevo.</p>}
-            <button onClick={returnHome} className="w-full rounded-xl bg-slate-700 px-4 py-3 font-bold text-white hover:bg-slate-600">Volver al inicio</button>
-          </div>}
+          {card.isResponse && <button onClick={returnHome} className="w-full rounded-xl bg-slate-700 px-4 py-3 font-bold text-white hover:bg-slate-600">Atrás</button>}
         </div>
       </>}
       {!card?.isResponse && <p className="mt-4 text-center text-xs text-slate-400">{t.note}</p>}
