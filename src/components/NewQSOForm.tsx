@@ -181,9 +181,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const onIdentityChanged = (event: Event) => {
       if (callsign.trim()) return;
       const next = String((event as CustomEvent<{ callsign?: string }>).detail?.callsign || '').trim().toUpperCase();
-      const nextBand = is11MeterStationIdentifier(next) ? '11 metros' : '40m';
-      setBand(nextBand);
-      setFrequency(HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120');
+      const nextIs11m = is11MeterStationIdentifier(next);
+      // Un cambio de identidad solo cambia de lista (11 m / radioafición).
+      // Dentro de radioafición debe conservarse la banda elegida (40/10/2 m, etc.).
+      const nextBand = nextIs11m ? '11 metros' : (band === '11 metros' ? '40m' : band);
+      if (nextBand !== band) {
+        setBand(nextBand);
+        setFrequency(HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120');
+      }
       if (nextBand === '11 metros' && next) {
         setCbStationCallsign(next);
         setHasSavedCbStationCallsign(true);
@@ -191,7 +196,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     };
     window.addEventListener('community-active-identity-changed', onIdentityChanged);
     return () => window.removeEventListener('community-active-identity-changed', onIdentityChanged);
-  }, [callsign]);
+  }, [callsign, band]);
   const [showCbStationCallsignPrompt, setShowCbStationCallsignPrompt] = useState(false);
   const [hamStationCallsign, setHamStationCallsign] = useState('');
   const [hasSavedHamStationCallsign, setHasSavedHamStationCallsign] = useState(false);
