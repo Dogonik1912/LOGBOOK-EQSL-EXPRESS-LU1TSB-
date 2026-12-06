@@ -898,7 +898,7 @@ function MainApp() {
       {/* Modal independiente para enviar una eQSL nueva desde el Libro de Guardia */}
       {isSendEQSLModalOpen && <Suspense fallback={null}><ReplyEQSLModal
         isOpen={isSendEQSLModalOpen}
-        mode="send"
+        purpose="send"
         initialData={sendEQSLData}
         onClose={() => {
           setIsSendEQSLModalOpen(false);
