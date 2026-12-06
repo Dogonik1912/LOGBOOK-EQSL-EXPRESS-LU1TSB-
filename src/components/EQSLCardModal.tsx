@@ -761,7 +761,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   const handleSendEmail = async () => {
     if (!isQsoValidForEQSL()) return;
     const targetEmail = String(qso.email || '').trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) return;
     trackEQSLActivity();
     let receivedCardLink = '';
     try {
