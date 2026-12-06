@@ -848,7 +848,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
             >
               <Share2 className="w-4 h-4" />
               WhatsApp
-            </button>}
+            </button></>}
 
           </div>
         </div>
