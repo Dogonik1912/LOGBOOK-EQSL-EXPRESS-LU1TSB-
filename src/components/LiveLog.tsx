@@ -58,6 +58,16 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   onSendEQSLEmail,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [deliveryPickerQso, setDeliveryPickerQso] = useState<QSO | null>(null);
+  const [deliveryEmail, setDeliveryEmail] = useState('');
+  const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); };
+  const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok') => {
+    if (!deliveryPickerQso) return;
+    if (method === 'email' && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail.trim())) return;
+    onUpdateQSO({ ...deliveryPickerQso, eqslDeliveryMethod: method, ...(method === 'email' ? { email: deliveryEmail.trim() } : {}) });
+    setDeliveryPickerQso(null);
+  };
+
 
   const [selectedQsoIds, setSelectedQsoIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -690,13 +700,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <th className="py-3 px-2">Banda / MHz</th>
               <th className="py-3 px-2">Modo</th>
               <th className="py-3 px-2">RST E/R</th>
-              {/* PRIORIDAD 3: Columna Email y WhatsApp editables */}
-              <th className="py-3 px-3 min-w-[220px] text-sky-400">
-                <div className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Email & WhatsApp (Editables)</span>
-                </div>
-              </th>
               <th className="py-3 px-3">País / Grid</th>
               <th className="py-3 px-2 text-center">eQSL</th>
               <th className="py-3 px-3 text-right">Acciones</th>
@@ -705,7 +708,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           <tbody className="divide-y divide-slate-800/60 font-sans">
             {filteredQSOs.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-slate-500">
+                <td colSpan={8} className="py-8 text-center text-slate-500">
                   {searchTerm ? 'No se encontraron contactos con los filtros actuales.' : `Todavía no hay QSO en la lista de ${activeLog === 'ham' ? 'radioafición' : '11 metros'}.`}
                 </td>
               </tr>
@@ -760,103 +763,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                       <span className="text-sky-400 font-bold">{q.rstRcvd || '59'}</span>
                     </td>
 
-                    {/* PRIORIDAD 3: Columna Email y WhatsApp Editables en el Live Log */}
-                    <td className="py-2.5 px-3 min-w-[220px]">
-                      {/* Email Editable */}
-                      {isEditingEmail ? (
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="email"
-                            value={tempEmailValue}
-                            onChange={(e) => setTempEmailValue(e.target.value)}
-                            onKeyDown={(e) => handleKeyDownEmail(e, q)}
-                            placeholder="correo@ejemplo.com"
-                            autoFocus
-                            className="w-full min-w-0 px-2 py-0.5 bg-slate-950 border border-sky-400 rounded-md text-xs text-sky-300 focus:outline-hidden"
-                          />
-                          {activeLog === 'ham' && q.callsign && (
-                            <a
-                              href={`https://www.qrz.com/db/${encodeURIComponent(q.callsign.trim().toUpperCase())}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="shrink-0 rounded p-1 text-amber-300 hover:bg-slate-700 hover:text-amber-200"
-                              title={`Abrir ficha de ${q.callsign} en QRZ.com`}
-                              aria-label={`Abrir perfil QRZ.com de ${q.callsign}`}
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleSaveEmail(q)}
-                            className="p-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md cursor-pointer"
-                            title="Guardar email"
-                          >
-                            <Check className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div
-                          onClick={() => handleStartEditEmail(q)}
-                          className="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md hover:bg-slate-800/80 cursor-pointer group/email transition-colors"
-                          title="Hacé clic para editar el email del corresponsal"
-                        >
-                          <span className={`truncate text-xs ${q.email ? 'text-sky-300 font-medium' : 'text-slate-600 italic'}`}>
-                            {q.email || 'Sin email (clic)'}
-                          </span>
-                          {activeLog === 'ham' && q.callsign && (
-                            <a
-                              href={`https://www.qrz.com/db/${encodeURIComponent(q.callsign.trim().toUpperCase())}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(event) => event.stopPropagation()}
-                              className="shrink-0 rounded p-1 text-amber-300 hover:bg-slate-700 hover:text-amber-200"
-                              title={`Abrir ficha de ${q.callsign} en QRZ.com`}
-                              aria-label={`Abrir perfil QRZ.com de ${q.callsign}`}
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                          <Edit2 className="w-2.5 h-2.5 text-slate-500 group-hover/email:text-sky-400 shrink-0 opacity-0 group-hover/email:opacity-100 transition-opacity" />
-                        </div>
-                      )}
-
-                      {/* WhatsApp Editable */}
-                      {editingWhatsappId === q.id ? (
-                        <div className="flex items-center gap-1 mt-1">
-                          <input
-                            type="text"
-                            value={tempWhatsappValue}
-                            onChange={(e) => setTempWhatsappValue(e.target.value)}
-                            onKeyDown={(e) => handleKeyDownWhatsapp(e, q)}
-                            placeholder="5493886067078"
-                            autoFocus
-                            className="w-full px-2 py-0.5 bg-slate-950 border border-emerald-400 rounded-md text-xs font-mono text-emerald-300 focus:outline-hidden"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSaveWhatsapp(q)}
-                            className="p-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md cursor-pointer"
-                            title="Guardar WhatsApp"
-                          >
-                            <Check className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div
-                          onClick={() => handleStartEditWhatsapp(q)}
-                          className="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md hover:bg-slate-800/80 cursor-pointer group/wa transition-colors mt-0.5"
-                          title="Hacé clic para editar el número de WhatsApp"
-                        >
-                          <span className={`flex items-center gap-1 text-[11px] font-mono ${q.whatsapp ? 'text-emerald-400 font-semibold' : 'text-slate-600 italic'}`}>
-                            <MessageSquare className="w-3 h-3 text-emerald-500 shrink-0" />
-                            {q.whatsapp ? (q.whatsapp.startsWith('+') ? q.whatsapp : `+${q.whatsapp}`) : 'Agregar WSP'}
-                          </span>
-                          <Edit2 className="w-2.5 h-2.5 text-slate-500 group-hover/wa:text-emerald-400 shrink-0 opacity-0 group-hover/wa:opacity-100 transition-opacity" />
-                        </div>
-                      )}
-                    </td>
-
                     {/* País y Grid */}
                     <td className="py-2.5 px-3 text-slate-300">
                       <div>{q.country || '—'}</div>
@@ -871,7 +777,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                     <td className="py-2.5 px-2 text-center">
                       <button
                         type="button"
-                        onClick={() => onOpenEQSL(q)}
+                        onClick={() => onOpenEQSL(q, q.eqslDeliveryMethod)}
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors cursor-pointer ${
                           q.qslSent
                             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
@@ -894,47 +800,13 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                     {/* Acciones */}
                     <td className="py-2.5 px-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        {/* Enviar email directo con mailto y firma */}
-                        <button
-                          type="button"
-                          onClick={() => onSendEQSLEmail ? onSendEQSLEmail(q) : handleStartEditEmail(q)}
-                          className="p-1.5 text-emerald-400 hover:text-emerald-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                          title={q.email ? `Crear y enviar una eQSL nueva a ${q.email}` : 'Crear una eQSL nueva y completar el correo del corresponsal'}
-                        >
-                          <Send className="w-3.5 h-3.5" />
+                        <button type="button" onClick={() => openDeliveryPicker(q)} className="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-sky-600" title="Elegir la vía para compartir esta eQSL">
+                          <Share2 className="h-3.5 w-3.5" /> COMPARTIR
                         </button>
-
-                        {/* Compartir por WhatsApp con firma dinámica */}
-                        <button
-                          type="button"
-                          onClick={() => onOpenEQSL(q, 'whatsapp')}
-                          className="rounded-lg bg-emerald-600 p-1.5 text-white transition-colors hover:bg-emerald-500 cursor-pointer"
-                          title="Compartir QSO por WhatsApp"
-                        >
-                          <Share2 className="w-3.5 h-3.5" />
+                        <button type="button" onClick={() => onOpenEQSL(q, q.eqslDeliveryMethod)} className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-950 hover:bg-amber-400" title="Elegir el diseño de eQSL y enviarlo por la vía seleccionada">
+                          <FileText className="h-3.5 w-3.5" /> EMITIR eQSL
                         </button>
-
-                        {/* Compartir por Telegram */}
-                        <button type="button" onClick={() => onOpenEQSL(q, 'telegram')} className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer" title="Compartir eQSL por Telegram">
-                          <MessageSquare className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Compartir por TikTok */}
-                        <button type="button" onClick={() => onOpenEQSL(q, 'tiktok')} className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer" title="Compartir eQSL por TikTok">
-                          <Music2 className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Generar tarjeta eQSL */}
-                        <button
-                          type="button"
-                          onClick={() => onOpenEQSL(q)}
-                          className="p-1.5 text-amber-400 hover:text-amber-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                          title="Generar y descargar tarjeta eQSL"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Eliminar QSO */}
+                      {/* Eliminar QSO */}
                         <button
                           type="button"
                           onClick={() => onDeleteQSO(q.id)}
@@ -971,6 +843,27 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         <button type="button" onClick={() => setIsExpanded(false)} className="lb-panel-close">CERRAR</button>
       </div>
       </div>
+      )}
+      {deliveryPickerQso && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-white">Elegir vía de envío · {deliveryPickerQso.callsign}</h3>
+              <button type="button" onClick={() => setDeliveryPickerQso(null)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800">✕</button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={() => chooseDeliveryMethod('whatsapp')} className="rounded-lg bg-emerald-700 px-2 py-3 text-sm font-bold text-white hover:bg-emerald-600">WhatsApp</button>
+              <button type="button" onClick={() => chooseDeliveryMethod('telegram')} className="rounded-lg bg-sky-700 px-2 py-3 text-sm font-bold text-white hover:bg-sky-600">Telegram</button>
+              <button type="button" onClick={() => chooseDeliveryMethod('tiktok')} className="rounded-lg bg-slate-700 px-2 py-3 text-sm font-bold text-white hover:bg-slate-600">TikTok</button>
+            </div>
+            <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
+              <label className="mb-1 block text-xs font-semibold text-slate-300">Correo del corresponsal (solo para MAIL)</label>
+              <input type="email" value={deliveryEmail} onChange={(e) => setDeliveryEmail(e.target.value)} placeholder="correo@ejemplo.com" className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white" />
+              {activeLog === 'ham' && deliveryPickerQso.callsign && <a href={`https://www.qrz.com/db/${encodeURIComponent(deliveryPickerQso.callsign.trim().toUpperCase())}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200"><ExternalLink className="h-3.5 w-3.5" /> Abrir perfil en QRZ</a>}
+              <button type="button" onClick={() => chooseDeliveryMethod('email')} disabled={!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail.trim())} className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">SELECCIONAR MAIL</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
