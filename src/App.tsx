@@ -431,7 +431,7 @@ function MainApp() {
   };
   const [activeEQSLQSO, setActiveEQSLQSO] = useState<QSO | null>(null);
   const [activeEQSLOrigin, setActiveEQSLOrigin] = useState<'archivo' | 'guardia'>('guardia');
-  const [activeEQSLDeliveryMethod, setActiveEQSLDeliveryMethod] = useState<'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl-post' | null>(null);
+  const [activeEQSLDeliveryMethod, setActiveEQSLDeliveryMethod] = useState<'email' | 'whatsapp' | 'telegram' | 'tiktok' | null>(null);
   const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
   const [replyData, setReplyData] = useState<{
     replyToCall: string;
