@@ -824,9 +824,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
     const normalizedFrequency = frequency.trim().replace(',', '.');
     const numericFrequency = Number(normalizedFrequency);
-    const validFrequency = normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 100000;
+    const validFrequency = mode === 'SDR' ? normalizedFrequency.length > 0 : normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 100000;
     const is11mFrequency = Number.isFinite(numericFrequency) && numericFrequency >= 26.965 && numericFrequency <= 27.999;
-    const validBandFrequency = band === '11 metros' ? is11mFrequency : !is11mFrequency;
+    const validBandFrequency = mode === 'SDR' ? true : band === '11 metros' ? is11mFrequency : !is11mFrequency;
     const validMode = HAM_MODES.includes(mode);
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
