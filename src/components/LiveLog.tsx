@@ -784,7 +784,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         }`}
                         title={q.qslSent ? 'Tarjeta compartida por correo o WhatsApp' : 'Ver o emitir tarjeta eQSL'}
                       >
-                        {q.qslSent ? '✓ Enviada' : 'Emitir eQSL'}
+                        {q.qslSent ? '✓ Enviada' : 'Pendiente'}
                       </button<div className="mt-1 flex justify-center gap-1">
                         <button type="button" onClick={() => onUpdateQSO({ ...q, qslSent: !q.qslSent })} className={`rounded px-1.5 py-0.5 text-[9px] border ${q.qslSent ? 'border-emerald-500/50 text-emerald-300 bg-emerald-500/10' : 'border-slate-700 text-slate-400'}`} title="Marcar si la eQSL fue enviada">
                           E: {q.qslSent ? 'Sí' : 'No'}
