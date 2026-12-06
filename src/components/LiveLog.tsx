@@ -24,6 +24,7 @@ import {
   Radio,
   ExternalLink,
   MessageSquare,
+  Music2,
   Sparkles,
   FileText
 } from 'lucide-react';
@@ -39,7 +40,7 @@ interface LiveLogProps {
   onDeleteQSO: (id: string) => void;
   onDeleteQSOs?: (ids: string[]) => void;
   onDeleteArchivedLog?: (kind: 'contest' | 'llota', id: string) => void;
-  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl-post') => void;
+  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram' | 'tiktok') => void;
   onImportADIF: (newQsos: QSO[]) => void;
   onSendEQSLEmail?: (qso: QSO) => void;
 }
