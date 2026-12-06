@@ -40,7 +40,7 @@ interface LiveLogProps {
   onDeleteQSO: (id: string) => void;
   onDeleteQSOs?: (ids: string[]) => void;
   onDeleteArchivedLog?: (kind: 'contest' | 'llota', id: string) => void;
-  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram' | 'tiktok') => void;
+  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post') => void;
   onImportADIF: (newQsos: QSO[]) => void;
   onSendEQSLEmail?: (qso: QSO) => void;
 }
@@ -58,11 +58,12 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   onSendEQSLEmail,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [editingQso, setEditingQso] = useState<QSO | null>(null);
   const [deliveryPickerQso, setDeliveryPickerQso] = useState<QSO | null>(null);
   const [deliveryEmail, setDeliveryEmail] = useState('');
   const [showMailFields, setShowMailFields] = useState(false);
   const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); setShowMailFields(false); };
-  const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok') => {
+  const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post') => {
     if (!deliveryPickerQso) return;
     if (method === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail.trim())) return;
     onUpdateQSO({ ...deliveryPickerQso, eqslDeliveryMethod: method, ...(method === 'email' ? { email: deliveryEmail.trim() } : {}) });
@@ -799,6 +800,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                     {/* Acciones */}
                     <td className="py-2.5 px-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        <button type="button" onClick={() => setEditingQso({ ...q })} className="rounded-lg p-1.5 text-sky-300 hover:bg-slate-800" title="Editar todos los datos de este QSO" aria-label={`Editar QSO ${q.callsign}`}><Edit2 className="h-4 w-4" /></button>
                         <button type="button" onClick={() => openDeliveryPicker(q)} className="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-sky-600" title="Elegir la vía para compartir esta eQSL">
                           <Share2 className="h-3.5 w-3.5" /> COMPARTIR
                         </button>
@@ -843,6 +845,21 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       </div>
       </div>
       )}
+      {editingQso && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/85 p-3" role="dialog" aria-modal="true" aria-label="Editar datos del QSO">
+          <form onSubmit={(event) => { event.preventDefault(); onUpdateQSO(editingQso); setEditingQso(null); }} className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-700 p-4"><div><h3 className="font-extrabold text-white">Editar QSO · {editingQso.callsign}</h3><p className="text-xs text-slate-400">Podés modificar los datos del contacto. El identificador del QSO se conserva.</p></div><button type="button" onClick={() => setEditingQso(null)} className="rounded-lg px-3 py-2 text-slate-300 hover:bg-slate-800">✕</button></div>
+            <div className="grid grid-cols-1 gap-3 overflow-y-auto p-4 sm:grid-cols-2">
+              {([
+                ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],['rstRcvd','RST recibido'],['name','Nombre'],['country','País'],['grid','Grid locator'],['email','Correo'],['whatsapp','WhatsApp'],['whatsappRaw','WhatsApp (formato original)'],['whatsappUsername','Usuario WhatsApp'],['telegram','Usuario Telegram'],['notes','Notas'],['exchangeSent','Intercambio enviado'],['exchangeReceived','Intercambio recibido'],['contestLogName','Nombre del concurso'],['contestType','Tipo de concurso'],['llotaReference','Referencia LLOTA'],['llotaReferenceName','Lugar LLOTA'],['llotaActivityType','Tipo actividad LLOTA'],['sotaReference','Referencia SOTA'],['sotaReferenceName','Lugar SOTA'],['iotaReference','Referencia IOTA'],['iotaReferenceName','Lugar IOTA']
+              ] as const).map(([key,label]) => <label key={key} className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-300">{label}<input value={String(editingQso[key] ?? '')} onChange={(e) => setEditingQso(current => current ? ({ ...current, [key]: e.target.value }) : current)} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" /></label>)}
+              <label className="flex flex-col gap-1 text-xs font-semibold text-slate-300 sm:col-span-2">Datos personalizados del concurso (JSON)<textarea value={JSON.stringify(editingQso.contestData || {}, null, 2)} onChange={(e) => { try { const parsed=JSON.parse(e.target.value); if(parsed && typeof parsed==='object' && !Array.isArray(parsed)) setEditingQso(current => current ? ({...current,contestData:parsed}) : current); } catch { /* conservar el último JSON válido */ } }} rows={4} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white" /></label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-slate-300 sm:col-span-2">Datos propios de estación (JSON)<textarea value={JSON.stringify(editingQso.contestStationData || {}, null, 2)} onChange={(e) => { try { const parsed=JSON.parse(e.target.value); if(parsed && typeof parsed==='object' && !Array.isArray(parsed)) setEditingQso(current => current ? ({...current,contestStationData:parsed}) : current); } catch { /* conservar el último JSON válido */ } }} rows={3} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white" /></label>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-700 p-3"><button type="button" onClick={() => setEditingQso(null)} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold text-slate-200">Cancelar</button><button type="submit" className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-emerald-500">Guardar cambios</button></div>
+          </form>
+        </div>
+      )}
       {deliveryPickerQso && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4">
           <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl">
@@ -854,6 +871,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <button type="button" onClick={() => chooseDeliveryMethod('whatsapp')} className="rounded-lg bg-emerald-700 px-2 py-3 text-sm font-bold text-white hover:bg-emerald-600">WhatsApp</button>
               <button type="button" onClick={() => chooseDeliveryMethod('telegram')} className="rounded-lg bg-sky-700 px-2 py-3 text-sm font-bold text-white hover:bg-sky-600">Telegram</button>
               <button type="button" onClick={() => chooseDeliveryMethod('tiktok')} className="rounded-lg bg-slate-700 px-2 py-3 text-sm font-bold text-white hover:bg-slate-600">TikTok</button>
+               <button type="button" onClick={() => chooseDeliveryMethod('eqsl_post')} className="rounded-lg bg-amber-500 px-2 py-3 text-sm font-extrabold text-slate-950 hover:bg-amber-400">eQSL POST</button>
               <button type="button" onClick={() => setShowMailFields(true)} className="rounded-lg bg-indigo-700 px-2 py-3 text-sm font-bold text-white hover:bg-indigo-600">MAIL</button>
             </div>
             {showMailFields && <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
