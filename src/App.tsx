@@ -910,6 +910,7 @@ function MainApp() {
         qso={activeEQSLQSO}
         origin={activeEQSLOrigin}
         deliveryMethod={activeEQSLDeliveryMethod}
+        onMarkSent={(sentQso) => handleUpdateQSO(sentQso)}
         onClose={() => {
           setActiveEQSLQSO(null);
           setActiveEQSLDeliveryMethod(null);
