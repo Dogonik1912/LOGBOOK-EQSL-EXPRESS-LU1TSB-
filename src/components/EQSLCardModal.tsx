@@ -690,6 +690,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
           const imageFile = new File([blob], `eQSL_${myCallsign}_${qso.callsign}.png`, { type: 'image/png' });
           if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [imageFile] })) {
             await navigator.share({ files: [imageFile], title: 'Tarjeta eQSL', text: message });
+            onMarkSent?.({ ...qso, qslSent: true });
             requestChatInvitation('send');
             returnToHome();
             return;
@@ -700,6 +701,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       }
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+    onMarkSent?.({ ...qso, qslSent: true });
     requestChatInvitation('send');
     returnToHome();
   };
@@ -730,6 +732,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       try {
         // El único texto compartido es el enlace de la app; no se agrega ningún mensaje.
         await navigator.share({ files: [imageFile], text: receivedCardLink });
+        onMarkSent?.({ ...qso, qslSent: true });
         returnToHome();
         return;
       } catch (error) {
@@ -749,6 +752,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     downloadLink.click();
     window.setTimeout(() => URL.revokeObjectURL(downloadLink.href), 15000);
     window.open('https://www.tiktok.com/', '_blank', 'noopener,noreferrer');
+    onMarkSent?.({ ...qso, qslSent: true });
     window.alert('La eQSL se descargó y el enlace quedó copiado. En TikTok, adjuntá la imagen y pegá únicamente el enlace.');
     returnToHome();
   };
@@ -767,6 +771,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     const text = `📻 ${invitation} (${myCallsign}).\n${openInstruction} ${receivedCardLink}`;
     const url = 'https://t.me/share/url?url=' + encodeURIComponent(receivedCardLink) + '&text=' + encodeURIComponent(text);
     window.open(url, '_blank', 'noopener,noreferrer');
+    onMarkSent?.({ ...qso, qslSent: true });
     requestChatInvitation('send');
     returnToHome();
   };
@@ -789,6 +794,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     );
     requestChatInvitation('send');
     window.open(`mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`, '_blank');
+    onMarkSent?.({ ...qso, qslSent: true });
     returnToHome();
   };
 
