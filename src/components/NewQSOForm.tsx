@@ -806,7 +806,20 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     }
   };
 
-  const requiredInputClass = (value: string) => value.trim() ? 'border-emerald-500 bg-emerald-950/20' : 'border-rose-500 bg-rose-950/20';
+  const requiredInputClass = (value: string, valid = Boolean(value.trim())) => valid ? 'border-emerald-500 bg-emerald-950/20' : 'border-rose-500 bg-rose-950/20';
+  const validDateForDisplay = /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
+  const validTimeForDisplay = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(time);
+  const validFrequencyForDisplay = (() => {
+    const normalized = frequency.trim().replace(',', '.');
+    if (mode === 'DMR') return normalized.length > 0;
+    const numeric = Number(normalized);
+    if (!normalized || !Number.isFinite(numeric) || numeric <= 0 || numeric > 100000) return false;
+    const is11m = numeric >= 26.965 && numeric <= 27.999;
+    return band === '11 metros' ? is11m : !is11m;
+  })();
+  const validCallsignForDisplay = band === '11 metros'
+    ? /^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/.test(callsign.trim().toUpperCase())
+    : isAmateurRadioCallsign(callsign);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1205,7 +1218,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                   }
                 }}
                 placeholder={band === '11 metros' ? 'Ej. móvil 23, estación Sol' : 'ej. LU7YS, EA1EXP'}
-                className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-lg font-mono font-black text-amber-300 uppercase tracking-widest placeholder:text-slate-600 focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400 ${requiredInputClass(callsign)}`}
+                className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-lg font-mono font-black text-amber-300 uppercase tracking-widest placeholder:text-slate-600 focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400 ${requiredInputClass(callsign, validCallsignForDisplay)}`}
               />
               {recipientRegistration === 'registered' && <p className="mt-1 text-[11px] font-semibold text-emerald-400">Usuario registrado en la app</p>}
               {contestDuplicate && <p role="alert" className="mt-1 animate-pulse text-xs font-black text-rose-400">DUPLICADO EN ESTE CONCURSO</p>}
@@ -1297,7 +1310,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={date}
               onChange={(e) => { setDate(e.target.value); setValidationError(''); }}
-              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(date)}`}
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(date, validDateForDisplay)}`}
             />
           </div>
 
@@ -1310,7 +1323,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={time}
               onChange={(e) => { setTime(e.target.value); setValidationError(''); }}
-              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(time)}`}
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(time, validTimeForDisplay)}`}
             />
           </div>
 
@@ -1329,7 +1342,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 setValidationError('');
               }}
               placeholder={band === '11 metros' ? '27.125' : '7.120'}
-              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-amber-300 font-semibold focus:border-amber-400 focus:outline-hidden ${requiredInputClass(frequency)}`}
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-amber-300 font-semibold focus:border-amber-400 focus:outline-hidden ${requiredInputClass(frequency, validFrequencyForDisplay)}`}
             />
           </div>
 
@@ -1341,7 +1354,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={mode}
               onChange={(e) => { handleModeChange(e.target.value); setValidationError(''); }}
-              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode)}`}
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, HAM_MODES.includes(mode))}`}
             >
               {HAM_MODES.map((m) => (
                 <option key={m} value={m}>
