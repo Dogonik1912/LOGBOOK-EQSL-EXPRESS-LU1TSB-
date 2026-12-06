@@ -94,4 +94,5 @@ export const HAM_MODES = [
   'D-STAR',
   'DMR',
   'FreeDV',
+  'SDR',
 ];
