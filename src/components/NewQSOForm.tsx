@@ -254,7 +254,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       exchangeSentLabel: 'Número de serie enviado',
       exchangeReceivedLabel: 'Número de serie recibido',
       progressive: { enabled: false, start: 1, digits: 3, increment: 1, perBand: false },
-      customFields: [], optionalQsoFields: ['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference'], operatorMode: 'SINGLE', operatorCount: 1,
+      customFields: [], optionalQsoFields: [], operatorMode: 'SINGLE', operatorCount: 1,
       operators: [{ id: 'operator-1', name: '', callsign: identity, sd: getSavedCbStationCallsign() || '' }], activeOperatorId: 'operator-1',
     };
     try {
@@ -270,7 +270,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : defaults.requiredStationFields,
         requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : [],
         customFields: Array.isArray(saved.customFields) ? saved.customFields : [],
-        optionalQsoFields: [...new Set(['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference', ...(Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : [])])],
+        optionalQsoFields: [],
         operatorMode: saved.operatorMode === 'MULTI' ? 'MULTI' : 'SINGLE', operatorCount: Math.max(1, Math.min(20, Number(saved.operatorCount) || 1)),
         operators: Array.isArray(saved.operators) && saved.operators.length ? saved.operators.slice(0,20).map((o:any,i:number)=>({id:String(o.id||`operator-${i+1}`),name:String(o.name||''),callsign:String(o.callsign||''),sd:String(o.sd||'')})) : defaults.operators,
         activeOperatorId: String(saved.activeOperatorId || defaults.activeOperatorId),
@@ -389,7 +389,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       requiredStationFields: Array.isArray(saved.requiredStationFields) ? saved.requiredStationFields : contestConfig.requiredStationFields,
       requiredQsoFields: Array.isArray(saved.requiredQsoFields) ? saved.requiredQsoFields : contestConfig.requiredQsoFields,
       customFields: Array.isArray(saved.customFields) ? saved.customFields : contestConfig.customFields,
-      optionalQsoFields: [...new Set(['rstSent','rstRcvd','exchangeSent','exchangeReceived','grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference', ...(Array.isArray(saved.optionalQsoFields) ? saved.optionalQsoFields : contestConfig.optionalQsoFields)])],
+      optionalQsoFields: [],
       operatorMode: saved.operatorMode === 'MULTI' ? 'MULTI' : 'SINGLE', operatorCount: Math.max(1,Math.min(20,Number(saved.operatorCount)||1)),
       operators: Array.isArray(saved.operators)&&saved.operators.length?saved.operators:contestConfig.operators, activeOperatorId:String(saved.activeOperatorId||contestConfig.activeOperatorId),
     };
@@ -806,6 +806,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     }
   };
 
+  const requiredInputClass = (value: string) => value.trim() ? 'border-emerald-500 bg-emerald-950/20' : 'border-rose-500 bg-rose-950/20';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -826,7 +828,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const numericFrequency = Number(normalizedFrequency);
     const validFrequency = mode === 'DMR' ? normalizedFrequency.length > 0 : normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 100000;
     const is11mFrequency = Number.isFinite(numericFrequency) && numericFrequency >= 26.965 && numericFrequency <= 27.999;
-    const validBandFrequency = mode === 'SDR' ? true : band === '11 metros' ? is11mFrequency : !is11mFrequency;
+    const validBandFrequency = mode === 'DMR' ? true : band === '11 metros' ? is11mFrequency : !is11mFrequency;
     const validMode = HAM_MODES.includes(mode);
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
@@ -1203,7 +1205,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                   }
                 }}
                 placeholder={band === '11 metros' ? 'Ej. móvil 23, estación Sol' : 'ej. LU7YS, EA1EXP'}
-                className="w-full px-3 py-2 bg-slate-950 border border-amber-500/40 rounded-xl text-lg font-mono font-black text-amber-300 uppercase tracking-widest placeholder:text-slate-600 focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
+                className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-lg font-mono font-black text-amber-300 uppercase tracking-widest placeholder:text-slate-600 focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400 ${requiredInputClass(callsign)}`}
               />
               {recipientRegistration === 'registered' && <p className="mt-1 text-[11px] font-semibold text-emerald-400">Usuario registrado en la app</p>}
               {contestDuplicate && <p role="alert" className="mt-1 animate-pulse text-xs font-black text-rose-400">DUPLICADO EN ESTE CONCURSO</p>}
@@ -1295,7 +1297,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={date}
               onChange={(e) => { setDate(e.target.value); setValidationError(''); }}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden"
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(date)}`}
             />
           </div>
 
@@ -1308,7 +1310,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={time}
               onChange={(e) => { setTime(e.target.value); setValidationError(''); }}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden"
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(time)}`}
             />
           </div>
 
@@ -1327,7 +1329,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 setValidationError('');
               }}
               placeholder={band === '11 metros' ? '27.125' : '7.120'}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-amber-300 font-semibold focus:border-amber-400 focus:outline-hidden"
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-amber-300 font-semibold focus:border-amber-400 focus:outline-hidden ${requiredInputClass(frequency)}`}
             />
           </div>
 
@@ -1339,7 +1341,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={mode}
               onChange={(e) => { handleModeChange(e.target.value); setValidationError(''); }}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden"
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode)}`}
             >
               {HAM_MODES.map((m) => (
                 <option key={m} value={m}>
@@ -1383,8 +1385,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </select>
         </label>}
         {contestMode && <div className="space-y-2 pt-1">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
+          {contestConfig.customFields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+            {contestConfig.customFields.map((field) => <div key={field.id}>
+              <label className="mb-1 block text-[11px] text-slate-400">{field.label}{field.required ? ' *' : ''}</label>
+              <input type="text" value={customQsoValues[field.id] || ''} required={field.required} onChange={(e) => setCustomQsoValues((current) => ({ ...current, [field.id]: e.target.value }))} className={`w-full rounded-lg border px-3 py-2 text-xs text-white ${field.required ? requiredInputClass(customQsoValues[field.id] || '') : 'border-slate-800 bg-slate-950'}`} />
+            </div>)}
+          </div>}
+          {(contestConfig.requiredQsoFields.includes('exchangeSent') || contestConfig.requiredQsoFields.includes('exchangeReceived') || contestConfig.progressive.enabled) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {(contestConfig.requiredQsoFields.includes('exchangeSent') || contestConfig.progressive.enabled) && <div>
               <label className="block text-[11px] text-slate-400 mb-1">{contestConfig.exchangeSentLabel}{contestConfig.requiredQsoFields.includes('exchangeSent') ? ' *' : ''}</label>
               <input
                 type="text"
@@ -1396,29 +1404,23 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                   localStorage.setItem('logbook_exchange_sent_default', e.target.value);
                 }}
                 placeholder="Ej. 001, GF05, JUJUY"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden read-only:text-emerald-300"
+                className={`w-full px-3 py-2 border rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden read-only:text-emerald-300 ${contestConfig.requiredQsoFields.includes('exchangeSent') ? requiredInputClass(String(progressiveSentValue || '')) : 'border-slate-800 bg-slate-950'}`}
               />
-            </div>
-            <div>
-              <label className="block text-[11px] text-slate-400 mb-1">{contestConfig.exchangeReceivedLabel}{contestConfig.requiredQsoFields.includes('exchangeReceived') ? ' *' : ''}</label>
+            </div>}
+            {contestConfig.requiredQsoFields.includes('exchangeReceived') && <div>
+              <label className="block text-[11px] text-slate-400 mb-1">{contestConfig.exchangeReceivedLabel} *</label>
               <input
                 type="text"
                 value={exchangeReceived}
                 required={contestConfig.requiredQsoFields.includes('exchangeReceived')}
                 onChange={(e) => setExchangeReceived(e.target.value)}
                 placeholder="Ej. 014, GF05, CORDOBA"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden"
+                className={`w-full px-3 py-2 border rounded-lg text-xs text-slate-200 placeholder:text-slate-600 focus:border-amber-400 focus:outline-hidden ${requiredInputClass(exchangeReceived)}`}
               />
-            </div>
-          </div>
-          {contestConfig.optionalQsoFields.some((key)=>['grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference'].includes(key)) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
-            {([['grid','Locator / Grid Square'],['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).filter(([key])=>contestConfig.optionalQsoFields.includes(key)||contestConfig.requiredQsoFields.includes(key)).map(([key,label])=><label key={key} className="text-[11px] text-slate-400">{label}{contestConfig.requiredQsoFields.includes(key)?' *':''}<input value={key==='grid'?grid:(customQsoValues[key]||'')} required={contestConfig.requiredQsoFields.includes(key)} onChange={e=>key==='grid'?setGrid(e.target.value.toUpperCase()):setCustomQsoValues(c=>({...c,[key]:e.target.value}))} className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white"/></label>)}
+            </div>}
           </div>}
-          {contestConfig.customFields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
-            {contestConfig.customFields.map((field) => <div key={field.id}>
-              <label className="mb-1 block text-[11px] text-slate-400">{field.label}{field.required ? ' *' : ''}</label>
-              <input type="text" value={customQsoValues[field.id] || ''} required={field.required} onChange={(e) => setCustomQsoValues((current) => ({ ...current, [field.id]: e.target.value }))} className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white" />
-            </div>)}
+          {contestConfig.requiredQsoFields.some((key)=>['grid','province','cqZone','ituZone','power','category','iotaReference','sotaReference'].includes(key)) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
+            {([['grid','Locator / Grid Square'],['province','Provincia / estado / distrito'],['cqZone','Zona CQ'],['ituZone','Zona ITU'],['power','Potencia (W)'],['category','Categoría'],['iotaReference','Referencia IOTA'],['sotaReference','Referencia SOTA']] as Array<[string,string]>).filter(([key])=>contestConfig.requiredQsoFields.includes(key)).map(([key,label])=><label key={key} className="text-[11px] text-slate-400">{label} *<input value={key==='grid'?grid:(customQsoValues[key]||'')} required onChange={e=>key==='grid'?setGrid(e.target.value.toUpperCase()):setCustomQsoValues(c=>({...c,[key]:e.target.value}))} className={`mt-1 w-full rounded-lg border px-3 py-2 text-xs text-white ${requiredInputClass(key==='grid'?grid:(customQsoValues[key]||''))}`}/></label>)}
           </div>}
         </div>}
 
