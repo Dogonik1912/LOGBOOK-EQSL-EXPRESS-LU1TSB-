@@ -446,6 +446,8 @@ function MainApp() {
     telegram?: string;
     originalEqslId?: string;
   } | null>(null);
+  const [isSendEQSLModalOpen, setIsSendEQSLModalOpen] = useState(false);
+  const [sendEQSLData, setSendEQSLData] = useState<typeof replyData>(null);
   const [, setRefreshKey] = useState(0);
 
 
@@ -723,6 +725,22 @@ function MainApp() {
     setIsReplyModalOpen(true);
   };
 
+  const handleOpenSendEQSLEmailForQSO = (qso: QSO) => {
+    const myCurrentCall = getUserCallsign() || DEFAULT_CALLSIGN;
+    setSendEQSLData({
+      replyToCall: qso.callsign,
+      myCall: /11\\s*metros|11m|27\\s*mhz|banda ciudadana|\\bcb\\b/i.test(String(qso.band || '')) ? (qso.stationCallsign || localStorage.getItem('cb_station_callsign') || myCurrentCall) : myCurrentCall,
+      date: qso.date,
+      time: qso.time,
+      band: qso.band,
+      frequency: qso.frequency,
+      mode: qso.mode,
+      rst: qso.rstSent || '59',
+      email: qso.email || '',
+    });
+    setIsSendEQSLModalOpen(true);
+  };
+
   const handleOpenManualReply = () => {
     const myCurrentCall = getUserCallsign() || DEFAULT_CALLSIGN;
     setReplyData({
@@ -827,6 +845,7 @@ function MainApp() {
             onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
             onImportADIF={handleImportADIF}
             onOpenReply={handleOpenReplyForQSO}
+            onSendEQSLEmail={handleOpenSendEQSLEmailForQSO}
           /></DeferredMount>
         </NewQSOForm></DeferredMount>
 
@@ -874,6 +893,17 @@ function MainApp() {
         qso={activeEQSLQSO}
         onClose={() => setActiveEQSLQSO(null)}
         onOpenReply={handleOpenReplyForQSO}
+      /></Suspense>}
+
+      {/* Modal independiente para enviar una eQSL nueva desde el Libro de Guardia */}
+      {isSendEQSLModalOpen && <Suspense fallback={null}><ReplyEQSLModal
+        isOpen={isSendEQSLModalOpen}
+        mode="send"
+        initialData={sendEQSLData}
+        onClose={() => {
+          setIsSendEQSLModalOpen(false);
+          setSendEQSLData(null);
+        }}
       /></Suspense>}
 
       {/* Modal de Responder con eQSL */}
