@@ -354,7 +354,7 @@ function MainApp() {
     (log.qsos || []).forEach((q) => snapshotById.set(q.id, { ...q }));
     qsos
       .filter((q) => q.contestLogId === log.id || (!q.contestLogId && q.contestLogName === log.name))
-      .forEach((q) => { if (!snapshotById.has(q.id)) snapshotById.set(q.id, { ...q }); });
+      .forEach((q) => { snapshotById.set(q.id, { ...(snapshotById.get(q.id) || {} as QSO), ...q }); });
     const snapshot = Array.from(snapshotById.values());
     if (snapshot.length === 0) {
       window.alert('No se encontraron QSO vinculados a este concurso. El concurso sigue activo para proteger sus datos.');
@@ -574,6 +574,7 @@ function MainApp() {
           whatsappUsername: qso.whatsappUsername || existing.whatsappUsername,
           telegram: qso.telegram || existing.telegram,
           notes: qso.notes || existing.notes,
+          name: qso.name || existing.name,
           qslSent: Boolean(existing.qslSent || qso.qslSent),
           qslRcvd: Boolean(existing.qslRcvd || qso.qslRcvd),
         }
