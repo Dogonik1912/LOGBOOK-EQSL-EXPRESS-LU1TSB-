@@ -729,7 +729,7 @@ function MainApp() {
     const myCurrentCall = getUserCallsign() || DEFAULT_CALLSIGN;
     setSendEQSLData({
       replyToCall: qso.callsign,
-      myCall: /11\\s*metros|11m|27\\s*mhz|banda ciudadana|\\bcb\\b/i.test(String(qso.band || '')) ? (qso.stationCallsign || localStorage.getItem('cb_station_callsign') || myCurrentCall) : myCurrentCall,
+      myCall: /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) ? (qso.stationCallsign || localStorage.getItem('cb_station_callsign') || myCurrentCall) : myCurrentCall,
       date: qso.date,
       time: qso.time,
       band: qso.band,
