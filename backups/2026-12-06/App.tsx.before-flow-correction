@@ -1,0 +1,1016 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { QSO, DEFAULT_CALLSIGN } from './types';
+import { Header } from './components/Header';
+import { Footer } from './components/Footer';
+import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
+import { PendingEqslDeliveries } from './components/PendingEqslDeliveries';
+import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
+import { persistProfileContacts } from './services/profileContacts';
+import { startAutomaticUiTranslation } from './services/appLanguage';
+import { getUserCallsign } from './services/qrzService';
+import { InitialSdValidation } from './components/InitialSdValidation';
+import { UserPublicProfile, openUserProfile } from './components/UserPublicProfile';
+import { GridLocatorReminder } from './components/GridLocatorReminder';
+import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
+import { LogBookAssistant } from './components/LogBookAssistant';
+import { fetchContestArchives, saveContestArchives, deleteContestArchive, type ContestArchiveRecord } from './services/contestArchiveSync';
+
+
+
+const Ft8BridgePanel = React.lazy(() => import('./components/Ft8BridgePanel').then((m) => ({ default: m.Ft8BridgePanel })));
+const Ft8BridgeOnboardingPage = React.lazy(() => import('./components/Ft8BridgeOnboardingPage').then((m) => ({ default: m.Ft8BridgeOnboardingPage })));
+const NewQSOForm = React.lazy(() => import('./components/NewQSOForm').then((m) => ({ default: m.NewQSOForm })));
+const LiveLog = React.lazy(() => import('./components/LiveLog').then((m) => ({ default: m.LiveLog })));
+const UserSettingsModal = React.lazy(() => import('./components/UserSettingsModal').then((m) => ({ default: m.UserSettingsModal })));
+const EQSLCardModal = React.lazy(() => import('./components/EQSLCardModal').then((m) => ({ default: m.EQSLCardModal })));
+const ReplyEQSLModal = React.lazy(() => import('./components/ReplyEQSLModal').then((m) => ({ default: m.ReplyEQSLModal })));
+const ReceivedEQSLPage = React.lazy(() => import('./components/ReceivedEQSLPage').then((m) => ({ default: m.ReceivedEQSLPage })));
+const EQSLMailbox = React.lazy(() => import('./components/EQSLMailbox').then((m) => ({ default: m.EQSLMailbox })));
+const CommunityChat = React.lazy(() => import('./components/CommunityChat').then((m) => ({ default: m.CommunityChat })));
+const LBComunica = React.lazy(() => import('./components/LBComunica').then((m) => ({ default: m.LBComunica })));
+const MorseDecoder = React.lazy(() => import('./components/MorseDecoder').then((m) => ({ default: m.MorseDecoder })));
+const SDRSmart = React.lazy(() => import('./components/SDRSmart').then((m) => ({ default: m.SDRSmart })));
+const PrivateMessages = React.lazy(() => import('./components/PrivateMessages').then((m) => ({ default: m.PrivateMessages })));
+const LiveSpots = React.lazy(() => import('./components/LiveSpots').then((m) => ({ default: m.LiveSpots })));
+const DistanceCalculator = React.lazy(() => import('./components/DistanceCalculator').then((m) => ({ default: m.DistanceCalculator })));
+const EventsAndContests = React.lazy(() => import('./components/EventsAndContests').then((m) => ({ default: m.EventsAndContests })));
+const PropagationReport = React.lazy(() => import('./components/PropagationReport').then((m) => ({ default: m.PropagationReport })));
+const PatentGenerator = React.lazy(() => import('./components/PatentGenerator').then((m) => ({ default: m.PatentGenerator })));
+const UserDirectory = React.lazy(() => import('./components/UserDirectory').then((m) => ({ default: m.UserDirectory })));
+const PatentDownloadedPage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentDownloadedPage })));
+const PatentSharePage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentSharePage })));
+
+function DeferredMount({ children, activateOnHash }: { children: React.ReactNode; activateOnHash?: string }) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [activated, setActivated] = useState(false);
+  useEffect(() => {
+    if (!activateOnHash) return;
+    const activateForDeepLink = () => {
+      if (window.location.hash === `#${activateOnHash}`) setActivated(true);
+    };
+    activateForDeepLink();
+    window.addEventListener('hashchange', activateForDeepLink);
+    return () => window.removeEventListener('hashchange', activateForDeepLink);
+  }, [activateOnHash]);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || activated) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setActivated(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setActivated(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '1200px 0px' });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [activated]);
+  return (
+    <div ref={hostRef} className="w-full min-w-0">
+      {activated
+        ? <Suspense fallback={<div className="min-h-16 w-full animate-pulse rounded-xl bg-slate-900/5" aria-label="Cargando apartado" />}>{children}</Suspense>
+        : <div className="min-h-16 w-full" aria-hidden="true" />}
+    </div>
+  );
+}
+
+interface ContestLogRecord extends ContestArchiveRecord { qsos?: QSO[]; }
+interface LLOTAActivityLog { id: string; name: string; reference: string; activityType: string; startedAt: string; finishedAt: string; qsos: QSO[]; }
+
+const QSO_BACKUP_DB = 'logbook-offline-qso';
+const QSO_BACKUP_STORE = 'qsos';
+
+const openQsoBackupDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
+  if (!('indexedDB' in window)) { reject(new Error('IndexedDB no disponible')); return; }
+  const request = indexedDB.open(QSO_BACKUP_DB, 1);
+  request.onupgradeneeded = () => {
+    if (!request.result.objectStoreNames.contains(QSO_BACKUP_STORE)) {
+      request.result.createObjectStore(QSO_BACKUP_STORE);
+    }
+  };
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error || new Error('No se pudo abrir el respaldo del Libro de Guardia'));
+});
+
+const saveQsoBackup = async (qsos: QSO[]) => {
+  const db = await openQsoBackupDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(QSO_BACKUP_STORE, 'readwrite');
+    tx.objectStore(QSO_BACKUP_STORE).put(qsos, 'current');
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('No se pudo guardar el respaldo de QSO'));
+    tx.onabort = () => reject(tx.error || new Error('Se canceló el respaldo de QSO'));
+  });
+  db.close();
+};
+
+const loadQsoBackup = async (): Promise<QSO[] | null> => {
+  const db = await openQsoBackupDb();
+  try {
+    return await new Promise<QSO[] | null>((resolve, reject) => {
+      const request = db.transaction(QSO_BACKUP_STORE, 'readonly').objectStore(QSO_BACKUP_STORE).get('current');
+      request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result as QSO[] : null);
+      request.onerror = () => reject(request.error || new Error('No se pudo leer el respaldo de QSO'));
+    });
+  } finally {
+    db.close();
+  }
+};
+function MainApp() {
+  const [onlineOperators, setOnlineOperators] = useState<Array<{callsign:string; room:'ham'|'11m'}>>([]);
+  const [onlineIdentities, setOnlineIdentities] = useState<Array<{callsign:string; identity_type:'ham'|'11m'}>>([]);
+  const [onlineActiveRoom, setOnlineActiveRoom] = useState<'ham'|'11m'>(() => localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
+  const [onlineIdentityTypesReady, setOnlineIdentityTypesReady] = useState(false);
+  const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
+  const [privateMessagesExpanded, setPrivateMessagesExpanded] = useState(false);
+
+  useEffect(() => {
+    const handlePrivateMessagesLayout = (event: Event) => {
+      const detail = (event as CustomEvent<{open?: boolean}>).detail;
+      setPrivateMessagesExpanded(detail?.open === true);
+    };
+    window.addEventListener('private-messages-layout', handlePrivateMessagesLayout);
+    return () => window.removeEventListener('private-messages-layout', handlePrivateMessagesLayout);
+  }, []);
+
+  useEffect(() => {
+    const updateOnline = (event: Event) => {
+      const detail = (event as CustomEvent<{users?:Array<{callsign?:string;room?:string}>}>).detail;
+      const users = Array.isArray(detail?.users) ? detail.users : [];
+      const unique = new Map<string, {callsign:string;room:'ham'|'11m'}>();
+      users.forEach((user) => {
+        const callsign = String(user?.callsign || '').trim().toUpperCase();
+        if (!callsign) return;
+        const room = user.room === '11m' ? '11m' : 'ham';
+        unique.set(room + ':' + callsign, { callsign, room });
+      });
+      setOnlineOperators(Array.from(unique.values()).sort((a,b) => a.callsign.localeCompare(b.callsign)));
+    };
+    const updateIdentityTypes = (event: Event) => {
+      const detail = (event as CustomEvent<{identities?:Array<{callsign?:string;identity_type?:string}>;activeCallsign?:string}>).detail;
+      const identities = Array.isArray(detail?.identities) ? detail.identities : [];
+      const normalized = identities
+        .filter((identity) => typeof identity.callsign === 'string' && identity.callsign.trim())
+        .map((identity) => ({ callsign: identity.callsign!.trim().toUpperCase(), identity_type: identity.identity_type === '11m' ? '11m' as const : 'ham' as const }));
+      setOnlineIdentities(normalized);
+      const activeCallsign = String(detail?.activeCallsign || '').trim().toUpperCase();
+      const selected = normalized.find((identity) => identity.callsign === activeCallsign);
+      if (activeCallsign === 'DOGON1K') {
+        setOnlineActiveRoom(localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
+      } else if (selected) {
+        setOnlineActiveRoom(selected.identity_type);
+      }
+      setOnlineIdentityTypesReady(true);
+    };
+    const updateActiveIdentity = (event: Event) => {
+      const callsign = String((event as CustomEvent<{callsign?:string}>).detail?.callsign || '').trim().toUpperCase();
+      if (callsign === 'DOGON1K') {
+        setOnlineActiveRoom(localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
+        return;
+      }
+      const selected = onlineIdentities.find((identity) => identity.callsign === callsign);
+      if (selected) setOnlineActiveRoom(selected.identity_type);
+    };
+    const updateActiveRoom = (event: Event) => {
+      const room = (event as CustomEvent<{room?:string}>).detail?.room;
+      if (room === 'ham' || room === '11m') setOnlineActiveRoom(room);
+    };
+    window.addEventListener('logbook-online-users', updateOnline);
+    window.addEventListener('community-account-identities-loaded', updateIdentityTypes);
+    window.addEventListener('community-active-identity-changed', updateActiveIdentity);
+    window.addEventListener('community-room-changed', updateActiveRoom);
+    return () => {
+      window.removeEventListener('logbook-online-users', updateOnline);
+      window.removeEventListener('community-account-identities-loaded', updateIdentityTypes);
+      window.removeEventListener('community-active-identity-changed', updateActiveIdentity);
+      window.removeEventListener('community-room-changed', updateActiveRoom);
+    };
+  }, [onlineIdentities]);
+  const visibleOnlineOperators = onlineOperators.filter((user) => user.room === onlineActiveRoom);
+  const [qsos, setQsos] = useState<QSO[]>(() => {
+    const saved = localStorage.getItem('logbook_qsos');
+    if (saved) {
+      try {
+        return (JSON.parse(saved) as QSO[]).filter((q) => !['qso-1', 'qso-2', 'qso-3'].includes(q.id));
+      } catch (e) {
+        console.error('Error reading logbook_qsos', e);
+      }
+    }
+    return [];
+  });
+
+  // IndexedDB mantiene una segunda copia persistente del log para poder
+  // recuperarlo si localStorage se borra, se corrompe o el navegador lo bloquea.
+  useEffect(() => {
+    let active = true;
+    let localLogIsValid = false;
+    try {
+      const raw = localStorage.getItem('logbook_qsos');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        localLogIsValid = Array.isArray(parsed);
+      }
+    } catch { /* Intentar recuperar la copia durable de IndexedDB. */ }
+
+    if (!localLogIsValid) {
+      void loadQsoBackup().then((backup) => {
+        if (!active || !backup) return;
+        const safeBackup = backup.filter((q) => q && typeof q.id === 'string' && typeof q.callsign === 'string');
+        setQsos(safeBackup);
+        try { localStorage.setItem('logbook_qsos', JSON.stringify(safeBackup)); } catch { /* IndexedDB conserva la copia. */ }
+      }).catch((error) => console.warn('No se pudo recuperar el respaldo local de QSO:', error));
+    }
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => { void persistProfileContacts(qsos); }, [qsos]);
+
+  const [contestLogs, setContestLogs] = useState<ContestLogRecord[]>(() => {
+    try { return JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; }
+    catch { return []; }
+  });
+  const contestSyncInFlight = useRef(false);
+  const contestSyncReady = useRef(false);
+  const syncContestArchives = async () => {
+    if (contestSyncInFlight.current || !localStorage.getItem('community_chat_identity_token')) return;
+    contestSyncInFlight.current = true;
+    try {
+      const firstRemote = await fetchContestArchives();
+      const ownerCallsign = firstRemote.ownerCallsign;
+      if (!ownerCallsign) throw new Error('El servidor no devolvió la identidad dueña del archivo.');
+      let storedOwner = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+      const legacyTombstonesBelongToOwner = !storedOwner || storedOwner === ownerCallsign;
+      let localLogs: ContestLogRecord[] = [];
+      try { localLogs = JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
+
+      if (storedOwner && storedOwner !== ownerCallsign) {
+        localStorage.setItem(`logbook_contest_logs_local_${storedOwner}`, JSON.stringify(localLogs));
+        const oldTombstones = localStorage.getItem(`logbook_contest_log_tombstones_${storedOwner}`) || localStorage.getItem('logbook_contest_log_tombstones') || '[]';
+        localStorage.setItem(`logbook_contest_log_tombstones_${storedOwner}`, oldTombstones);
+        localStorage.removeItem('logbook_contest_log_tombstones');
+        try { localLogs = JSON.parse(localStorage.getItem(`logbook_contest_logs_local_${ownerCallsign}`) || '[]') as ContestLogRecord[]; } catch { localLogs = []; }
+        localStorage.setItem('logbook_contest_logs', JSON.stringify(localLogs));
+      }
+      localStorage.setItem('logbook_contest_archive_owner', ownerCallsign);
+      storedOwner = ownerCallsign;
+      const tombstoneKey = `logbook_contest_log_tombstones_${ownerCallsign}`;
+      const legacyTombstones = localStorage.getItem('logbook_contest_log_tombstones') || '[]';
+      const pendingDeletes = (() => {
+        try { return JSON.parse(localStorage.getItem(tombstoneKey) || (legacyTombstonesBelongToOwner ? legacyTombstones : '[]')) as string[]; }
+        catch { return []; }
+      })();
+      const completedDeletes: string[] = [];
+      for (const id of pendingDeletes) {
+        try { await deleteContestArchive(id); completedDeletes.push(id); }
+        catch (error) { console.warn('El borrado del log se sincronizará cuando vuelva la conexión:', error); }
+      }
+      const remainingDeletes = pendingDeletes.filter((id) => !completedDeletes.includes(id));
+      localStorage.setItem(tombstoneKey, JSON.stringify(remainingDeletes));
+      if (completedDeletes.length && localStorage.getItem('logbook_contest_log_tombstones')) {
+        localStorage.removeItem('logbook_contest_log_tombstones');
+      }
+
+      const remoteLogs = completedDeletes.length ? await fetchContestArchives().then((result) => result.logs) : firstRemote.logs;
+      const byId = new Map<string, ContestLogRecord>();
+      for (const log of localLogs) byId.set(log.id, log);
+      for (const remote of remoteLogs) {
+        if (remainingDeletes.includes(remote.id)) { byId.delete(remote.id); continue; }
+        const local = byId.get(remote.id);
+        const localTime = new Date(local?.updatedAt || local?.finishedAt || 0).getTime();
+        const remoteTime = new Date(remote.updatedAt || remote.finishedAt || 0).getTime();
+        const deletedTime = remote.deletedAt ? new Date(remote.deletedAt).getTime() : 0;
+        if (deletedTime && deletedTime >= localTime) {
+          byId.delete(remote.id);
+        } else if (!local || remoteTime > localTime) {
+          byId.set(remote.id, remote as ContestLogRecord);
+        }
+      }
+      const merged = Array.from(byId.values()).filter((log) => !log.deletedAt);
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(merged));
+      localStorage.setItem(`logbook_contest_logs_local_${ownerCallsign}`, JSON.stringify(merged));
+      setContestLogs(merged);
+      await saveContestArchives(merged as ContestArchiveRecord[]);
+      contestSyncReady.current = true;
+    } catch (error) {
+      console.warn('No se pudo sincronizar todavía el archivo de concursos:', error);
+    } finally {
+      contestSyncInFlight.current = false;
+    }
+  };
+  useEffect(() => {
+    void syncContestArchives();
+    const onResume = () => { if (!document.hidden) void syncContestArchives(); };
+    const onOnline = () => void syncContestArchives();
+    const onVisibilityChange = () => { if (!document.hidden) void syncContestArchives(); };
+    const interval = window.setInterval(() => { if (!document.hidden) void syncContestArchives(); }, 30000);
+    window.addEventListener('logbook-app-resumed', onResume);
+    window.addEventListener('user-profile-updated', onResume);
+    window.addEventListener('community-active-identity-changed', onResume);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('logbook-app-resumed', onResume);
+      window.removeEventListener('user-profile-updated', onResume);
+      window.removeEventListener('community-active-identity-changed', onResume);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+  useEffect(() => {
+    if (!contestSyncReady.current) return;
+    const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+    if (!ownerCallsign) return;
+    localStorage.setItem('logbook_contest_logs', JSON.stringify(contestLogs));
+    localStorage.setItem(`logbook_contest_logs_local_${ownerCallsign}`, JSON.stringify(contestLogs));
+    void saveContestArchives(contestLogs as ContestArchiveRecord[]).catch((error) => console.warn('No se pudo subir el cambio del archivo de concursos:', error));
+  }, [contestLogs]);
+  const [llotaLogs, setLLOTALogs] = useState<LLOTAActivityLog[]>(() => { try { return JSON.parse(localStorage.getItem('logbook_llota_activity_logs') || '[]') as LLOTAActivityLog[]; } catch { return []; } });
+  const handleFinishLLOTA = (log: Omit<LLOTAActivityLog, 'qsos'>): boolean => {
+    const snapshot = qsos.filter(q => q.llotaActivityId === log.id).map(q => ({ ...q }));
+    if (!snapshot.length) { window.alert('No se encontraron QSO de esta actividad. La referencia seguirá activa para proteger los datos.'); return false; }
+    const archived: LLOTAActivityLog = { ...log, qsos: snapshot, name: log.name || log.reference };
+    const updated = [archived, ...llotaLogs.filter(item => item.id !== log.id)];
+    try {
+      localStorage.setItem('logbook_llota_activity_logs', JSON.stringify(updated));
+      const check = JSON.parse(localStorage.getItem('logbook_llota_activity_logs') || '[]') as LLOTAActivityLog[];
+      const saved = check.find(item => item.id === log.id);
+      if (!saved || saved.qsos?.length !== snapshot.length) throw new Error('Verificación de archivo fallida');
+      setLLOTALogs(updated);
+      return true;
+    } catch (error) { console.error(error); window.alert('No se pudo verificar el archivo LLOTA. La actividad sigue activa.'); return false; }
+  };
+  const handleFinishContest = (log: ContestLogRecord): boolean => {
+    // No cerrar el concurso si no podemos confirmar que hay QSO asociados y archivados.
+    const snapshotById = new Map<string, QSO>();
+    (log.qsos || []).forEach((q) => snapshotById.set(q.id, { ...q }));
+    qsos
+      .filter((q) => q.contestLogId === log.id || (!q.contestLogId && q.contestLogName === log.name))
+      .forEach((q) => { if (!snapshotById.has(q.id)) snapshotById.set(q.id, { ...q }); });
+    const snapshot = Array.from(snapshotById.values());
+    if (snapshot.length === 0) {
+      window.alert('No se encontraron QSO vinculados a este concurso. El concurso sigue activo para proteger sus datos.');
+      return false;
+    }
+
+    const stationCallsign = String(log.stationCallsign || snapshot[0]?.stationCallsign || getUserCallsign() || DEFAULT_CALLSIGN).trim().toUpperCase();
+    const stationType = log.stationType || (snapshot.some((q) => q.band === '11 metros') ? '11m' : 'ham');
+    const archivedLog: ContestLogRecord = { ...log, stationCallsign, stationType, updatedAt: new Date().toISOString(), deletedAt: null, qsos: snapshot };
+    const updated = [archivedLog, ...contestLogs.filter((item) => item.id !== log.id)];
+    try {
+      // Persistir primero; solo después confirmar el cierre al formulario.
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(updated));
+      const verification = JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[];
+      const saved = verification.find((item) => item.id === log.id);
+      if (!saved || !Array.isArray(saved.qsos) || saved.qsos.length !== snapshot.length) {
+        throw new Error('La verificación del log archivado no coincide.');
+      }
+      setContestLogs(updated);
+      return true;
+    } catch (error) {
+      console.error('No se pudo archivar el log del concurso:', error);
+      window.alert('No se pudo verificar el archivo del concurso. El concurso sigue activo y sus datos no se han limpiado.');
+      return false;
+    }
+  };
+
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const settingsHistoryEntry = useRef(false);
+
+  useEffect(() => {
+    // Atrás debe cerrar primero Ajustes si está abierto; si no, dejamos que
+    // el navegador o el sistema operativo salga de la app de forma normal.
+    const handlePopState = () => {
+      if (settingsHistoryEntry.current) {
+        settingsHistoryEntry.current = false;
+        setIsSettingsModalOpen(false);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleOpenSettings = () => {
+    if (!settingsHistoryEntry.current) {
+      window.history.pushState({ logbookSettingsModal: true }, '', window.location.href);
+      settingsHistoryEntry.current = true;
+    }
+    setIsSettingsModalOpen(true);
+  };
+
+  useEffect(() => {
+    const openGridSettings = () => {
+      handleOpenSettings();
+      // Esperar a que el modal de Ajustes esté montado y llevar el foco
+      // directamente al campo Grid Locator.
+      window.setTimeout(() => {
+        const field = document.getElementById('user-grid-locator') as HTMLInputElement | null;
+        field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        field?.focus({ preventScroll: true });
+      }, 350);
+    };
+    window.addEventListener('open-user-settings-grid', openGridSettings);
+    return () => window.removeEventListener('open-user-settings-grid', openGridSettings);
+  }, []);
+
+  const handleCloseSettings = () => {
+    setIsSettingsModalOpen(false);
+    if (settingsHistoryEntry.current) {
+      settingsHistoryEntry.current = false;
+      if (window.history.state?.logbookSettingsModal) window.history.back();
+    }
+  };
+  const [activeEQSLQSO, setActiveEQSLQSO] = useState<QSO | null>(null);
+  const [activeEQSLOrigin, setActiveEQSLOrigin] = useState<'archivo' | 'guardia'>('guardia');
+  const [activeEQSLDeliveryMethod, setActiveEQSLDeliveryMethod] = useState<'email' | 'whatsapp' | 'telegram' | 'tiktok' | null>(null);
+  const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
+  const [replyData, setReplyData] = useState<{
+    replyToCall: string;
+    myCall?: string;
+    date?: string;
+    time?: string;
+    band?: string;
+    frequency?: string;
+    mode?: string;
+    rst?: string;
+    rstSent?: string;
+    rstRcvd?: string;
+    email?: string;
+    whatsapp?: string;
+    whatsappUsername?: string;
+    telegram?: string;
+    originalEqslId?: string;
+  } | null>(null);
+  const [isSendEQSLModalOpen, setIsSendEQSLModalOpen] = useState(false);
+  const [sendEQSLData, setSendEQSLData] = useState<typeof replyData>(null);
+  const [, setRefreshKey] = useState(0);
+
+
+
+  // Verificar si se abrió mediante un enlace de responder eQSL (?reply_to=...).
+  useEffect(() => {
+    // Revisar si vino desde un enlace de respuesta compartida
+    const urlParams = new URLSearchParams(window.location.search);
+    const replyToParam = urlParams.get('reply_to');
+    const replyEQSLId = urlParams.get('reply_eqsl');
+    // Abrir el editor de respuesta desde el enlace corto; los datos llegan desde el servidor,
+    // no desde parámetros extensos en la URL.
+    if (replyEQSLId) {
+      fetch('/api/eqsl-share?id=' + encodeURIComponent(replyEQSLId), { cache: 'no-store' })
+        .then(async (response) => {
+          const result = await response.json();
+          if (!response.ok || !result.card) throw new Error(result.error || 'No se encontró la eQSL.');
+          const card = result.card;
+          setReplyData({
+            replyToCall: String(card.from || ''),
+            myCall: /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(card.band || '')) ? (localStorage.getItem('cb_station_callsign') || String(card.to || '')) : (String(card.to || '').trim().toUpperCase() || getUserCallsign() || DEFAULT_CALLSIGN),
+            date: String(card.date || ''),
+            time: String(card.time || ''),
+            band: String(card.band || '40m'),
+            frequency: String(card.frequency || '7.120'),
+            mode: String(card.mode || 'SSB'),
+            rst: String(card.rstRcvd || '59'),
+            originalEqslId: replyEQSLId,
+          });
+          setIsReplyModalOpen(true);
+          const cleanParams = new URLSearchParams(window.location.search);
+          cleanParams.delete('reply_eqsl');
+          const nextQuery = cleanParams.toString();
+          window.history.replaceState({}, '', window.location.pathname + (nextQuery ? '?' + nextQuery : ''));
+        })
+        .catch((error) => window.alert(error instanceof Error ? error.message : 'No se pudo abrir la respuesta eQSL.'));
+    }
+
+    // Enlaces antiguos compatibles: abrir el editor desde parámetros tradicionales.
+    if (replyToParam) {
+      setReplyData({
+        replyToCall: replyToParam,
+        myCall: urlParams.get('to_call') || '',
+        date: urlParams.get('date') || '',
+        time: urlParams.get('time') || '',
+        band: urlParams.get('band') || '40m',
+        frequency: urlParams.get('freq') || '7.120',
+        mode: urlParams.get('mode') || 'SSB',
+        rst: urlParams.get('rst') || '59',
+        email: urlParams.get('email') || '',
+        whatsapp: urlParams.get('wa') || '',
+        whatsappUsername: urlParams.get('wa_user') || '',
+        telegram: urlParams.get('telegram') || '',
+      });
+      setIsReplyModalOpen(true);
+    }
+
+  }, []);
+
+  // Guardar QSOs en localStorage cada vez que cambien
+  const handleSaveQsos = useCallback((newQsos: QSO[]) => {
+    setQsos(newQsos);
+    const serialized = JSON.stringify(newQsos);
+    try {
+      localStorage.setItem('logbook_qsos', serialized);
+    } catch (error) {
+      console.warn('No se pudo actualizar localStorage; se conserva el respaldo IndexedDB:', error);
+    }
+    // Guardar también en IndexedDB antes de depender de cualquier servicio remoto.
+    void saveQsoBackup(newQsos).catch((error) => {
+      console.error('No se pudo guardar la segunda copia local de QSO:', error);
+    });
+  }, []);
+
+  const handleImportBridgeQsos = useCallback((incoming: QSO[]) => {
+    const defaultStation = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    const keyOf = (q: QSO) => [
+      String(q.callsign || '').trim().toUpperCase(), q.date, q.time,
+      String(q.band || '').trim().toUpperCase(),
+      String(q.frequency || '').trim().replace(',', '.'),
+      String(q.mode || '').trim().toUpperCase(),
+      String(q.stationCallsign || defaultStation).trim().toUpperCase(),
+    ].join('|');
+    const known = new Set(qsos.map(keyOf));
+    const added = incoming.filter((q) => {
+      const key = keyOf(q);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    if (added.length) handleSaveQsos([...qsos, ...added]);
+    return added.length;
+  }, [qsos, handleSaveQsos]);
+
+  const handleAddQSO = (qso: QSO, openEQSL = true, publishSpot = true, allowDuplicate = false) => {
+    // Evitar duplicados al guardar una respuesta eQSL de un QSO que ya estaba cargado.
+    const makeQsoKey = (item: QSO) => [
+      String(item.callsign || '').trim().toUpperCase(),
+      item.date,
+      item.time,
+      String(item.band || '').trim().toUpperCase(),
+      String(item.frequency || '').trim().replace(',', '.'),
+      String(item.mode || '').trim().toUpperCase(),
+    ].join('|');
+    const key = makeQsoKey(qso);
+    const existing = qsos.find((item) => {
+      if (makeQsoKey(item) !== key) return false;
+      if (qso.contestLogId) return item.contestLogId === qso.contestLogId && !item.llotaActivityId;
+      if (qso.contestLogName) return !item.contestLogId && !item.llotaActivityId && item.contestLogName === qso.contestLogName;
+      return !item.contestLogId && !item.contestLogName && !item.llotaActivityId;
+    });
+    const trackedQSO: QSO = existing && !allowDuplicate && !qso.llotaActivityId
+      ? {
+          ...existing,
+          ...qso,
+          id: existing.id,
+          email: qso.email || existing.email,
+          whatsapp: qso.whatsapp || existing.whatsapp,
+          whatsappRaw: qso.whatsappRaw || existing.whatsappRaw,
+          whatsappUsername: qso.whatsappUsername || existing.whatsappUsername,
+          telegram: qso.telegram || existing.telegram,
+          notes: qso.notes || existing.notes,
+          qslSent: Boolean(existing.qslSent || qso.qslSent),
+          qslRcvd: Boolean(existing.qslRcvd || qso.qslRcvd),
+        }
+      : { ...qso };
+    const updated = existing && !allowDuplicate && !qso.llotaActivityId
+      ? qsos.map((item) => item.id === existing.id ? trackedQSO : item)
+      : [trackedQSO, ...qsos];
+    handleSaveQsos(updated);
+    if (existing && !allowDuplicate) syncArchivedContestQsoUpdate(trackedQSO);
+    // Las respuestas eQSL actualizan el libro local, pero no son un nuevo QSO/spot.
+    // Solo el formulario de un contacto real puede publicar un spot compartido.
+    if (publishSpot) void import('./components/LiveSpots').then(({ publishQsoSpot }) => publishQsoSpot(trackedQSO));
+    // Cargar QSO y abrir la tarjeta son acciones distintas; la respuesta usa openEQSL=false.
+    if (openEQSL) {
+      setActiveEQSLOrigin('guardia');
+      setActiveEQSLDeliveryMethod(null);
+      setActiveEQSLQSO(trackedQSO);
+    }
+  };
+
+  const syncArchivedContestQsoUpdate = (updatedQSO: QSO) => {
+    let changed = false;
+    const updatedLogs = contestLogs.map((log) => {
+      if (!log.qsos?.some((q) => q.id === updatedQSO.id)) return log;
+      changed = true;
+      return { ...log, updatedAt: new Date().toISOString(), qsos: log.qsos.map((q) => q.id === updatedQSO.id ? { ...updatedQSO } : q) };
+    });
+    if (!changed) return;
+    try {
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(updatedLogs));
+      setContestLogs(updatedLogs);
+    } catch (error) {
+      console.error('No se pudo actualizar el QSO dentro del archivo del concurso:', error);
+    }
+  };
+
+  const handleUpdateQSO = (updatedQSO: QSO) => {
+    const updated = qsos.map((q) => (q.id === updatedQSO.id ? updatedQSO : q));
+    handleSaveQsos(updated);
+    syncArchivedContestQsoUpdate(updatedQSO);
+  };
+
+  const syncArchivedSnapshotsAfterQsoDeletion = (ids: string[]) => {
+    const idSet = new Set(ids);
+    const nextContestLogs = contestLogs.map((log) => ({ ...log, updatedAt: new Date().toISOString(), qsos: log.qsos?.filter((q) => !idSet.has(q.id)) }));
+    const nextLLOTALogs = llotaLogs.map((log) => ({ ...log, qsos: log.qsos.filter((q) => !idSet.has(q.id)) }));
+    try {
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(nextContestLogs));
+      localStorage.setItem('logbook_llota_activity_logs', JSON.stringify(nextLLOTALogs));
+      setContestLogs(nextContestLogs);
+      setLLOTALogs(nextLLOTALogs);
+    } catch (error) {
+      console.error('No se pudieron sincronizar los archivos después de borrar QSO:', error);
+      window.alert('Los contactos se quitaron del Libro de Guardia, pero no se pudo actualizar algún archivo guardado. Revisá el almacenamiento local antes de continuar.');
+    }
+  };
+
+  const handleDeleteQSO = (id: string) => {
+    if (window.confirm('¿Seguro que deseás eliminar este contacto del libro de guardia?')) {
+      handleSaveQsos(qsos.filter((q) => q.id !== id));
+      syncArchivedSnapshotsAfterQsoDeletion([id]);
+    }
+  };
+
+  const handleDeleteQSOs = (ids: string[]) => {
+    if (!ids.length) return;
+    if (window.confirm(`¿Eliminar definitivamente ${ids.length} QSO seleccionados? Esta acción no se puede deshacer.`)) {
+      const idSet = new Set(ids);
+      handleSaveQsos(qsos.filter((q) => !idSet.has(q.id)));
+      syncArchivedSnapshotsAfterQsoDeletion(ids);
+    }
+  };
+
+  const handleDeleteArchivedLog = (kind: 'contest' | 'llota', id: string) => {
+    if (kind === 'llota') {
+      const log = llotaLogs.find((item) => item.id === id);
+      if (!log) return;
+      const updatedLogs = llotaLogs.filter((item) => item.id !== id);
+      try {
+        localStorage.setItem('logbook_llota_activity_logs', JSON.stringify(updatedLogs));
+        setLLOTALogs(updatedLogs);
+        handleSaveQsos(qsos.filter((q) => q.llotaActivityId !== id));
+      } catch (error) {
+        console.error('No se pudo eliminar el archivo LLOTA:', error);
+        window.alert('No se pudo actualizar el archivo LLOTA. No se confirmó la eliminación.');
+      }
+      return;
+    }
+
+    const log = contestLogs.find((item) => item.id === id);
+    if (!log) return;
+    const archivedIds = new Set((log.qsos || []).map((q) => q.id));
+    const updatedQSOs = qsos.filter((q) => !archivedIds.has(q.id) && !(q.contestLogId === id || (!q.contestLogId && q.contestLogName === log.name)));
+    const updatedLogs = contestLogs.filter((item) => item.id !== id);
+    try {
+      const ownerCallsign = (localStorage.getItem('logbook_contest_archive_owner') || '').trim().toUpperCase();
+      const tombstoneKey = ownerCallsign ? `logbook_contest_log_tombstones_${ownerCallsign}` : 'logbook_contest_log_tombstones';
+      const pendingDeletes = (() => { try { return JSON.parse(localStorage.getItem(tombstoneKey) || '[]') as string[]; } catch { return []; } })();
+      localStorage.setItem(tombstoneKey, JSON.stringify([...new Set([...pendingDeletes, id])]));
+      localStorage.setItem('logbook_contest_logs', JSON.stringify(updatedLogs));
+      setContestLogs(updatedLogs);
+      void syncContestArchives();
+      handleSaveQsos(updatedQSOs);
+      const nextLLOTALogs = llotaLogs.map((item) => ({ ...item, qsos: item.qsos.filter((q) => !archivedIds.has(q.id)) }));
+      localStorage.setItem('logbook_llota_activity_logs', JSON.stringify(nextLLOTALogs));
+      setLLOTALogs(nextLLOTALogs);
+    } catch (error) {
+      console.error('No se pudo eliminar el archivo del concurso:', error);
+      window.alert('No se pudo actualizar el archivo. No se confirmó la eliminación.');
+    }
+  };
+
+  const handleImportADIF = (importedQsos: QSO[]) => {
+    // Evitar duplicados tanto frente al log actual como dentro del propio archivo ADIF.
+    const makeQsoKey = (q: QSO) => [
+      q.callsign.trim().toUpperCase(),
+      q.date,
+      q.time,
+      String(q.frequency || '').trim().replace(',', '.'),
+      q.mode.trim().toUpperCase(),
+    ].join('|');
+    const existingKeys = new Set(qsos.filter((q) => !q.contestLogId && !q.contestLogName && !q.llotaActivityId).map(makeQsoKey));
+    const uniqueImported = importedQsos.filter((q) => {
+      const key = makeQsoKey(q);
+      if (existingKeys.has(key)) return false;
+      existingKeys.add(key);
+      return true;
+    });
+    if (uniqueImported.length === 0) {
+      window.alert('La importación terminó: no se agregaron contactos porque todos ya estaban en el libro de guardia.');
+      return;
+    }
+    handleSaveQsos([...uniqueImported, ...qsos]);
+    window.alert(`Importación completada: ${uniqueImported.length} QSO(s) nuevos; se omitieron ${importedQsos.length - uniqueImported.length} duplicado(s).`);
+  };
+
+  const handleSettingsUpdated = () => {
+    setRefreshKey((k) => k + 1);
+  };
+
+  const handleOpenReplyForQSO = (qso: QSO) => {
+    const myCurrentCall = getUserCallsign() || DEFAULT_CALLSIGN;
+    setReplyData({
+      replyToCall: qso.callsign,
+      myCall: /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) ? (qso.stationCallsign || localStorage.getItem('cb_station_callsign') || myCurrentCall) : myCurrentCall,
+      date: qso.date,
+      time: qso.time,
+      band: qso.band,
+      frequency: qso.frequency,
+      mode: qso.mode,
+      rst: qso.rstRcvd || '59',
+      email: qso.email,
+      whatsapp: qso.whatsapp,
+      whatsappUsername: qso.whatsappUsername,
+      telegram: qso.telegram,
+    });
+    setIsReplyModalOpen(true);
+  };
+
+  const handleOpenSendEQSLEmailForQSO = (qso: QSO) => {
+    const myCurrentCall = getUserCallsign() || DEFAULT_CALLSIGN;
+    setSendEQSLData({
+      replyToCall: qso.callsign,
+      myCall: /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) ? (qso.stationCallsign || localStorage.getItem('cb_station_callsign') || myCurrentCall) : myCurrentCall,
+      date: qso.date,
+      time: qso.time,
+      band: qso.band,
+      frequency: qso.frequency,
+      mode: qso.mode,
+      rst: qso.rstSent || '59',
+      rstSent: qso.rstSent || '59',
+      rstRcvd: qso.rstRcvd || '59',
+      email: qso.email || '',
+    });
+    setIsSendEQSLModalOpen(true);
+  };
+
+  const handleOpenManualReply = () => {
+    const myCurrentCall = getUserCallsign() || DEFAULT_CALLSIGN;
+    setReplyData({
+      replyToCall: '',
+      myCall: myCurrentCall,
+      date: new Date().toISOString().slice(0, 10),
+      time: '12:00',
+      band: '40m',
+      frequency: '7.120',
+      mode: 'SSB',
+      rst: '59',
+    });
+    setIsReplyModalOpen(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-sky-100 via-white to-cyan-100 text-slate-900 flex flex-col font-sans selection:bg-amber-300 selection:text-slate-950">
+      {/* Encabezado con reloj UTC, botón de WhatsApp y accesos */}
+      <Header
+        onOpenSettings={handleOpenSettings}
+        onOpenReplyModal={handleOpenManualReply}
+      />
+
+      <GridLocatorReminder />
+
+      {/* Contenido Principal */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <button type="button" onClick={() => setOnlineRosterOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-300" aria-label="Ver todos los usuarios conectados">
+            <Users className="h-4 w-4" /> Usuarios en línea <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-xs font-black text-emerald-950">{visibleOnlineOperators.length}</span>
+          </button>
+          <LogBookAssistant section="Inicio" />
+        </div>
+        {onlineRosterOpen && <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="online-roster-title">
+          <section className="max-h-[80vh] w-full max-w-md overflow-hidden rounded-2xl border border-emerald-400/40 bg-slate-900 text-white shadow-2xl">
+            <header className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
+              <div><h2 id="online-roster-title" className="font-black">Usuarios en línea</h2><p className="text-xs text-slate-300">{visibleOnlineOperators.length} conectados · Radioaficionados y 11 metros</p></div>
+              <button type="button" onClick={() => setOnlineRosterOpen(false)} className="rounded-lg p-2 hover:bg-slate-800" aria-label="Cerrar"><X className="h-5 w-5" /></button>
+            </header>
+            <div className="max-h-[65vh] overflow-y-auto p-3">
+              {visibleOnlineOperators.length ? <ul className="space-y-2">{visibleOnlineOperators.map((user) => <li key={user.room + ':' + user.callsign} className="flex items-center justify-between rounded-lg border border-slate-700 bg-slate-800 px-3 py-2">
+                <button type="button" onClick={() => { setOnlineRosterOpen(false); openUserProfile(user.callsign); }} className="cursor-pointer font-mono font-bold underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-emerald-400 rounded-sm" aria-label={'Ver perfil público de '+user.callsign} title={'Ver perfil público de '+user.callsign}>{user.callsign}</button><span className={user.room === '11m' ? 'rounded-full bg-emerald-900 px-2 py-1 text-[10px] font-bold text-emerald-200' : 'rounded-full bg-sky-900 px-2 py-1 text-[10px] font-bold text-sky-200'}>{user.room === '11m' ? '11 METROS' : 'RADIOAFICIONADO'}</span>
+              </li>)}</ul> : <p className="py-8 text-center text-sm text-slate-300">{onlineIdentityTypesReady ? 'No hay usuarios conectados en este momento.' : 'Cargando las identidades de esta cuenta…'}</p>}
+            </div>
+          </section>
+        </div>}
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          <details className="group relative min-w-0">
+            <summary className="inline-flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
+              <Waves className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>LLOTA OFICIAL</span>
+              <span className="text-xs transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+            </summary>
+            <div className="absolute left-0 top-full z-30 mt-2 flex min-w-56 flex-col gap-1 rounded-xl border border-cyan-300/40 bg-slate-950 p-2 text-white shadow-xl">
+              <a href="https://llota.app/" target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold transition hover:bg-white/10">
+                Abrir sitio oficial <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a href="https://chat.whatsapp.com/CsQnKXyA49CD5zeyLsKNEN?s=cl&p=a&mlu=4&ilr=4" target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold text-green-300 transition hover:bg-white/10">
+                Unirse al grupo oficial de WhatsApp <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <a href="https://llota.app/referencias.html" target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg px-3 py-2 text-sm transition hover:bg-white/10">
+                Ver referencias oficiales <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
+          </details>
+          <details className="group relative min-w-0">
+            <summary className="inline-flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-1.5 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 py-2 text-center text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
+              <RadioTower className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>PREFIJOS Y DIVISIONES DX</span>
+              <span className="text-xs transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+            </summary>
+            <div className="absolute right-0 top-full z-30 mt-2 flex min-w-56 flex-col gap-1 rounded-xl border border-cyan-300/40 bg-slate-950 p-2 text-white shadow-xl">
+              <button type="button" onClick={() => openRadioPrefixLookup('ham')} className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold transition hover:bg-white/10">
+                Prefijos de radioaficionado <span className="text-cyan-300">→</span>
+              </button>
+              <button type="button" onClick={() => openRadioPrefixLookup('11m')} className="flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-semibold transition hover:bg-white/10">
+                Divisiones de 11 metros <span className="text-emerald-300">→</span>
+              </button>
+            </div>
+          </details>
+        </div>
+        <RadioPrefixLookup />
+        <PendingEqslDeliveries />
+        <DeferredMount activateOnHash="ft8-bridge-panel"><NewQSOForm
+          ft8BridgePanel={<Ft8BridgePanel onImportQsos={handleImportBridgeQsos} />}
+          onAddQSO={handleAddQSO}
+          onFinishContest={handleFinishContest}
+          contestLogs={contestLogs}
+          onFinishLLOTA={handleFinishLLOTA}
+          hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode)}
+          contestQsos={qsos}
+          allQsos={qsos}
+        >
+          <DeferredMount><LiveLog
+            qsos={qsos}
+            contestLogs={contestLogs}
+            llotaLogs={llotaLogs}
+            onUpdateQSO={handleUpdateQSO}
+            onDeleteQSO={handleDeleteQSO}
+            onDeleteQSOs={handleDeleteQSOs}
+            onDeleteArchivedLog={handleDeleteArchivedLog}
+            onOpenEQSL={(qso, method) => {
+              setActiveEQSLOrigin('archivo');
+              setActiveEQSLDeliveryMethod(method || null);
+              setActiveEQSLQSO(qso);
+            }}
+            onImportADIF={handleImportADIF}
+            onSendEQSLEmail={(qso) => {
+              setActiveEQSLOrigin('archivo');
+              setActiveEQSLDeliveryMethod('email');
+              setActiveEQSLQSO(qso);
+            }}
+          /></DeferredMount>
+        </NewQSOForm></DeferredMount>
+
+        <div className={`grid grid-cols-1 gap-2 mb-3 ${privateMessagesExpanded ? "" : "sm:grid-cols-2"}`}>
+          <div className={privateMessagesExpanded ? "hidden" : "min-w-0"}><DeferredMount><EQSLMailbox /></DeferredMount></div>
+          <div className="min-w-0"><DeferredMount><PrivateMessages /></DeferredMount></div>
+        </div>
+
+        <DeferredMount><LBComunica /></DeferredMount>
+        <CommunityChat />
+
+        <DeferredMount><LiveSpots /></DeferredMount>
+
+        <DeferredMount><EventsAndContests /></DeferredMount>
+
+        <DeferredMount><DistanceCalculator /></DeferredMount>
+
+        <DeferredMount><MorseDecoder /></DeferredMount>
+
+        <DeferredMount><SDRSmart /></DeferredMount>
+
+        {/* Formulario de Nuevo QSO (con precarga de banda, fecha, hora y modo) */}
+
+        {/* Los últimos apartados usan el mismo contenedor y alineación que el resto. */}
+        <DeferredMount><PropagationReport /></DeferredMount>
+        <DeferredMount><PatentGenerator /></DeferredMount>
+        <DeferredMount><UserDirectory /></DeferredMount>
+      </main>
+      <UserPublicProfile />
+
+      {/* Pie de página al final de la aplicación. */}
+      <Footer />
+
+      {/* Modales */}
+      {/* Modal de Configuración General */}
+      {isSettingsModalOpen && <Suspense fallback={null}><UserSettingsModal
+        isOpen={isSettingsModalOpen}
+        onClose={handleCloseSettings}
+        onUpdate={handleSettingsUpdated}
+      /></Suspense>}
+
+      {/* Modal de Tarjeta eQSL Express */}
+      {activeEQSLQSO && <Suspense fallback={null}><EQSLCardModal
+        isOpen={Boolean(activeEQSLQSO)}
+        qso={activeEQSLQSO}
+        origin={activeEQSLOrigin}
+        deliveryMethod={activeEQSLDeliveryMethod}
+        onClose={() => {
+          setActiveEQSLQSO(null);
+          setActiveEQSLDeliveryMethod(null);
+        }}
+      /></Suspense>}
+
+      {/* Modal independiente para enviar una eQSL nueva desde el Libro de Guardia */}
+      {isSendEQSLModalOpen && <Suspense fallback={null}><ReplyEQSLModal
+        isOpen={isSendEQSLModalOpen}
+        purpose="send"
+        initialData={sendEQSLData}
+        onClose={() => {
+          setIsSendEQSLModalOpen(false);
+          setSendEQSLData(null);
+        }}
+      /></Suspense>}
+
+      {/* Modal de Responder con eQSL */}
+      {isReplyModalOpen && <Suspense fallback={null}><ReplyEQSLModal
+        isOpen={isReplyModalOpen}
+        initialData={replyData}
+        onClose={() => {
+          setIsReplyModalOpen(false);
+          setReplyData(null);
+        }}
+        onSaveQSO={(qso) => handleAddQSO(qso, false, true)}
+      /></Suspense>}
+
+
+    </div>
+  );
+}
+
+export default function App() {
+  // Al volver de segundo plano o recuperar Internet, avisar a los módulos
+  // para que consulten de nuevo los datos persistidos en el servidor.
+  useEffect(() => {
+    let wasHidden = document.hidden;
+    const notifyResume = () => {
+      if (document.hidden) { wasHidden = true; return; }
+      if (wasHidden) {
+        wasHidden = false;
+        window.dispatchEvent(new CustomEvent('logbook-app-resumed'));
+      }
+    };
+    const onOnline = () => window.dispatchEvent(new CustomEvent('logbook-app-resumed'));
+    document.addEventListener('visibilitychange', notifyResume);
+    window.addEventListener('pageshow', notifyResume);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', notifyResume);
+      window.removeEventListener('pageshow', notifyResume);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+
+  // Al abrir un apartado, llevar su encabezado al borde superior de la zona visible.
+  // Así la cabecera general deja de ocupar la pantalla y el contenido queda a mano.
+  // No se cambia el foco ni se fuerza el teclado; el operador conserva el control.
+  useEffect(() => {
+    const alignOpenedSectionToTop = (event: MouseEvent) => {
+      const toggle = (event.target as Element | null)?.closest<HTMLElement>('.lb-main-section-toggle[aria-expanded]');
+      if (!toggle) return;
+      window.setTimeout(() => {
+        if (!toggle.isConnected || toggle.getAttribute('aria-expanded') !== 'true') return;
+        const top = window.scrollY + toggle.getBoundingClientRect().top - 12;
+        window.scrollTo({
+          top: Math.max(0, top),
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      }, 180);
+    };
+    document.addEventListener('click', alignOpenedSectionToTop, true);
+    return () => document.removeEventListener('click', alignOpenedSectionToTop, true);
+  }, []);
+
+  useEffect(() => startAutomaticUiTranslation(), []);
+  // Las páginas de eQSL compartidas también conservan al usuario dentro de LogBook
+  // cuando pulsa Atrás: se vuelve a Inicio en lugar de abandonar el sitio.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('e') && !params.has('view_eqsl')) return;
+    window.history.pushState({ logbookSharedEqsl: true }, '', window.location.href);
+    const returnHomeOnBack = () => window.location.replace('/');
+    window.addEventListener('popstate', returnHomeOnBack);
+    return () => window.removeEventListener('popstate', returnHomeOnBack);
+  }, []);
+  // Si la última operación fue responder una eQSL, la próxima entrada debe empezar
+  // en Inicio, incluso si el navegador vuelve a abrir un enlace antiguo.
+  const returningAfterReply = localStorage.getItem('logbook_return_home_after_reply') === '1';
+  if (returningAfterReply) {
+    localStorage.removeItem('logbook_return_home_after_reply');
+    if (window.location.pathname !== '/' || window.location.search || window.location.hash) {
+      window.history.replaceState({}, '', '/');
+    }
+  }
+
+  if (window.location.pathname.replace(/\/+$/, '') === '/ft8-bridge') return <Suspense fallback={<div className="min-h-screen" aria-label="Cargando FT8 Bridge" />}><Ft8BridgeOnboardingPage /></Suspense>;
+  const sharedParams = new URLSearchParams(window.location.search);
+  if (sharedParams.has('patent')) return <Suspense fallback={null}><PatentSharePage /></Suspense>;
+  if (sharedParams.has('patentDownloaded')) return <Suspense fallback={null}><PatentDownloadedPage /></Suspense>;
+  if (!returningAfterReply && (sharedParams.has('e') || sharedParams.has('view_eqsl'))) return <Suspense fallback={null}><EQSLViewErrorBoundary><ReceivedEQSLPage /></EQSLViewErrorBoundary></Suspense>;
+  return <InitialSdValidation><MainApp /></InitialSdValidation>;
+}
