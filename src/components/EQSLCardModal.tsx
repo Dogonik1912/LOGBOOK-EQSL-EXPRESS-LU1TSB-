@@ -60,7 +60,7 @@ interface EQSLCardModalProps {
   isOpen: boolean;
   onClose: () => void;
   origin?: 'archivo' | 'guardia';
-  deliveryMethod?: 'email' | 'whatsapp' | 'telegram' | null;
+  deliveryMethod?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl-post' | null;
 }
 
 export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
@@ -1000,7 +1000,9 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
                 onClick={() => {
                   if (deliveryMethod === 'email') void handleSendEmail();
                   else if (deliveryMethod === 'whatsapp') void handleShareWhatsApp();
-                  else void handleShareTelegram();
+                  else if (deliveryMethod === 'telegram') void handleShareTelegram();
+                  else if (deliveryMethod === 'tiktok') void handleShareTikTok();
+                  else if (deliveryMethod === 'eqsl-post') void handleSendEQSLPost();
                 }}
                 className="eqsl-send-attention inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-4 text-base font-extrabold text-white shadow-lg hover:bg-emerald-400 animate-pulse"
               >
