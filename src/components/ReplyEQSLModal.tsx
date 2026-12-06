@@ -839,7 +839,8 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
               {purpose === 'send' ? 'ENVIAR eQSL AL CORREO' : 'Enviar por Email'}
             </button>
 
-            {purpose !== 'send' && <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
+            {purpose !== 'send' && <>
+            <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
             <button
               type="button"
               onClick={handleShareWhatsApp}
