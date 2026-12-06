@@ -440,6 +440,8 @@ function MainApp() {
     frequency?: string;
     mode?: string;
     rst?: string;
+    rstSent?: string;
+    rstRcvd?: string;
     email?: string;
     whatsapp?: string;
     whatsappUsername?: string;
