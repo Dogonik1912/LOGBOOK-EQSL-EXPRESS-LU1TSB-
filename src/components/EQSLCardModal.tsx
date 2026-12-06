@@ -59,14 +59,16 @@ interface EQSLCardModalProps {
   qso: QSO | null;
   isOpen: boolean;
   onClose: () => void;
-  onOpenReply?: (qso: QSO) => void;
+  origin?: 'archivo' | 'guardia';
+  deliveryMethod?: 'email' | 'whatsapp' | 'telegram' | null;
 }
 
 export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   qso,
   isOpen,
   onClose,
-  onOpenReply,
+  origin = 'guardia',
+  deliveryMethod = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inboxDeliveryStatus = useRef<boolean | 'queued' | null>(null);
@@ -979,46 +981,12 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onOpenReply && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenReply(qso);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1 bg-sky-950 hover:bg-sky-900 text-sky-300 text-xs font-medium rounded-lg border border-sky-500/30 transition-colors cursor-pointer"
-                title="Emitir confirmación recíproca con datos invertidos"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                Responder eQSL
-              </button>
-            )}
+
 
           </div>
         </div>
 
-        {/* Sugerencia de canales basada en los datos guardados para el contacto */}
-        <div className="pt-3 border-t border-slate-800">
-          <h3 className="text-sm font-bold text-white mb-1">¿Por cuál medio querés enviar esta eQSL?</h3>
-          {(() => {
-            const email = String(qso.email || '').split(/[;,\\s]+/).find((value) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim())) || '';
-            const whatsapp = String(qso.whatsapp || qso.whatsappRaw || '').trim();
-            const telegram = String(qso.telegram || '').trim();
-            const channels = [
-              ...(email ? [{ label: 'Correo electrónico', detail: email }] : []),
-              ...(whatsapp ? [{ label: 'WhatsApp', detail: whatsapp }] : []),
-              ...(telegram ? [{ label: 'Telegram', detail: telegram.startsWith('@') ? telegram : '@' + telegram }] : []),
-            ];
-            return channels.length ? <div className="mb-3 rounded-lg border border-sky-500/30 bg-sky-950/30 p-3">
-              <p className="text-xs text-sky-200 mb-2">Medios disponibles en los datos de este contacto:</p>
-              <ul className="space-y-1">{channels.map((channel) => <li key={channel.label} className="text-xs text-white"><strong>{channel.label}:</strong> {channel.detail}</li>)}</ul>
-              <p className="text-[11px] text-slate-400 mt-2">Elegí uno de los medios indicados. Si solo figura un teléfono, comprobá que sea WhatsApp antes de usarlo.</p>
-            </div> : <p className="text-xs text-amber-200 mb-3">No hay un medio de contacto confirmado para este indicativo en los datos del QSO. Podés consultar QRZ o completar la ficha del contacto antes de enviar.</p>;
-          })()}
-          <p className="text-xs text-slate-400 mb-3">El correo guardado se propondrá automáticamente al elegir «Enviar por Email»; podés corregirlo antes de abrir tu aplicación de correo.</p>
-        </div>
-
-        <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} recipientCallsign={qso.callsign} />
+        {!(origin === 'archivo' && deliveryMethod) && <ShareLanguageSelector value={shareLanguage} onChange={setShareLanguage} recipientCallsign={qso.callsign} />}
         {/* Botones de acción principales */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2">
           <div className="text-xs text-slate-400">
@@ -1037,19 +1005,33 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
               Descargar PNG
             </button>
 
-            {/* Enviar por Email */}
-            <button
-              type="button"
-              onClick={handleSendEmail}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
-            >
-              <Mail className="w-4 h-4" />
-              Enviar por Email
-            </button>
-
-            <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
-
-            <button
+            {origin === 'archivo' && deliveryMethod ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (deliveryMethod === 'email') void handleSendEmail();
+                  else if (deliveryMethod === 'whatsapp') void handleShareWhatsApp();
+                  else void handleShareTelegram();
+                }}
+                className="eqsl-send-attention inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-4 text-base font-extrabold text-white shadow-lg hover:bg-emerald-400 animate-pulse"
+              >
+                <span aria-hidden="true">👉</span> ENVIAR eQSL
+              </button>
+            ) : (
+              {/* Enviar por Email */}
+              <button
+                type="button"
+                onClick={handleSendEmail}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
+              >
+                <Mail className="w-4 h-4" />
+                Enviar por Email
+              </button>
+  
+              <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
+  
+  
+            )}            <button
               type="button"
               onClick={handleShareTikTok}
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
