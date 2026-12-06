@@ -772,8 +772,20 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                             onKeyDown={(e) => handleKeyDownEmail(e, q)}
                             placeholder="correo@ejemplo.com"
                             autoFocus
-                            className="w-full px-2 py-0.5 bg-slate-950 border border-sky-400 rounded-md text-xs text-sky-300 focus:outline-hidden"
+                            className="w-full min-w-0 px-2 py-0.5 bg-slate-950 border border-sky-400 rounded-md text-xs text-sky-300 focus:outline-hidden"
                           />
+                          {activeLog === 'ham' && q.callsign && (
+                            <a
+                              href={`https://www.qrz.com/db/${encodeURIComponent(q.callsign.trim().toUpperCase())}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="shrink-0 rounded p-1 text-amber-300 hover:bg-slate-700 hover:text-amber-200"
+                              title={`Abrir ficha de ${q.callsign} en QRZ.com`}
+                              aria-label={`Abrir perfil QRZ.com de ${q.callsign}`}
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleSaveEmail(q)}
@@ -885,9 +897,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         {/* Enviar email directo con mailto y firma */}
                         <button
                           type="button"
-                          onClick={() => q.email && onOpenReply ? onOpenReply(q) : handleStartEditEmail(q)}
+                          onClick={() => onOpenReply ? onOpenReply(q) : handleStartEditEmail(q)}
                           className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                          title={q.email ? `Preparar eQSL con los datos de este QSO y enviarla por correo a ${q.email}` : 'Añadir correo del corresponsal para enviar la eQSL'}
+                          title={q.email ? `Elegir diseño de eQSL y preparar el correo para ${q.email}` : 'Abrir el diseñador de eQSL e ingresar el correo del corresponsal'}
                         >
                           <Mail className="w-3.5 h-3.5" />
                         </button>
