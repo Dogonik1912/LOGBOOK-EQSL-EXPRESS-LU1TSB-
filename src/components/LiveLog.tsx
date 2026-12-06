@@ -40,7 +40,7 @@ interface LiveLogProps {
   onDeleteQSO: (id: string) => void;
   onDeleteQSOs?: (ids: string[]) => void;
   onDeleteArchivedLog?: (kind: 'contest' | 'llota', id: string) => void;
-  onOpenEQSL: (qso: QSO) => void;
+  onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram') => void;
   onImportADIF: (newQsos: QSO[]) => void;
   onOpenReply?: (qso: QSO) => void;
   onSendEQSLEmail?: (qso: QSO) => void;
@@ -909,7 +909,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         {/* Compartir por WhatsApp con firma dinámica */}
                         <button
                           type="button"
-                          onClick={() => handleShareQSOWhatsApp(q)}
+                          onClick={() => onOpenEQSL(q, 'whatsapp')}
                           className="rounded-lg bg-emerald-600 p-1.5 text-white transition-colors hover:bg-emerald-500 cursor-pointer"
                           title="Compartir QSO por WhatsApp"
                         >
