@@ -336,11 +336,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     list.scrollTo({ top: Math.max(0, row.offsetTop - list.offsetTop), behavior: 'smooth' });
   }, [contestMode, contestDuplicate?.id]);
   const beginContest = () => {
-    // El modo concurso solo puede cerrarse desde "Finalizar concurso y guardar log".
+    // El modo concurso solo puede cerrarse desde "Finalizar concurso/evento y guardar log".
     // Nunca permitir que una segunda activación o un cambio accidental lo desactive.
     if (contestMode) return;
     const name = contestLogName.trim();
-    if (!name) { setValidationError('Escribe un nombre para el log antes de activar el modo concurso.'); return; }
+    if (!name) { setValidationError('Escribe un nombre para el log antes de activar el modo concurso/evento.'); return; }
     const eligibleBands = contestConfig.bandMode === 'MULTI' ? contestConfig.selectedBands : [contestConfig.selectedBands[0] || band];
     if (!eligibleBands.length) { setValidationError('Seleccioná al menos una banda para el concurso.'); return; }
     const configuredBand = eligibleBands.includes(band) ? band : eligibleBands[0];
@@ -487,7 +487,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       qsos: contestEntries,
     };
     // El formulario solo cierra el concurso si App confirma que el log quedó archivado.
-    if (!window.confirm(`¿Finalizar el concurso «${log.name}» y guardar definitivamente su log con ${contestEntries.length} QSO? El archivo quedará disponible para reabrirlo y exportarlo.`)) return;
+    if (!window.confirm(`¿Finalizar el concurso/evento «${log.name}» y guardar definitivamente su log con ${contestEntries.length} QSO? El archivo quedará disponible para reabrirlo y exportarlo.`)) return;
     const archived = onFinishContest(log);
     if (!archived) return;
     setContestMode(false);
@@ -507,7 +507,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     localStorage.removeItem('logbook_contest_mode');
     localStorage.removeItem('logbook_contest_name');
     localStorage.removeItem('logbook_contest_type');
-    window.alert(`Concurso «${log.name}» finalizado. Encontrarás el log en QSO GUARDADOS para exportarlo.`);
+    window.alert(`Concurso/evento «${log.name}» finalizado. Encontrarás el log en QSO GUARDADOS para exportarlo.`);
   };
   const [email, setEmail] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -1117,7 +1117,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           steps={[
             "Añade un contacto e introduce el indicativo o SD de la estación contactada y los datos del QSO.",
             "Completa los campos disponibles, como fecha, hora, frecuencia o banda, modo y reportes de señal.",
-            "Puedes configurar el libro para trabajar en modo normal, modo concurso o modo LLOTA, según el tipo de actividad.",
+            "Puedes configurar el libro para trabajar en modo normal, modo concurso/evento o modo LLOTA, según el tipo de actividad.",
             "Al finalizar una actividad de concurso o LLOTA, guarda el log en Archivo de log para conservarlo y consultarlo posteriormente.",
             "Puedes buscar y revisar tus contactos anteriores."
           ]}
@@ -1396,7 +1396,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           </div>
         </div>}
 
-        {/* Los progresivos solo se muestran al activar el modo concurso. */}
+        {/* Los progresivos solo se muestran al activar el modo concurso/evento. */}
         {contestMode && contestConfig.operatorMode === 'MULTI' && <label className="block rounded-lg border border-cyan-500/30 bg-cyan-950/20 px-3 py-2 text-[11px] font-semibold text-cyan-200">OPERADOR QUE REALIZA ESTE QSO
           <select value={contestConfig.activeOperatorId} onChange={(e) => setContestConfig((current) => ({ ...current, activeOperatorId: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
             {contestConfig.operators.slice(0, contestConfig.operatorCount).map((operator, index) => <option key={operator.id} value={operator.id}>{index + 1}. {operator.name || operator.callsign || operator.sd || 'Operador sin identificar'}</option>)}
@@ -1518,7 +1518,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
         {/* Controles opcionales al final del formulario: no se altera su lógica ni sus estados. */}
               <details className="mb-4 rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-3" open={contestSetupOpen || contestMode} onToggle={(e) => { if (!contestMode) setContestSetupOpen((e.currentTarget as HTMLDetailsElement).open); }}>
-                <summary className="cursor-pointer list-none text-sm font-semibold text-white">{contestMode ? `Modo concurso · Activo: ${contestLogName}` : 'Modo concurso - Configurar log'}</summary>
+                <summary className="cursor-pointer list-none text-sm font-semibold text-white">{contestMode ? `Modo concurso/evento · Activo: ${contestLogName}` : 'Modo concurso/evento - Configurar log'}</summary>
                 {contestSetupOpen && !contestMode && <div className="space-y-4 rounded-lg border border-slate-800 p-3">
                   <section className="space-y-1.5 rounded-lg border border-amber-500/30 bg-amber-950/10 p-3">
                     <label className="block text-xs font-bold text-amber-300">Reabrir un log archivado · sin mover ni borrar sus QSO</label>
@@ -1670,14 +1670,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     </div>)}
                   </section>
                   <div className="flex justify-end">
-                    <button type="button" onClick={beginContest} disabled={!contestLogName.trim()} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">GUARDAR Y ACTIVAR CONCURSO</button>
+                    <button type="button" onClick={beginContest} disabled={!contestLogName.trim()} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50">GUARDAR Y ACTIVAR CONCURSO/EVENTO</button>
                   </div>
                 </div>}
                 {contestMode && <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <p className="text-xs text-amber-300">Concurso activo: {contestLogName}. Los próximos QSO se vincularán a este log.</p>
+                  <p className="text-xs text-amber-300">Concurso/evento activo: {contestLogName}. Los próximos QSO se vincularán a este log.</p>
                   <button type="button" onClick={finishContest} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-sm font-bold text-white">FINALIZAR CONCURSO Y GUARDAR LOG</button>
                 </div>}
-                {!contestMode && !contestSetupOpen && <p className="text-xs text-slate-400">Abrí este apartado para configurar el log de concurso.</p>}
+                {!contestMode && !contestSetupOpen && <p className="text-xs text-slate-400">Abrí este apartado para configurar el log de concurso/evento.</p>}
                 {!contestMode && <div className="flex justify-end border-t border-slate-800 pt-3"><button type="button" className="lb-disclosure-close" onClick={(event) => { const panel = event.currentTarget.closest('details'); if (panel) panel.open = false; setContestSetupOpen(false); }}>CERRAR</button></div>}
               </details>
                 {band !== '11 metros' && <details className="rounded-xl border border-teal-500/30 bg-teal-950/20 p-3 space-y-2" open={Boolean(selectedLLOTAReference)}>
