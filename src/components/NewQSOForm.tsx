@@ -1264,7 +1264,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               value={rstSent}
               onChange={(e) => setRstSent(e.target.value)}
               placeholder="59"
-              className="w-full px-2 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm font-mono text-center font-bold text-white focus:border-amber-400 focus:outline-hidden"
+              className={`w-full px-2 py-2 bg-slate-950 border rounded-xl text-sm font-mono text-center font-bold text-white focus:border-amber-400 focus:outline-hidden ${contestMode && contestConfig.requiredQsoFields.includes('rstSent') ? requiredInputClass(rstSent) : 'border-slate-700'}`}
             />
           </div>
 
@@ -1278,7 +1278,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               value={rstRcvd}
               onChange={(e) => setRstRcvd(e.target.value)}
               placeholder="59"
-              className="w-full px-2 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm font-mono text-center font-bold text-white focus:border-amber-400 focus:outline-hidden"
+              className={`w-full px-2 py-2 bg-slate-950 border rounded-xl text-sm font-mono text-center font-bold text-white focus:border-amber-400 focus:outline-hidden ${contestMode && contestConfig.requiredQsoFields.includes('rstRcvd') ? requiredInputClass(rstRcvd) : 'border-slate-700'}`}
             />
           </div>
 
