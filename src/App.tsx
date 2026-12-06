@@ -858,7 +858,6 @@ function MainApp() {
               setActiveEQSLQSO(qso);
             }}
             onImportADIF={handleImportADIF}
-            onOpenReply={handleOpenReplyForQSO}
             onSendEQSLEmail={(qso) => {
               setActiveEQSLOrigin('archivo');
               setActiveEQSLDeliveryMethod('email');
