@@ -430,6 +430,8 @@ function MainApp() {
     }
   };
   const [activeEQSLQSO, setActiveEQSLQSO] = useState<QSO | null>(null);
+  const [activeEQSLOrigin, setActiveEQSLOrigin] = useState<'archivo' | 'guardia'>('guardia');
+  const [activeEQSLDeliveryMethod, setActiveEQSLDeliveryMethod] = useState<'email' | 'whatsapp' | 'telegram' | null>(null);
   const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
   const [replyData, setReplyData] = useState<{
     replyToCall: string;
@@ -585,7 +587,11 @@ function MainApp() {
     // Solo el formulario de un contacto real puede publicar un spot compartido.
     if (publishSpot) void import('./components/LiveSpots').then(({ publishQsoSpot }) => publishQsoSpot(trackedQSO));
     // Cargar QSO y abrir la tarjeta son acciones distintas; la respuesta usa openEQSL=false.
-    if (openEQSL) setActiveEQSLQSO(trackedQSO);
+    if (openEQSL) {
+      setActiveEQSLOrigin('guardia');
+      setActiveEQSLDeliveryMethod(null);
+      setActiveEQSLQSO(trackedQSO);
+    }
   };
 
   const syncArchivedContestQsoUpdate = (updatedQSO: QSO) => {
@@ -846,10 +852,18 @@ function MainApp() {
             onDeleteQSO={handleDeleteQSO}
             onDeleteQSOs={handleDeleteQSOs}
             onDeleteArchivedLog={handleDeleteArchivedLog}
-            onOpenEQSL={(qso) => setActiveEQSLQSO(qso)}
+            onOpenEQSL={(qso, method) => {
+              setActiveEQSLOrigin('archivo');
+              setActiveEQSLDeliveryMethod(method || null);
+              setActiveEQSLQSO(qso);
+            }}
             onImportADIF={handleImportADIF}
             onOpenReply={handleOpenReplyForQSO}
-            onSendEQSLEmail={handleOpenSendEQSLEmailForQSO}
+            onSendEQSLEmail={(qso) => {
+              setActiveEQSLOrigin('archivo');
+              setActiveEQSLDeliveryMethod('email');
+              setActiveEQSLQSO(qso);
+            }}
           /></DeferredMount>
         </NewQSOForm></DeferredMount>
 
@@ -895,8 +909,12 @@ function MainApp() {
       {activeEQSLQSO && <Suspense fallback={null}><EQSLCardModal
         isOpen={Boolean(activeEQSLQSO)}
         qso={activeEQSLQSO}
-        onClose={() => setActiveEQSLQSO(null)}
-        onOpenReply={handleOpenReplyForQSO}
+        origin={activeEQSLOrigin}
+        deliveryMethod={activeEQSLDeliveryMethod}
+        onClose={() => {
+          setActiveEQSLQSO(null);
+          setActiveEQSLDeliveryMethod(null);
+        }}
       /></Suspense>}
 
       {/* Modal independiente para enviar una eQSL nueva desde el Libro de Guardia */}
