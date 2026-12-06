@@ -994,17 +994,6 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(qso as (QSO & { recipientRegistered?: boolean }) | null)?.recipientRegistered === true && <button type="button" onClick={handleSendEQSLPost} disabled={eqslPostSent || eqslPostSending} className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition-colors ${eqslPostSent ? 'bg-red-600 text-white cursor-not-allowed' : eqslPostSending ? 'bg-amber-300 text-slate-950 cursor-wait' : 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'}`}><Mail className="w-4 h-4" /> {eqslPostSent ? 'eQSL ENVIADA' : eqslPostSending ? 'ENVIANDO…' : 'eQSL POST'}</button>}
-            {/* Descargar PNG */}
-            <button
-              type="button"
-              onClick={handleDownloadPNG}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-amber-400" />
-              Descargar PNG
-            </button>
-
             {origin === 'archivo' && deliveryMethod ? (
               <button
                 type="button"
@@ -1018,36 +1007,15 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
                 <span aria-hidden="true">👉</span> ENVIAR eQSL
               </button>
             ) : (
-              {/* Enviar por Email */}
-              <button
-                type="button"
-                onClick={handleSendEmail}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
-              >
-                <Mail className="w-4 h-4" />
-                Enviar por Email
-              </button>
-  
-              <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
-  
-  
-            )}            <button
-              type="button"
-              onClick={handleShareTikTok}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
-            >
-              <Music2 className="w-4 h-4" />
-              TikTok
-            </button>
-            {/* Compartir por WhatsApp con firma dinámica y link para responder */}
-            <button
-              type="button"
-              onClick={handleShareWhatsApp}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"
-            >
-              <Share2 className="w-4 h-4" />
-              WhatsApp
-            </button>
+              <>
+                {(qso as (QSO & { recipientRegistered?: boolean }) | null)?.recipientRegistered === true && <button type="button" onClick={handleSendEQSLPost} disabled={eqslPostSent || eqslPostSending} className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition-colors ${eqslPostSent ? 'bg-red-600 text-white cursor-not-allowed' : eqslPostSending ? 'bg-amber-300 text-slate-950 cursor-wait' : 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'}`}><Mail className="w-4 h-4" /> {eqslPostSent ? 'eQSL ENVIADA' : eqslPostSending ? 'ENVIANDO…' : 'eQSL POST'}</button>}
+                <button type="button" onClick={handleDownloadPNG} className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"><Download className="w-4 h-4 text-amber-400" /> Descargar PNG</button>
+                <button type="button" onClick={handleSendEmail} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><Mail className="w-4 h-4" /> Enviar por Email</button>
+                <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
+                <button type="button" onClick={handleShareTikTok} className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><Music2 className="w-4 h-4" /> TikTok</button>
+                <button type="button" onClick={handleShareWhatsApp} className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><Share2 className="w-4 h-4" /> WhatsApp</button>
+              </>
+            )}
           </div>
         </div>
       </div>
