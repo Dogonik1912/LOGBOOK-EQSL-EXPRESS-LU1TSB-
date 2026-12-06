@@ -658,7 +658,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   // Guardar los datos introducidos en la pantalla de envío, solo en la libreta privada local.
   // PRIORIDAD 1: Compartir por WhatsApp con firma dinámica y link de respuesta eQSL
   const handleShareWhatsApp = async () => {
-    if (!isQsoValidForEQSL()) return;
+    if (!qso) return;
     trackEQSLActivity();
     let receivedCardLink = '';
     try {
@@ -760,13 +760,8 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
 
   const handleSendEmail = async () => {
     if (!isQsoValidForEQSL()) return;
-    const savedEmail = String(qso.email || '').split(/[;,\\s]+/).find((value) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim())) || '';
-    const targetEmail = window.prompt(`Correo para ${qso.callsign}${savedEmail ? ' (encontrado en la ficha del contacto)' : ' (podés obtenerlo en QRZ)' }:`, savedEmail)?.trim() || '';
-    if (!targetEmail) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
-      window.alert('La dirección de correo no parece válida. Revisala y volvé a intentarlo.');
-      return;
-    }
+    const targetEmail = String(qso.email || '').trim();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(targetEmail)) return;
     trackEQSLActivity();
     let receivedCardLink = '';
     try {
