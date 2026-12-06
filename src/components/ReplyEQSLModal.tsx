@@ -611,8 +611,9 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-[11px] text-slate-300 mb-1">Email para responder (editable)</label>
-            <input type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="correo del remitente original" className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white" />
+            <label className="block text-[11px] text-slate-300 mb-1">Enviar la eQSL a este correo (editable)</label>
+            <input type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="correo@ejemplo.com" className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white" />
+            <p className="mt-1 text-[10px] leading-snug text-slate-400">Se completa con el correo guardado en Archivo de log. El diseño que elijas se incluirá en el mensaje como enlace para abrir y descargar tu tarjeta eQSL.</p>
           </div>
           <div>
             <label className="block text-[11px] text-slate-300 mb-1">
