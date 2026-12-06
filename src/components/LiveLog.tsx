@@ -25,8 +25,7 @@ import {
   ExternalLink,
   MessageSquare,
   Sparkles,
-  FileText,
-  ArrowRightLeft
+  FileText
 } from 'lucide-react';
 
 interface ContestLogRecord { id: string; name: string; type: string; finishedAt: string; stationCallsign?: string; stationType?: 'ham' | '11m'; updatedAt?: string; deletedAt?: string | null; config?: unknown; qsos?: QSO[]; }
@@ -42,7 +41,6 @@ interface LiveLogProps {
   onDeleteArchivedLog?: (kind: 'contest' | 'llota', id: string) => void;
   onOpenEQSL: (qso: QSO, method?: 'email' | 'whatsapp' | 'telegram') => void;
   onImportADIF: (newQsos: QSO[]) => void;
-  onOpenReply?: (qso: QSO) => void;
   onSendEQSLEmail?: (qso: QSO) => void;
 }
 
@@ -56,7 +54,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   onDeleteArchivedLog,
   onOpenEQSL,
   onImportADIF,
-  onOpenReply,
   onSendEQSLEmail,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -915,18 +912,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         >
                           <Share2 className="w-3.5 h-3.5" />
                         </button>
-
-                        {/* Responder con eQSL */}
-                        {onOpenReply && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenReply(q)}
-                            className="p-1.5 text-sky-400 hover:text-sky-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                            title={`Responder con mi eQSL a ${q.callsign}`}
-                          >
-                            <ArrowRightLeft className="w-3.5 h-3.5" />
-                          </button>
-                        )}
 
                         {/* Generar tarjeta eQSL */}
                         <button
