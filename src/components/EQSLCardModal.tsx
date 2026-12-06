@@ -60,7 +60,8 @@ interface EQSLCardModalProps {
   isOpen: boolean;
   onClose: () => void;
   origin?: 'archivo' | 'guardia';
-  deliveryMethod?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | null;
+  deliveryMethod?: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post' | null;
+  onMarkSent?: (qso: QSO) => void;
 }
 
 export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
@@ -69,6 +70,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   onClose,
   origin = 'guardia',
   deliveryMethod = null,
+  onMarkSent,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inboxDeliveryStatus = useRef<boolean | 'queued' | null>(null);
@@ -619,9 +621,12 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       });
       const recipientResult = recipientCheck.ok ? await recipientCheck.json() : null;
       if (recipientResult?.registered !== true) {
-        throw new Error('El corresponsal ya no figura como usuario registrado en la app. Podés utilizar Telegram, WhatsApp o correo electrónico.');
+        throw new Error('El usuario no está registrado en la app. No se envió la eQSL POST.');
       }
       await getReceivedCardUrl(true);
+      if (inboxDeliveryStatus.current === true || inboxDeliveryStatus.current === 'queued') {
+        onMarkSent?.({ ...qso, qslSent: true });
+      }
       if (inboxDeliveryStatus.current === true) {
         // Un envío eQSL POST entregado también habilita el contacto en LIVE SPOT.
         await publishQsoSpot(qso);
@@ -983,6 +988,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
                   else if (deliveryMethod === 'whatsapp') void handleShareWhatsApp();
                   else if (deliveryMethod === 'telegram') void handleShareTelegram();
                   else if (deliveryMethod === 'tiktok') void handleShareTikTok();
+                  else if (deliveryMethod === 'eqsl_post') void handleSendEQSLPost();
                 }}
                 className="eqsl-send-attention inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-4 text-base font-extrabold text-white shadow-lg hover:bg-emerald-400 animate-pulse"
               >
@@ -990,7 +996,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
               </button>
             ) : (
               <>
-                {(qso as (QSO & { recipientRegistered?: boolean }) | null)?.recipientRegistered === true && <button type="button" onClick={handleSendEQSLPost} disabled={eqslPostSent || eqslPostSending} className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition-colors ${eqslPostSent ? 'bg-red-600 text-white cursor-not-allowed' : eqslPostSending ? 'bg-amber-300 text-slate-950 cursor-wait' : 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'}`}><Mail className="w-4 h-4" /> {eqslPostSent ? 'eQSL ENVIADA' : eqslPostSending ? 'ENVIANDO…' : 'eQSL POST'}</button>}
+                <button type="button" onClick={handleSendEQSLPost} disabled={eqslPostSent || eqslPostSending} className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition-colors ${eqslPostSent ? 'bg-red-600 text-white cursor-not-allowed' : eqslPostSending ? 'bg-amber-300 text-slate-950 cursor-wait' : 'bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer'}`}><Mail className="w-4 h-4" /> {eqslPostSent ? 'eQSL ENVIADA' : eqslPostSending ? 'ENVIANDO…' : 'eQSL POST'}</button>
                 <button type="button" onClick={handleDownloadPNG} className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"><Download className="w-4 h-4 text-amber-400" /> Descargar PNG</button>
                 <button type="button" onClick={handleSendEmail} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><Mail className="w-4 h-4" /> Enviar por Email</button>
                 <button type="button" onClick={handleShareTelegram} className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer"><MessageSquare className="w-4 h-4" /> Telegram</button>
