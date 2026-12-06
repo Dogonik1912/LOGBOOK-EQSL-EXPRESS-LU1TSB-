@@ -60,7 +60,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [deliveryPickerQso, setDeliveryPickerQso] = useState<QSO | null>(null);
   const [deliveryEmail, setDeliveryEmail] = useState('');
-  const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); };
+  const [showMailFields, setShowMailFields] = useState(false);
+  const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); setShowMailFields(false); };
   const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok') => {
     if (!deliveryPickerQso) return;
     if (method === 'email' && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail.trim())) return;
@@ -855,13 +856,14 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <button type="button" onClick={() => chooseDeliveryMethod('whatsapp')} className="rounded-lg bg-emerald-700 px-2 py-3 text-sm font-bold text-white hover:bg-emerald-600">WhatsApp</button>
               <button type="button" onClick={() => chooseDeliveryMethod('telegram')} className="rounded-lg bg-sky-700 px-2 py-3 text-sm font-bold text-white hover:bg-sky-600">Telegram</button>
               <button type="button" onClick={() => chooseDeliveryMethod('tiktok')} className="rounded-lg bg-slate-700 px-2 py-3 text-sm font-bold text-white hover:bg-slate-600">TikTok</button>
+              <button type="button" onClick={() => setShowMailFields(true)} className="rounded-lg bg-indigo-700 px-2 py-3 text-sm font-bold text-white hover:bg-indigo-600">MAIL</button>
             </div>
-            <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
-              <label className="mb-1 block text-xs font-semibold text-slate-300">Correo del corresponsal (solo para MAIL)</label>
+            {showMailFields && <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
+              <label className="mb-1 block text-xs font-semibold text-slate-300">Correo del corresponsal</label>
               <input type="email" value={deliveryEmail} onChange={(e) => setDeliveryEmail(e.target.value)} placeholder="correo@ejemplo.com" className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white" />
               {activeLog === 'ham' && deliveryPickerQso.callsign && <a href={`https://www.qrz.com/db/${encodeURIComponent(deliveryPickerQso.callsign.trim().toUpperCase())}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200"><ExternalLink className="h-3.5 w-3.5" /> Abrir perfil en QRZ</a>}
               <button type="button" onClick={() => chooseDeliveryMethod('email')} disabled={!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(deliveryEmail.trim())} className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">SELECCIONAR MAIL</button>
-            </div>
+            </div>}
           </div>
         </div>
       )}
