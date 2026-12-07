@@ -250,7 +250,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       station: {
         callsign: identity,
         sd: getSavedCbStationCallsign() || (is11MeterStationIdentifier(identity) ? identity : ''),
-        name: contestContactName, location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
+        name: '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
       },
       qsoDefaults: { band, frequency, mode, timeMode },
       bandMode: 'SINGLE', selectedBands: [band],
@@ -994,7 +994,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       whatsappRaw: whatsapp.trim(),
       whatsappUsername: whatsappUsername.trim().replace(/^@+/, '') || (/^@/.test(whatsapp.trim()) ? whatsapp.trim().replace(/^@+/, '') : ''),
       telegram: telegram.trim().replace(/^@+/, ''),
-      name: '',
+      name: contestContactName,
       country: country.trim(),
       grid: grid.trim().toUpperCase(),
       notes: notes.trim(),
