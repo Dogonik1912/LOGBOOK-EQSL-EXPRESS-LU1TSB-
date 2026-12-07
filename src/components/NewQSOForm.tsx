@@ -250,7 +250,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       station: {
         callsign: identity,
         sd: getSavedCbStationCallsign() || (is11MeterStationIdentifier(identity) ? identity : ''),
-        name: contestMode ? String((contestConfig.customFields.find((field) => /nombre/i.test(field.label)) ? customQsoValues[contestConfig.customFields.find((field) => /nombre/i.test(field.label))!.id] : '') || '').trim() : '', location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
+        name: contestContactName, location: '', province: '', grid: '', cqZone: '', ituZone: '', power: '', category: '',
       },
       qsoDefaults: { band, frequency, mode, timeMode },
       bandMode: 'SINGLE', selectedBands: [band],
@@ -958,6 +958,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     }
 
     const qsoUtc = timeMode === 'UTC' ? { date, time } : convertDateTime(date, time, 'LOCAL', 'UTC');
+    const contestContactNameField = contestMode
+      ? contestConfig.customFields.find((field) => /nombre/i.test(String(field.label || '')))
+      : undefined;
+    const contestContactName = contestContactNameField
+      ? String(customQsoValues[contestContactNameField.id] || '').trim()
+      : '';
     const newQSO: QSO & { recipientRegistered?: boolean } = {
       id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
       callsign: cleanCall,
