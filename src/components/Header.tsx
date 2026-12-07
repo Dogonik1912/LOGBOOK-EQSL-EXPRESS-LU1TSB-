@@ -358,6 +358,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [onlineIdentities, setOnlineIdentities] = useState<OnlineIdentity[]>([]);
   const [onlineRosterOpen, setOnlineRosterOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [ft8BridgeInfoOpen, setFt8BridgeInfoOpen] = useState(false);
   const shareButtonRef = useRef<HTMLButtonElement | null>(null);
   const [shareMenuPosition, setShareMenuPosition] = useState<React.CSSProperties>({});
   const toggleShareMenu = () => {
@@ -1211,6 +1212,11 @@ export const Header: React.FC<HeaderProps> = ({
                         FT8 Bridge es un programa para Windows. Para instalarlo, abrí LogBook desde una PC con Windows.
                       </p>
                     )}
+                    <button type="button" onClick={() => setFt8BridgeInfoOpen(true)}
+                      className="mb-2 flex w-full items-center gap-2 rounded-lg border border-cyan-500/50 bg-cyan-950/70 px-3 py-2.5 text-xs font-bold text-cyan-100 hover:bg-cyan-900">
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-cyan-200 text-[10px] font-black">i</span>
+                      PARA QUÉ SIRVE FT8 BRIDGE
+                    </button>
                     <div className="grid grid-cols-2 gap-1">
                       {makeShareOptions(bridgeShareUrl, bridgeShareText, 'LOGBOOK FT8 BRIDGE').map((option) => (
                         <button key={'bridge-' + option.name} type="button" role="menuitem"
@@ -1230,6 +1236,44 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
               {shareCopied && <div role="status" aria-live="polite" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-full bg-slate-800 px-4 py-2 text-sm font-medium text-white shadow-lg">Copiado</div>}
+              {ft8BridgeInfoOpen && (
+                <div className="fixed inset-0 z-[20000] overflow-y-auto bg-slate-950 text-slate-100" role="dialog" aria-modal="true" aria-labelledby="ft8-bridge-info-title">
+                  <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-cyan-900 bg-slate-950/95 px-4 py-3 backdrop-blur">
+                    <h2 id="ft8-bridge-info-title" className="text-base font-black tracking-wide text-cyan-200 sm:text-xl">PARA QUÉ SIRVE FT8 BRIDGE</h2>
+                    <button type="button" onClick={() => setFt8BridgeInfoOpen(false)} aria-label="Cerrar explicación y volver a compartir" title="Cerrar"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-red-400 bg-red-600 text-white shadow hover:bg-red-500">
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+                  <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+                    <section className="rounded-2xl border border-cyan-800 bg-slate-900 p-5 sm:p-7">
+                      <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-cyan-300">Apartado 1</p>
+                      <h3 className="text-xl font-black text-white sm:text-2xl">¿Qué es y para qué sirve?</h3>
+                      <p className="mt-4 text-sm leading-7 text-slate-200 sm:text-base">FT8 Bridge es el programa que conecta JTDX, funcionando en una PC con Windows, con LOGBOOK eQSL EXPRESS. Recibe los datos de los contactos FT8 que JTDX registra y los sincroniza con tu cuenta de LogBook para que puedas incorporarlos al libro de guardia sin tener que volver a escribirlos manualmente.</p>
+                      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-300 sm:text-base">
+                        <li>Transfiere a LogBook los datos de tus contactos FT8 registrados en JTDX.</li>
+                        <li>Ayuda a mantener sincronizado tu libro de guardia entre el programa de radio y LogBook.</li>
+                        <li>No reemplaza JTDX ni controla la transmisión de radio: actúa como puente para recibir y enviar los datos de los QSOs.</li>
+                        <li>La PC debe permanecer encendida y FT8 Bridge abierto mientras quieras mantener la conexión activa.</li>
+                      </ul>
+                    </section>
+                    <section className="rounded-2xl border border-emerald-800 bg-slate-900 p-5 sm:p-7">
+                      <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-emerald-300">Apartado 2</p>
+                      <h3 className="text-xl font-black text-white sm:text-2xl">Instalación, sincronización con JTDX y modo de uso</h3>
+                      <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm leading-7 text-slate-200 sm:text-base">
+                        <li><strong className="text-white">Instalá FT8 Bridge en Windows.</strong> Desde una PC con Windows 10 u 11, descargá el instalador desde el botón correspondiente y ejecutalo. Seguí las indicaciones del instalador y, al terminar, abrí FT8 Bridge.</li>
+                        <li><strong className="text-white">Prepará LogBook.</strong> Abrí LOGBOOK eQSL EXPRESS en el navegador donde tengas validada tu identidad. Entrá al panel «LOGBOOK FT8 BRIDGE» y pulsá «Generar código de vinculación».</li>
+                        <li><strong className="text-white">Vinculá la PC.</strong> Introducí en FT8 Bridge el código que generó LogBook. Es de un solo uso y vence a los 10 minutos. Una vez vinculados, mantené FT8 Bridge abierto.</li>
+                        <li><strong className="text-white">Configurá JTDX.</strong> En JTDX abrí la configuración de informes/Reporting y habilitá el envío de datos UDP hacia la dirección <code className="rounded bg-slate-800 px-1.5 py-0.5 text-cyan-200">127.0.0.1</code> y el puerto <code className="rounded bg-slate-800 px-1.5 py-0.5 text-cyan-200">2237</code>. Guardá los cambios. La dirección corresponde a la misma PC donde se ejecuta FT8 Bridge.</li>
+                        <li><strong className="text-white">Usalo durante tus contactos.</strong> Dejá abiertos JTDX y FT8 Bridge mientras operás. Cuando registres un QSO en JTDX, FT8 Bridge recibirá sus datos y los enviará a LogBook si la conexión está activa.</li>
+                        <li><strong className="text-white">Comprobá la sincronización.</strong> Revisá el panel FT8 Bridge en LogBook y utilizá «Actualizar QSOs» si necesitás solicitar la importación de los contactos pendientes. Comprobá que el QSO figure en tu libro de guardia.</li>
+                      </ol>
+                      <p className="mt-5 rounded-xl border border-amber-700/60 bg-amber-950/50 p-4 text-sm leading-6 text-amber-100"><strong>Importante:</strong> FT8 Bridge se instala únicamente en Windows; no se instala en Android ni iPhone. Podés consultar esta explicación desde el celular, pero la instalación y la conexión con JTDX se realizan en la PC.</p>
+                    </section>
+                    <button type="button" onClick={() => setFt8BridgeInfoOpen(false)} className="min-h-12 w-full rounded-xl bg-cyan-700 px-5 py-3 text-sm font-black text-white hover:bg-cyan-600">VOLVER AL DESPLEGABLE DE COMPARTIR</button>
+                  </div>
+                </div>
+              )}
             </div>
 
           </div>
