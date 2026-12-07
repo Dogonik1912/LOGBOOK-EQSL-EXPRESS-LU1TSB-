@@ -620,6 +620,10 @@ const HAM_PREFIX_COUNTRY: Record<string, string> = {
 // número de zona del indicativo (p. ej. 7Z1DA). Esto evita confundir
 // identificadores SD como 4RC978 con prefijos HAM que comparten el primer dígito.
 function hamCallsignPrefix(call: string): string | undefined {
+  // EE. UU.: formatos habituales K/W/N + (letra opcional) + distrito numérico,
+  // por ejemplo K3ABC, KC3TRJ, WA3XYZ o N3ABC.
+  if (/^[KWN][A-Z]?\d/.test(call)) return call[0];
+
   return Object.keys(HAM_PREFIX_COUNTRY)
     .sort((a, b) => b.length - a.length)
     .find((key) => call.startsWith(key) && /^\d/.test(call.slice(key.length)));
