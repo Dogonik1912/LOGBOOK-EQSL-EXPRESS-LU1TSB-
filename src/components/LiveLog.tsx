@@ -311,7 +311,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       if (q.exchangeSent) adif += `<STX_STRING:${q.exchangeSent.length}>${q.exchangeSent}`;
       if (q.exchangeReceived) adif += `<SRX_STRING:${q.exchangeReceived.length}>${q.exchangeReceived}`;
       if (q.email) adif += `<EMAIL:${q.email.length}>${q.email}`;
-      const contactName = getQsoContactName(q, selectedContestLog);\n      if (contactName) adif += `<NAME:${contactName.length}>${contactName}`;
+      const contactName = getQsoContactName(q, selectedContestLog);
+      if (contactName) adif += `<NAME:${contactName.length}>${contactName}`;
       if (q.country) adif += `<COUNTRY:${q.country.length}>${q.country}`;
       if (q.grid) adif += `<GRIDSQUARE:${q.grid.length}>${q.grid}`;
       if (q.notes) adif += `<COMMENT:${q.notes.length}>${q.notes}`;
