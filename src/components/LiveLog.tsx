@@ -419,7 +419,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       const raw = String(value ?? '');
       return '"' + raw.replace(/"/g, '""') + '"';
     };
-    const rows = exportQSOs.map((q) => [q.callsign, q.name || '', q.date, q.time, q.band, q.frequency, q.mode, q.rstSent || '59', q.rstRcvd || '59', q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
+    const rows = exportQSOs.map((q) => [q.callsign, getQsoContactName(q, selectedContestLog), q.date, q.time, q.band, q.frequency, q.mode, q.rstSent || '59', q.rstRcvd || '59', q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
     const csv = '\\ufeff' + [columns, ...rows].map((row) => row.map(cell).join(',')).join('\\r\\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -534,9 +534,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   // Filtrado de QSOs
   const filteredQSOs = logQSOs.filter((q) => {
     const matchesSearch =
-      q.callsign.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      q.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (q.name && q.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      String(q.callsign || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(q.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getQsoContactName(q, selectedContestLog).toLowerCase().includes(searchTerm.toLowerCase()) ||
       (q.country && q.country.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (q.grid && q.grid.toLowerCase().includes(searchTerm.toLowerCase()));
 
@@ -750,9 +750,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                       <div className="font-mono font-bold text-amber-300 text-sm tracking-wide">
                         {flagForCallsign(q.callsign, q.country, isCitizenBand(q))} {q.callsign}
                       </div>
-                      {q.name && (
+                      {getQsoContactName(q, selectedContestLog) && (
                         <div className="text-[11px] text-slate-400 truncate max-w-[120px]">
-                          {q.name}
+                          {getQsoContactName(q, selectedContestLog)}
                         </div>
                       )}
                     </td>
