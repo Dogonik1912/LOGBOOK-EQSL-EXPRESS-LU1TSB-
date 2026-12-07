@@ -396,6 +396,9 @@ const HAM_PREFIX_COUNTRY: Record<string, string> = {
   'A8':'Liberia',
   'A9':'Baréin',
   'B':'China',
+  // Series nacionales de China continental: estaciones regulares y usos especiales.
+  'BA':'China','BD':'China','BG':'China','BH':'China','BI':'China',
+  'BJ':'China','BR':'China','BS':'China','BT':'China',
   'C2':'Nauru',
   'C3':'Andorra',
   'C4':'Chipre',
