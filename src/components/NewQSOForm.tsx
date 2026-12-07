@@ -773,18 +773,18 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     // Buscar primero la libreta local. Si falta una ficha, recuperar los datos del historial de QSOs
     // guardado en este mismo navegador (por ejemplo, contactos usados en eQSL anteriores).
     const contactBook = getContactBook();
-    let localContact = contactBook[upper];
+    let localContact = contactBook[cleanUpper];
     if (!localContact) {
       try {
         const savedQsos = JSON.parse(localStorage.getItem('logbook_qsos') || '[]');
         if (Array.isArray(savedQsos)) {
           const previousQso = [...savedQsos].reverse().find((q: any) =>
-            String(q?.callsign || '').trim().toUpperCase() === upper &&
+            String(q?.callsign || '').trim().toUpperCase() === cleanUpper &&
             (String(q?.email || '').trim() || String(q?.whatsapp || q?.whatsappRaw || '').trim())
           );
           if (previousQso) {
             localContact = {
-              callsign: upper,
+              callsign: cleanUpper,
               email: String(previousQso.email || ''),
               whatsapp: String(previousQso.whatsapp || previousQso.whatsappRaw || ''),
               whatsappUsername: String(previousQso.whatsappUsername || ''),
@@ -811,7 +811,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
     if (upper.length >= 3) {
       debounceTimeout.current = setTimeout(() => {
-        applyPrefixDetails(upper, requestId);
+        applyPrefixDetails(cleanUpper, requestId);
       }, 500);
     }
   };
@@ -1543,7 +1543,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs text-slate-300 mb-1">Nombre del log</label>
-                      <input value={contestLogName} onChange={(e) => { setContestLogName(e.target.value); localStorage.setItem('logbook_contest_name', e.target.value); }} placeholder="Ej. CQ WW SSB 2026" className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+                      <input value={contestLogName} onChange={(e) => { setContestLogName(e.target.value.toUpperCase()); localStorage.setItem('logbook_contest_name', e.target.value.toUpperCase()); }} placeholder="Ej. CQ WW SSB 2026" className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
                     </div>
                     <div>
                       <label className="block text-xs text-slate-300 mb-1">Tipo / plantilla de concurso</label>
