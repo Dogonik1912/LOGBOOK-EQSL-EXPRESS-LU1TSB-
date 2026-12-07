@@ -104,42 +104,33 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const nameField = customFields.find((field: any) => /nombre/i.test(String(field?.label || '')));
     return nameField ? String(qso.contestData?.[String(nameField.id)] || '').trim() : '';
   };
-  const contestEditFields: Array<[string, string]> = selectedContestLog ? [
-      ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],['rstRcvd','RST recibido'],['country','País'],
-      ...(((selectedContestLog.config as any)?.requiredQsoFields || []).filter((key: string) => ['name','exchangeSent','exchangeReceived','grid','email','whatsapp','whatsappRaw','whatsappUsername','telegram','notes'].includes(key)).map((key: string) => ({name:['name','Nombre'],exchangeSent:['exchangeSent','Intercambio enviado'],exchangeReceived:['exchangeReceived','Intercambio recibido'],grid:['grid','Grid locator'],email:['email','Correo'],whatsapp:['whatsapp','WhatsApp'],whatsappRaw:['whatsappRaw','WhatsApp (formato original)'],whatsappUsername:['whatsappUsername','Usuario WhatsApp'],telegram:['telegram','Usuario Telegram'],notes:['notes','Notas']} as Record<string,[string,string]>)[key]) as Array<[string,string]>)
-    ] : [
-      ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],['rstRcvd','RST recibido'],['name','Nombre'],['country','País'],['grid','Grid locator'],['email','Correo'],['whatsapp','WhatsApp'],['whatsappRaw','WhatsApp (formato original)'],['whatsappUsername','Usuario WhatsApp'],['telegram','Usuario Telegram'],['notes','Notas'],['exchangeSent','Intercambio enviado'],['exchangeReceived','Intercambio recibido'],['contestLogName','Nombre del concurso'],['contestType','Tipo de concurso'],['llotaReference','Referencia LLOTA'],['llotaReferenceName','Lugar LLOTA'],['llotaActivityType','Tipo actividad LLOTA'],['sotaReference','Referencia SOTA'],['sotaReferenceName','Lugar SOTA'],['iotaReference','Referencia IOTA'],['iotaReferenceName','Lugar IOTA']
+  const contestEditFields: Array<[string, string]> = selectedContestLog ? (() => {
+    const config = (selectedContestLog.config || {}) as any;
+    const coreFields: Array<[string, string]> = [
+      ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],
+      ['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],
+      ['rstRcvd','RST recibido'],['country','País'],
     ];
-    // Un archivo LLOTA solo puede mostrar contactos vinculados al ID exacto
-  // de esa actividad. No confiar únicamente en el array archivado: puede contener
-  // registros antiguos mezclados por versiones previas del log.
-  const selectedLLOTAQSOs = selectedLLOTALog
-    ? selectedLLOTALog.qsos.filter((q) => q.llotaActivityId === selectedLLOTALog.id)
-    : [];
-  const exportQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog
-    ? (selectedContestLog.qsos?.length ? selectedContestLog.qsos : qsos.filter((q) => q.contestLogId === selectedContestLog.id || (!q.contestLogId && q.contestLogName === selectedContestLog.name)))
-    : categoryQSOs;
-  const logQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog ? exportQSOs : categoryQSOs;
-  const visibleQSOs = logQSOs.filter((q) => {
-    const term = searchTerm.trim().toLowerCase();
-    return (!term || [q.callsign, getQsoContactName(q), q.date, q.time, q.band, q.frequency, q.mode, q.country, q.grid, ...Object.values(q.contestData || {})].some((v) => String(v || '').toLowerCase().includes(term))) &&
-      (filterBand === 'ALL' || q.band === filterBand) &&
-      (filterMode === 'ALL' || q.mode === filterMode);
-  });
-  const selectedVisibleCount = visibleQSOs.filter((q) => selectedQsoIds.includes(q.id)).length;
-  const toggleSelectAllVisible = () => {
-    const allVisibleSelected = visibleQSOs.length > 0 && visibleQSOs.every((q) => selectedQsoIds.includes(q.id));
-    setSelectedQsoIds((current) => allVisibleSelected
-      ? current.filter((id) => !visibleQSOs.some((q) => q.id === id))
-      : [...new Set([...current, ...visibleQSOs.map((q) => q.id)])]);
-  };
-  const handleDeleteSelected = () => {
-    const selectedInCurrentLog = logQSOs.filter((q) => selectedQsoIds.includes(q.id));
-    if (!selectedInCurrentLog.length) return;
-    if (onDeleteQSOs) onDeleteQSOs(selectedInCurrentLog.map((q) => q.id));
-    else selectedInCurrentLog.forEach((q) => onDeleteQSO(q.id));
-    setSelectedQsoIds((current) => current.filter((id) => !selectedInCurrentLog.some((q) => q.id === id)));
-  };
+    const fieldLabels: Record<string, [string, string]> = {
+      name:['name','Nombre'],exchangeSent:['exchangeSent','Intercambio enviado'],
+      exchangeReceived:['exchangeReceived','Intercambio recibido'],grid:['grid','Grid locator'],
+      email:['email','Correo'],whatsapp:['whatsapp','WhatsApp'],whatsappRaw:['whatsappRaw','WhatsApp (formato original)'],
+      whatsappUsername:['whatsappUsername','Usuario WhatsApp'],telegram:['telegram','Usuario Telegram'],
+      notes:['notes','Notas'],province:['province','Provincia / estado / distrito'],
+      cqZone:['cqZone','Zona CQ'],ituZone:['ituZone','Zona ITU'],power:['power','Potencia'],
+      category:['category','Categoría'],iotaReference:['iotaReference','Referencia IOTA'],
+      sotaReference:['sotaReference','Referencia SOTA'],
+    };
+    const configuredKeys = [...(Array.isArray(config.requiredQsoFields) ? config.requiredQsoFields : []),
+      ...(Array.isArray(config.optionalQsoFields) ? config.optionalQsoFields : [])];
+    const configuredFields = configuredKeys
+      .filter((key: string, index: number, all: string[]) => all.indexOf(key) === index)
+      .map((key: string) => fieldLabels[key])
+      .filter((field: [string,string] | undefined): field is [string,string] => Boolean(field));
+    return [...coreFields, ...configuredFields];
+  })() : [
+      ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],['rstRcvd','RST recibido'],['name','Nombre'],['country','País'],['grid','Grid locator'],['email','Correo'],['whatsapp','WhatsApp'],['whatsappRaw','WhatsApp (formato original)'],['whatsappUsername','Usuario WhatsApp'],['telegram','Usuario Telegram'],['notes','Notas'],['exchangeSent','Intercambio enviado'],['exchangeReceived','Intercambio recibido'],['contestLogName','Nombre del concurso'],['contestType','Tipo de concurso'],['llotaReference','Referencia LLOTA'],['llotaReferenceName','Lugar LLOTA'],['llotaActivityType','Tipo actividad LLOTA'],['sotaReference','Referencia SOTA'],['sotaReferenceName','Lugar SOTA']
+    ];
 
   const handleDeleteCurrentArchive = () => {
     if (selectedLLOTALog && onDeleteArchivedLog) {
