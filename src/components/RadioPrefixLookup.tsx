@@ -33,15 +33,22 @@ export const RadioPrefixLookup: React.FC = () => {
     if (!needle) return [];
     if (mode === 'ham') {
       const entries = getRadioPrefixLookupEntries();
-      const typed = query.trim();
-      const upperTyped = typed.toUpperCase();
-      const isPrefixSearch = /[0-9]/.test(upperTyped) || entries.some((entry) => entry.prefix === upperTyped);
+      const typed = query.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const isCallsign = /^[A-Z]{1,3}[0-9][A-Z0-9]{1,6}$/.test(typed);
+      const isPrefixSearch = /[0-9]/.test(typed) || entries.some((entry) => entry.prefix === typed);
+      if (isCallsign) {
+        // Para un indicativo completo, mostrar únicamente la asignación más específica.
+        const match = entries
+          .filter(({ prefix }) => typed.startsWith(prefix))
+          .sort((a, b) => b.prefix.length - a.prefix.length)[0];
+        return match ? [match] : [];
+      }
       return entries.filter(({ prefix, country }) => {
         const normalizedPrefix = normalize(prefix);
         return isPrefixSearch
           ? normalizedPrefix.startsWith(needle) || needle.startsWith(normalizedPrefix)
           : normalize(country).includes(needle);
-      }).slice(0, 80);
+      }).sort((a, b) => b.prefix.length - a.prefix.length || a.prefix.localeCompare(b.prefix)).slice(0, 80);
     }
     const entries = get11mDivisionLookupEntries();
     const numericSearch = /^\d{1,3}$/.test(query.trim());
