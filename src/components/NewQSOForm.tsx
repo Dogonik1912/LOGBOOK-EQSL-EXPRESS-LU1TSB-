@@ -731,17 +731,31 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
+  const updateUppercaseInput = (input: HTMLInputElement, setter: (value: string) => void) => {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    const upper = input.value.toUpperCase();
+    setter(upper);
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === input) {
+        const offset = (value: number) => Math.min(value, upper.length);
+        input.setSelectionRange(offset(start), offset(end));
+      }
+    });
+  };
+
   const handleCallsignChange = (val: string) => {
     // Mantener el texto literal en el input evita que React reescriba el valor
     // en cada tecla y desplace el cursor; la normalización se aplica solo a búsquedas/validaciones.
-    const upper = val.trim().toUpperCase();
-    setCallsign(val);
-    setRecipientRegistration(upper.length >= 3 ? 'checking' : 'idle');
+    const upper = val.toUpperCase();
+    const cleanUpper = upper.trim();
+    setCallsign(upper);
+    setRecipientRegistration(cleanUpper.length >= 3 ? 'checking' : 'idle');
     const recipientRequest = ++recipientCheckRequestId.current;
     if (recipientCheckTimer.current) clearTimeout(recipientCheckTimer.current);
-    if (upper.length >= 3) {
+    if (cleanUpper.length >= 3) {
       recipientCheckTimer.current = setTimeout(() => {
-        void checkRecipientRegistration(upper).then((registered) => {
+        void checkRecipientRegistration(cleanUpper).then((registered) => {
           if (recipientRequest === recipientCheckRequestId.current) {
             setRecipientRegistration(registered === null ? 'idle' : registered ? 'registered' : 'not_registered');
           }
@@ -1212,7 +1226,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 type="text"
                 required
                 value={callsign}
-                onChange={(e) => handleCallsignChange(e.target.value)}
+                onChange={(e) => { handleCallsignChange(e.target.value); const input = e.currentTarget; const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? input.value.length; window.requestAnimationFrame(() => { if (document.activeElement === input) input.setSelectionRange(Math.min(start, input.value.length), Math.min(end, input.value.length)); }); }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     (e.currentTarget as HTMLInputElement).blur();
@@ -1385,7 +1399,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             <input
               type="text"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => updateUppercaseInput(e.currentTarget, setNotes)}
               placeholder="Dipolo 40m / 100W"
               className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:border-amber-400 focus:outline-hidden"
             />
@@ -1402,7 +1416,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           {contestConfig.customFields.length > 0 && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2">
             {contestConfig.customFields.map((field) => <div key={field.id}>
               <label className="mb-1 block text-[11px] text-slate-400">{field.label}{field.required ? ' *' : ''}</label>
-              <input type="text" value={customQsoValues[field.id] || ''} required={field.required} onChange={(e) => setCustomQsoValues((current) => ({ ...current, [field.id]: e.target.value }))} className={`w-full rounded-lg border px-3 py-2 text-xs text-white ${field.required ? requiredInputClass(customQsoValues[field.id] || '') : 'border-slate-800 bg-slate-950'}`} />
+              <input type="text" value={customQsoValues[field.id] || ''} required={field.required} onChange={(e) => { const value = /nombre/i.test(String(field.label || '')) ? e.target.value.toUpperCase() : e.target.value; setCustomQsoValues((current) => ({ ...current, [field.id]: value })); }} className={`w-full rounded-lg border px-3 py-2 text-xs text-white ${field.required ? requiredInputClass(customQsoValues[field.id] || '') : 'border-slate-800 bg-slate-950'}`} />
             </div>)}
           </div>}
           {(contestConfig.requiredQsoFields.includes('exchangeSent') || contestConfig.requiredQsoFields.includes('exchangeReceived') || contestConfig.progressive.enabled) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1573,7 +1587,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                       {contestConfig.operatorMode==='MULTI'&&<label>Cantidad <select value={contestConfig.operatorCount} onChange={e=>{const n=Math.max(2,Math.min(20,Number(e.target.value)||2));setContestConfig(c=>({...c,operatorCount:n,operators:Array.from({length:n},(_,i)=>c.operators[i]||{id:`operator-${i+1}`,name:'',callsign:'',sd:''}),activeOperatorId:c.operators.slice(0,n).some(o=>o.id===c.activeOperatorId)?c.activeOperatorId:(c.operators[0]?.id||'operator-1')}))}} className="rounded-md bg-slate-900 text-white">{Array.from({length:19},(_,i)=>i+2).map(n=><option key={n}>{n}</option>)}</select></label>}
                     </div>
                     {(contestConfig.operatorMode==='SINGLE'?contestConfig.operators.slice(0,1):contestConfig.operators.slice(0,contestConfig.operatorCount)).map((o,i)=><div key={o.id} className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-md border border-slate-800 p-2">
-                      <label className="text-[10px] text-slate-400">Operador {i+1} · Nombre<input value={o.name} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,name:e.target.value}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
+                      <label className="text-[10px] text-slate-400">Operador {i+1} · Nombre<input value={o.name} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,name:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>
                        {band !== '11 metros' && <label className="text-[10px] text-slate-400">Indicativo<input value={o.callsign} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,callsign:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>}
                        {band === '11 metros' && <label className="text-[10px] text-slate-400">SD / señal 11 metros<input value={o.sd} onChange={e=>setContestConfig(c=>({...c,operators:c.operators.map(x=>x.id===o.id?{...x,sd:e.target.value.toUpperCase()}:x)}))} className="mt-1 w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-white"/></label>}
                     </div>)}
