@@ -127,10 +127,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       .filter((key: string, index: number, all: string[]) => all.indexOf(key) === index)
       .map((key: string) => fieldLabels[key])
       .filter((field: [string,string] | undefined): field is [string,string] => Boolean(field));
-    const configuredCustomFields: Array<[string, string]> = (Array.isArray(config.customFields) ? config.customFields : [])
-      .filter((field: any) => field && field.id && String(field.label || '').trim())
-      .map((field: any) => [`custom:${String(field.id)}`, String(field.label).trim()]);
-    return [...coreFields, ...configuredFields, ...configuredCustomFields];
+    return [...coreFields, ...configuredFields];
   })() : [
       ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],['rstRcvd','RST recibido'],['name','Nombre'],['country','País'],['grid','Grid locator'],['email','Correo'],['whatsapp','WhatsApp'],['whatsappRaw','WhatsApp (formato original)'],['whatsappUsername','Usuario WhatsApp'],['telegram','Usuario Telegram'],['notes','Notas'],['exchangeSent','Intercambio enviado'],['exchangeReceived','Intercambio recibido'],['contestLogName','Nombre del concurso'],['contestType','Tipo de concurso'],['llotaReference','Referencia LLOTA'],['llotaReferenceName','Lugar LLOTA'],['llotaActivityType','Tipo actividad LLOTA'],['sotaReference','Referencia SOTA'],['sotaReferenceName','Lugar SOTA'],['iotaReference','Referencia IOTA'],['iotaReferenceName','Lugar IOTA']
     ];
