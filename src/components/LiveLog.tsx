@@ -97,6 +97,13 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const activeContestType = activeLog === 'cb' ? '11m' : 'ham';
   const contestLogsForActive = contestLogs.filter((log) => (log.stationType || (log.qsos?.some((q) => isCitizenBand(q)) ? '11m' : 'ham')) === activeContestType);
   const selectedContestLog = contestLogsForActive.find((log) => log.id === selectedContestLogId);
+  const getQsoContactName = (qso: QSO, log = selectedContestLog): string => {
+    const directName = String(qso.name || '').trim();
+    if (directName) return directName;
+    const customFields = Array.isArray((log?.config as any)?.customFields) ? (log?.config as any).customFields : [];
+    const nameField = customFields.find((field: any) => /nombre/i.test(String(field?.label || '')));
+    return nameField ? String(qso.contestData?.[String(nameField.id)] || '').trim() : '';
+  };
   const contestEditFields: Array<[string, string]> = selectedContestLog ? [
       ['callsign','Indicativo'],['stationCallsign','Mi indicativo'],['date','Fecha'],['time','Hora UTC'],['band','Banda'],['frequency','Frecuencia MHz'],['mode','Modo'],['rstSent','RST enviado'],['rstRcvd','RST recibido'],['country','País'],
       ...(((selectedContestLog.config as any)?.requiredQsoFields || []).filter((key: string) => ['name','exchangeSent','exchangeReceived','grid','email','whatsapp','whatsappRaw','whatsappUsername','telegram','notes'].includes(key)).map((key: string) => ({name:['name','Nombre'],exchangeSent:['exchangeSent','Intercambio enviado'],exchangeReceived:['exchangeReceived','Intercambio recibido'],grid:['grid','Grid locator'],email:['email','Correo'],whatsapp:['whatsapp','WhatsApp'],whatsappRaw:['whatsappRaw','WhatsApp (formato original)'],whatsappUsername:['whatsappUsername','Usuario WhatsApp'],telegram:['telegram','Usuario Telegram'],notes:['notes','Notas']} as Record<string,[string,string]>)[key]) as Array<[string,string]>)
@@ -115,7 +122,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const logQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog ? exportQSOs : categoryQSOs;
   const visibleQSOs = logQSOs.filter((q) => {
     const term = searchTerm.trim().toLowerCase();
-    return (!term || [q.callsign, q.name, q.date, q.time, q.band, q.frequency, q.mode, q.country, q.grid, ...Object.values(q.contestData || {})].some((v) => String(v || '').toLowerCase().includes(term))) &&
+    return (!term || [q.callsign, getQsoContactName(q), q.date, q.time, q.band, q.frequency, q.mode, q.country, q.grid, ...Object.values(q.contestData || {})].some((v) => String(v || '').toLowerCase().includes(term))) &&
       (filterBand === 'ALL' || q.band === filterBand) &&
       (filterMode === 'ALL' || q.mode === filterMode);
   });
@@ -304,7 +311,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       if (q.exchangeSent) adif += `<STX_STRING:${q.exchangeSent.length}>${q.exchangeSent}`;
       if (q.exchangeReceived) adif += `<SRX_STRING:${q.exchangeReceived.length}>${q.exchangeReceived}`;
       if (q.email) adif += `<EMAIL:${q.email.length}>${q.email}`;
-      if (q.name) adif += `<NAME:${q.name.length}>${q.name}`;
+      const contactName = getQsoContactName(q, selectedContestLog);\n      if (contactName) adif += `<NAME:${contactName.length}>${contactName}`;
       if (q.country) adif += `<COUNTRY:${q.country.length}>${q.country}`;
       if (q.grid) adif += `<GRIDSQUARE:${q.grid.length}>${q.grid}`;
       if (q.notes) adif += `<COMMENT:${q.notes.length}>${q.notes}`;
@@ -391,7 +398,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const escapeCell = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const hasLLOTA = exportQSOs.some((q) => Boolean(q.llotaReference));
     const columns = ['Indicativo', 'Nombre', 'Fecha UTC', 'Hora UTC', 'Banda', 'Frecuencia MHz', 'Modo', 'RST enviado', 'RST recibido', 'Progresivo enviado', 'Progresivo recibido', 'País', 'Grid', 'Notas', ...(hasLLOTA ? ['Tipo de actividad', 'Nombre del lugar', 'Referencia LLOTA'] : [])];
-    const rows = exportQSOs.map((q) => [q.callsign, q.name || '', q.date, q.time, q.band, q.frequency, q.mode, q.rstSent, q.rstRcvd, q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
+    const rows = exportQSOs.map((q) => [q.callsign, getQsoContactName(q, selectedContestLog), q.date, q.time, q.band, q.frequency, q.mode, q.rstSent, q.rstRcvd, q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
     const html = '<html><head><meta charset="utf-8"></head><body><table><thead><tr>' + columns.map((c) => '<th>' + escapeCell(c) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((row) => '<tr>' + row.map((v) => '<td>' + escapeCell(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>';
     const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const url = URL.createObjectURL(blob);
