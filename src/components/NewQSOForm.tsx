@@ -731,11 +731,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
   const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  const callsignKeyboardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const handleCallsignChange = (val: string) => {
-    const upper = val.toUpperCase().trim();
-    setCallsign(upper);
+    // Mantener el texto literal en el input evita que React reescriba el valor
+    // en cada tecla y desplace el cursor; la normalización se aplica solo a búsquedas/validaciones.
+    const upper = val.trim().toUpperCase();
+    setCallsign(val);
     setRecipientRegistration(upper.length >= 3 ? 'checking' : 'idle');
     const recipientRequest = ++recipientCheckRequestId.current;
     if (recipientCheckTimer.current) clearTimeout(recipientCheckTimer.current);
@@ -747,15 +747,6 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           }
         });
       }, 450);
-    }
-    // En móvil, cerrar el teclado cuando la carga del indicativo se detiene.
-    // Si el usuario continúa escribiendo, el temporizador se reinicia en cada tecla.
-    if (callsignKeyboardTimer.current) clearTimeout(callsignKeyboardTimer.current);
-    if (upper.length >= 3) {
-      callsignKeyboardTimer.current = setTimeout(() => {
-        const input = callsignInputRef.current;
-        if (input && document.activeElement === input) input.blur();
-      }, 1800);
     }
     const requestId = ++lookupRequestId.current;
     // Do not keep contact data from the previous operator while a new lookup is running.
@@ -1224,7 +1215,6 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 onChange={(e) => handleCallsignChange(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    if (callsignKeyboardTimer.current) clearTimeout(callsignKeyboardTimer.current);
                     (e.currentTarget as HTMLInputElement).blur();
                   }
                 }}
