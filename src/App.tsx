@@ -766,32 +766,48 @@ function MainApp() {
   };
 
   const handleImportADIF = (importedQsos: QSO[]) => {
-    // La identidad del modo ADIF incluye MODE y SUBMODE; no fusionar FT4 con FT8,
-    // ni DMR con voz digital genérica, aunque compartan MODE principal.
-    const makeQsoKey = (q: QSO) => {
-      const modeInfo = normalizeAdifModeSelection(q.mode, q.submode || '');
-      return [
-        q.callsign.trim().toUpperCase(), q.date, q.adifTimeOn || q.time,
-        String(q.band || '').trim().toUpperCase(),
-        String(q.frequency || '').trim().replace(',', '.'),
-        (modeInfo.mode || q.mode).trim().toUpperCase(),
-        modeInfo.submode.trim().toUpperCase(),
-        String(q.stationCallsign || '').trim().toUpperCase(),
-      ].join('|');
+    // QRZ define duplicados por corresponsal, modo, banda y hora UTC cercana.
+    // Se conserva SUBMODE para no confundir, por ejemplo, FT4 con FT8.
+    const qsoUtcMinute = (q: QSO): number | null => {
+      const dateParts = String(q.date || '').split('-').map(Number);
+      const adifTime = String(q.adifTimeOn || '').trim();
+      const timeParts = adifTime.match(/^\\d{4}(?:\\d{2})?$/)
+        ? [Number(adifTime.slice(0, 2)), Number(adifTime.slice(2, 4)), Number(adifTime.slice(4, 6) || '0')]
+        : String(q.time || '').split(':').map(Number);
+      if (dateParts.length !== 3 || timeParts.length < 2 || [...dateParts, ...timeParts].some((n) => !Number.isFinite(n))) return null;
+      const stamp = Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2], timeParts[0], timeParts[1], timeParts[2] || 0);
+      return Number.isFinite(stamp) ? Math.floor(stamp / 60000) : null;
     };
-    const existingKeys = new Set(qsos.filter((q) => !q.contestLogId && !q.contestLogName && !q.llotaActivityId).map(makeQsoKey));
-    const uniqueImported = importedQsos.filter((q) => {
-      const key = makeQsoKey(q);
-      if (existingKeys.has(key)) return false;
-      existingKeys.add(key);
-      return true;
-    });
-    if (uniqueImported.length === 0) {
-      window.alert('La importación terminó: no se agregaron contactos porque todos ya estaban en el libro de guardia.');
+    const isDuplicate = (candidate: QSO, existing: QSO): boolean => {
+      if (candidate.callsign.trim().toUpperCase() !== existing.callsign.trim().toUpperCase()) return false;
+      if (String(candidate.band || '').trim().toUpperCase() !== String(existing.band || '').trim().toUpperCase()) return false;
+      const candidateMode = normalizeAdifModeSelection(candidate.mode, candidate.submode || '');
+      const existingMode = normalizeAdifModeSelection(existing.mode, existing.submode || '');
+      if ((candidateMode.mode || candidate.mode).toUpperCase() !== (existingMode.mode || existing.mode).toUpperCase()) return false;
+      if (candidateMode.submode.toUpperCase() !== existingMode.submode.toUpperCase()) return false;
+      const stationA = String(candidate.stationCallsign || '').trim().toUpperCase();
+      const stationB = String(existing.stationCallsign || '').trim().toUpperCase();
+      if (stationA && stationB && stationA !== stationB) return false;
+      const minuteA = qsoUtcMinute(candidate);
+      const minuteB = qsoUtcMinute(existing);
+      if (minuteA !== null && minuteB !== null) return Math.abs(minuteA - minuteB) <= 30;
+      return candidate.date === existing.date && (candidate.adifTimeOn || candidate.time) === (existing.adifTimeOn || existing.time);
+    };
+    const accepted: QSO[] = [];
+    let duplicateCount = 0;
+    for (const candidate of importedQsos) {
+      if (qsos.some((existing) => isDuplicate(candidate, existing)) || accepted.some((existing) => isDuplicate(candidate, existing))) {
+        duplicateCount += 1;
+      } else {
+        accepted.push(candidate);
+      }
+    }
+    if (accepted.length === 0) {
+      window.alert('La importación terminó: no se agregaron contactos porque todos ya estaban registrados.');
       return;
     }
-    handleSaveQsos([...uniqueImported, ...qsos]);
-    window.alert(`Importación completada: ${uniqueImported.length} QSO(s) nuevos; se omitieron ${importedQsos.length - uniqueImported.length} duplicado(s).`);
+    handleSaveQsos([...accepted, ...qsos]);
+    window.alert(`Importación completada: ${accepted.length} QSO(s) nuevos; se omitieron ${duplicateCount} duplicado(s).`);
   };
 
   const handleSettingsUpdated = () => {
