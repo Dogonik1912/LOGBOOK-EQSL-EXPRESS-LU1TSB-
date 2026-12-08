@@ -503,7 +503,7 @@ function MainApp() {
             time: String(card.time || ''),
             band: String(card.band || '40m'),
             frequency: String(card.frequency || '7.120'),
-            mode: String(card.mode || 'SSB'),
+            mode: String(card.mode || 'SSB').trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : String(card.mode || 'SSB'),
             rst: String(card.rstRcvd || '59'),
             originalEqslId: replyEQSLId,
           });
@@ -797,7 +797,7 @@ function MainApp() {
       time: qso.time,
       band: qso.band,
       frequency: qso.frequency,
-      mode: qso.mode,
+      mode: qso.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : qso.mode,
       rst: qso.rstRcvd || '59',
       email: qso.email,
       whatsapp: qso.whatsapp,
