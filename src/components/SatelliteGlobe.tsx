@@ -101,7 +101,8 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
   const observerEntityRef = useRef<any>(null);
   const stationEntitiesRef = useRef<Record<string, any>>({});
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const [status, setStatus] = useState('Globo 3D preparado; se cargará al llegar al mapa…');
   const [failed, setFailed] = useState(false);
   const [stationLabel, setStationLabel] = useState(getStationLabel);
   useEffect(() => {
@@ -133,6 +134,21 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
   const orbitEpoch = Math.floor(now / 60_000) * 60_000;
 
   useEffect(() => {
+    const host = hostRef.current;
+    if (!host) { setShouldLoad(true); return; }
+    if (typeof IntersectionObserver === 'undefined') { setShouldLoad(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '280px 0px' });
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldLoad) return;
     let cancelled = false;
     let viewer: any = null;
     setStatus('Cargando motor geoespacial 3D…');
@@ -267,7 +283,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       labelsLayerRef.current = null;
       observerEntityRef.current = null;
     };
-  }, [item.norad]);
+  }, [item.norad, shouldLoad]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
