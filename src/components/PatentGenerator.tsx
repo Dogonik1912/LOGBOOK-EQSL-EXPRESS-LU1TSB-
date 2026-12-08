@@ -67,7 +67,7 @@ const patentShareMessages: Record<AppLanguage, string> = {
  th:'ฉันแชร์ป้ายสถานีวิทยุนี้ให้คุณ เปิดลิงก์เพื่อดูและดาวน์โหลด:\n',
 };
 const patentLanguageNames: Record<AppLanguage,string> = {
- es:'Español',en:'English',pt:'Português', 'pt-br':'Português (Brasil)',fr:'Français',de:'Deutsch',it:'Italiano',nl:'Nederlands',pl:'Polski',ru:'Русский',uk:'Українська',zh:'中文',ja:'日本語',ko:'한국어',ar:'العربية',hi:'हिन्दी',tr:'Türkçe',sv:'Svenska',no:'Norsk',da:'Dansk',fi:'Suomi',cs:'Čeština',el:'Ελληνικά',ro:'Română',hu:'Magyar',id:'Bahasa Indonesia',th:'ไทย'
+ es:'Español',en:'English (United Kingdom)','en-us':'English (U.S.A.)',pt:'Português', 'pt-br':'Português (Brasil)',fr:'Français',de:'Deutsch',it:'Italiano',nl:'Nederlands',pl:'Polski',ru:'Русский',uk:'Українська',zh:'中文',ja:'日本語',ko:'한국어',ar:'العربية',hi:'हिन्दी',tr:'Türkçe',sv:'Svenska',no:'Norsk',da:'Dansk',fi:'Suomi',cs:'Čeština',el:'Ελληνικά',ro:'Română',hu:'Magyar',id:'Bahasa Indonesia',th:'ไทย'
 };
 const buildPatentShareText=(language:AppLanguage,patentUrl:string)=>{
  const after={
