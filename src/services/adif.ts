@@ -153,8 +153,12 @@ export function parseAdifRecords(source: string): QSO[] {
 export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
   const frequency = String(qso.frequency || '').trim().replace(',', '.');
   const numericFrequency = Number(frequency);
-  const band = String(qso.band || '').trim().toLowerCase();
-  if (!isAdifBand(band)) throw new Error('La banda 11 metros/CB no forma parte de la enumeración de bandas de radioafición ADIF y no se puede exportar como banda amateur.');
+  let band = String(qso.band || '').trim().toLowerCase();
+  if (!isAdifBand(band)) {
+    const frequencyBand = Number.isFinite(numericFrequency) ? bandForFrequency(numericFrequency) : '';
+    if (frequencyBand) band = frequencyBand;
+    else throw new Error('La banda 11 metros/CB o una banda no reconocida no forma parte de la enumeración amateur ADIF.');
+  }
   if (!/^\d{8}$/.test(String(qso.date || '').replace(/-/g,''))) throw new Error('Fecha QSO inválida.');
   const storedAdifTime = String(qso.adifTimeOn || '').trim();
   const time = /^\d{4}(?:\d{2})?$/.test(storedAdifTime) ? storedAdifTime : String(qso.time || '').replace(/:/g,'');
