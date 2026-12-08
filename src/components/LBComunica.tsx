@@ -590,6 +590,7 @@ export const LBComunica: React.FC = () => {
   const [remoteTalkers, setRemoteTalkers] = useState<string[]>([]);
   const [meterLevel, setMeterLevel] = useState(0.08);
   const meterFrameRef = useRef<number | null>(null);
+  const meterContextRef = useRef<AudioContext | null>(null);
   const [rfGain,setRfGain]=useState(()=>readRadioPreference('rf_gain',100));
   const [micGain,setMicGain]=useState(()=>Number(localStorage.getItem('lb_radio_mic_gain')||70));
   const [squelch,setSquelch]=useState(()=>Number(localStorage.getItem('lb_radio_squelch')||0));
@@ -1172,6 +1173,8 @@ export const LBComunica: React.FC = () => {
     talkingRef.current = false;
     setIsTalking(false);
     if(meterFrameRef.current!==null){cancelAnimationFrame(meterFrameRef.current);meterFrameRef.current=null;}
+    void meterContextRef.current?.close().catch(()=>{});
+    meterContextRef.current=null;
     setMeterLevel(0.04);
     talkerStatesRef.current.delete(activeCallsign);
     try { void channelRef.current?.track({callsign:activeCallsign,status:'Escuchando',visible:!document.hidden,joinedAt:new Date().toISOString()}); } catch {}
@@ -1192,6 +1195,47 @@ export const LBComunica: React.FC = () => {
     if(txTrackDiagFrameRef.current!==null){cancelAnimationFrame(txTrackDiagFrameRef.current);txTrackDiagFrameRef.current=null;}
     void txTrackDiagContextRef.current?.close().catch(()=>{});
     txTrackDiagContextRef.current=null;
+  };
+
+  const startLocalTransmitMeter = (stream: MediaStream) => {
+    if (meterFrameRef.current !== null) cancelAnimationFrame(meterFrameRef.current);
+    void meterContextRef.current?.close().catch(() => {});
+    const context = new AudioContext();
+    meterContextRef.current = context;
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    const silentGain = context.createGain();
+    silentGain.gain.value = 0;
+    source.connect(analyser);
+    analyser.connect(silentGain);
+    silentGain.connect(context.destination);
+    const samples = new Uint8Array(analyser.fftSize);
+    let envelope = 0;
+    let lastUpdate = 0;
+    const sample = () => {
+      if (meterContextRef.current !== context || !talkingRef.current) return;
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const value = (samples[i] - 128) / 128;
+        sum += value * value;
+      }
+      const rms = Math.sqrt(sum / samples.length);
+      const target = Math.min(1, Math.max(0, (rms - 0.008) * 16));
+      envelope += (target - envelope) * (target > envelope ? 0.48 : 0.16);
+      const now = performance.now();
+      if (now - lastUpdate > 45) {
+        setMeterLevel(envelope);
+        lastUpdate = now;
+      }
+      meterFrameRef.current = requestAnimationFrame(sample);
+    };
+    void context.resume().then(() => {
+      if (meterContextRef.current === context && talkingRef.current) {
+        meterFrameRef.current = requestAnimationFrame(sample);
+      }
+    }).catch(() => {});
   };
 
   const beginAudio = async () => {
@@ -1224,6 +1268,7 @@ export const LBComunica: React.FC = () => {
         return;
       }
       streamRef.current=stream;
+      startLocalTransmitMeter(stream);
       const sessionId=crypto.randomUUID();
       sessionRef.current=sessionId;
       const presence=channelRef.current.presenceState?.()||{};
