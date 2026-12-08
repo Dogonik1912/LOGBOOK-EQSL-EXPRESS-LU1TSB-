@@ -416,15 +416,15 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     ].join('\r\n');
   };
 
-  const chooseAdifPlatform = (platform: 'qrz' | 'eqsl' | 'lotw' | 'clublog' | 'hamqth') => {
+  const chooseAdifPlatform = (platform: 'qrz' | 'eqsl' | 'clublog' | 'hamqth' | 'hrdlog') => {
     if (!exportPickerQso) return;
     const qso = exportPickerQso;
     const platforms = {
       qrz: 'https://logbook.qrz.com/logbook',
       eqsl: 'https://www.eqsl.cc/qslcard/ImportADIF.cfm',
-      lotw: 'https://lotw.arrl.org/lotwuser/Upload',
       clublog: 'https://clublog.org/upload.php',
       hamqth: 'https://www.hamqth.com/prg_log_upload.php',
+      hrdlog: 'https://www.hrdlog.net/Default.aspx',
     };
     let adif = '';
     try { adif = exportSingleQsoADIF(qso); }
@@ -988,15 +988,13 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {exportPickerQso.mode}</p></div>
               <button type="button" onClick={() => setExportPickerQso(null)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar">✕</button>
             </div>
-            <p className="mb-3 text-xs leading-relaxed text-slate-300">Se descargará un archivo ADIF con este único QSO y se abrirá la plataforma elegida. Si la plataforma requiere iniciar sesión, entra con tu cuenta y selecciona el archivo descargado.</p>
             <div className="grid grid-cols-1 gap-2">
-              <button type="button" onClick={() => chooseAdifPlatform('qrz')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">QRZ.com <span className="block text-xs font-normal text-slate-400">Logbook → Settings → Import ADIF</span></button>
-              <button type="button" onClick={() => chooseAdifPlatform('eqsl')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">eQSL.cc <span className="block text-xs font-normal text-slate-400">Importación de archivo ADIF (requiere iniciar sesión)</span></button>
-              <button type="button" onClick={() => chooseAdifPlatform('lotw')} className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-left text-sm font-bold text-amber-200 hover:bg-amber-500/20">Logbook of The World (LoTW) <span className="block text-xs font-normal text-amber-100/80">Requiere firmar primero el ADIF con TQSL; LoTW no recibe un .adi sin firmar</span></button>
-              <button type="button" onClick={() => chooseAdifPlatform('clublog')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">Club Log <span className="block text-xs font-normal text-slate-400">Upload ADIF</span></button>
-              <button type="button" onClick={() => chooseAdifPlatform('hamqth')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">HamQTH <span className="block text-xs font-normal text-slate-400">Importación de log ADIF</span></button>
+              <button type="button" onClick={() => chooseAdifPlatform('qrz')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">QRZ.com</button>
+              <button type="button" onClick={() => chooseAdifPlatform('eqsl')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">eQSL.cc</button>
+              <button type="button" onClick={() => chooseAdifPlatform('clublog')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">Club Log</button>
+              <button type="button" onClick={() => chooseAdifPlatform('hamqth')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">HamQTH</button>
+              <button type="button" onClick={() => chooseAdifPlatform('hrdlog')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">HRDLOG.net</button>
             </div>
-            {/11\s*metros|11m/i.test(String(exportPickerQso.band || '')) && <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">Este contacto es de 11 metros. Las plataformas de radioafición pueden rechazar bandas o indicativos no admitidos; LogBook conservará el QSO original.</p>}
             <button type="button" onClick={() => setExportPickerQso(null)} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300">Cancelar</button>
           </div>
         </div>
