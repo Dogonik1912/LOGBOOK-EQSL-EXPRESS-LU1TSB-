@@ -468,6 +468,7 @@ function MainApp() {
     band?: string;
     frequency?: string;
     mode?: string;
+    submode?: string;
     rst?: string;
     rstSent?: string;
     rstRcvd?: string;
