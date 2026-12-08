@@ -109,7 +109,7 @@ export function parseAdifRecords(source: string): QSO[] {
     const band = String(fields.BAND || (Number.isFinite(numericFrequency) ? bandForFrequency(numericFrequency) : '')).toLowerCase();
     const modeInfo = normalizeAdifModeSelection(fields.MODE || '', fields.SUBMODE || '');
     if (!band || !modeInfo.valid) return;
-    const knownFields = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','RST_SENT','RST_RCVD','EMAIL','NAME','COUNTRY','GRIDSQUARE','COMMENT','NOTES','STX_STRING','SRX_STRING','STATION_CALLSIGN','MY_CALLSIGN','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
+    const knownFields = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','RST_SENT','RST_RCVD','EMAIL','NAME','COUNTRY','GRIDSQUARE','COMMENT','NOTES','STX_STRING','SRX_STRING','STATION_CALLSIGN','MY_CALLSIGN','OPERATOR','MY_CITY','MY_GRIDSQUARE','MY_CQ_ZONE','MY_ITU_ZONE','TX_PWR','APP_LOGBOOK_OPERATOR_NAME','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
     parsed.push({
       id: `adif-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
       callsign: call, date, time, band, frequency: frequency || '',
@@ -119,6 +119,8 @@ export function parseAdifRecords(source: string): QSO[] {
       grid: fields.GRIDSQUARE || '', notes: fields.COMMENT || fields.NOTES || '',
       exchangeSent: fields.STX_STRING || '', exchangeReceived: fields.SRX_STRING || '',
       stationCallsign: fields.STATION_CALLSIGN || fields.MY_CALLSIGN || '',
+      ...(fields.OPERATOR || fields.APP_LOGBOOK_OPERATOR_NAME ? { contestData: { ...(fields.OPERATOR ? { __operatorCallsign: fields.OPERATOR } : {}), ...(fields.APP_LOGBOOK_OPERATOR_NAME ? { __operatorName: fields.APP_LOGBOOK_OPERATOR_NAME } : {}) } } : {}),
+      ...(fields.MY_CITY || fields.MY_GRIDSQUARE || fields.MY_CQ_ZONE || fields.MY_ITU_ZONE || fields.TX_PWR ? { contestStationData: { location: fields.MY_CITY || '', grid: fields.MY_GRIDSQUARE || '', cqZone: fields.MY_CQ_ZONE || '', ituZone: fields.MY_ITU_ZONE || '', power: fields.TX_PWR || '' } } : {}),
       qslSent: /^Y$/i.test(fields.QSL_SENT || ''), qslRcvd: /^Y$/i.test(fields.QSL_RCVD || ''),
       adifExtraFields: Object.fromEntries(Object.entries(fields).filter(([key]) => !knownFields.has(key))),
       ...(fields.MY_SIG?.toUpperCase() === 'LLOTA' && fields.MY_SIG_INFO ? { llotaReference: fields.MY_SIG_INFO } : {}),
@@ -163,7 +165,8 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
     adifField('MODE', modeInfo.mode),
     adifField('SUBMODE', modeInfo.submode),
     adifField('STATION_CALLSIGN', qso.stationCallsign || operatorCallsign),
-    adifField('OPERATOR', qso.contestData?.__operatorCallsign || operatorCallsign),
+    adifField('OPERATOR', qso.contestData?.__operatorCallsign || qso.stationCallsign || operatorCallsign),
+    adifField('APP_LOGBOOK_OPERATOR_NAME', qso.contestData?.__operatorName),
     adifField('RST_SENT', qso.rstSent || '59'), adifField('RST_RCVD', qso.rstRcvd || '59'),
     adifField('NAME', qso.name), adifField('COUNTRY', qso.country),
     adifField('GRIDSQUARE', qso.grid), adifField('COMMENT', qso.notes),
@@ -172,8 +175,13 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
     adifField('QSL_SENT', qso.qslSent ? 'Y' : 'N'), adifField('QSL_RCVD', qso.qslRcvd ? 'Y' : 'N'),
     adifField('MY_SIG', qso.llotaReference ? 'LLOTA' : ''),
     adifField('MY_SIG_INFO', qso.llotaReference),
+    adifField('MY_CITY', qso.contestStationData?.location),
+    adifField('MY_GRIDSQUARE', qso.contestStationData?.grid),
+    adifField('MY_CQ_ZONE', qso.contestStationData?.cqZone),
+    adifField('MY_ITU_ZONE', qso.contestStationData?.ituZone),
+    adifField('TX_PWR', qso.contestStationData?.power),
   ].filter(Boolean);
-  const reserved = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','STATION_CALLSIGN','OPERATOR','RST_SENT','RST_RCVD','NAME','COUNTRY','GRIDSQUARE','COMMENT','EMAIL','STX_STRING','SRX_STRING','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
+  const reserved = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','STATION_CALLSIGN','OPERATOR','APP_LOGBOOK_OPERATOR_NAME','MY_CITY','MY_GRIDSQUARE','MY_CQ_ZONE','MY_ITU_ZONE','TX_PWR','RST_SENT','RST_RCVD','NAME','COUNTRY','GRIDSQUARE','COMMENT','EMAIL','STX_STRING','SRX_STRING','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
   for (const [rawName, rawValue] of Object.entries(qso.adifExtraFields || {})) {
     const name = rawName.toUpperCase();
     if (/^[A-Z][A-Z0-9_]*$/.test(name) && !reserved.has(name)) fields.push(adifField(name, rawValue));
