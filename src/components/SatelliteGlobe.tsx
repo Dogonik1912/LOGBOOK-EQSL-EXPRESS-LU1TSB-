@@ -88,6 +88,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
   const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
   const [failed, setFailed] = useState(false);
   const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
+  const initializedMapStyleRef = useRef<MapStyle>('satellite');
   const orbitEpoch = Math.floor(now / 60_000) * 60_000;
 
   useEffect(() => {
@@ -111,7 +112,8 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         selectionIndicator: false,
         scene3DOnly: true,
         shouldAnimate: true,
-        requestRenderMode: false
+        requestRenderMode: true,
+        maximumRenderTimeChange: Number.POSITIVE_INFINITY
       });
       viewerRef.current = viewer;
       baseLayerRef.current = viewer.imageryLayers.get(0);
@@ -121,15 +123,16 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         credit: new C.Credit('Boundaries and place names © Esri, HERE, Garmin, OpenStreetMap contributors', true)
       }), 1);
       labelsLayerRef.current.alpha = 0.96;
+      labelsLayerRef.current.show = false;
       viewer.scene.globe.enableLighting = true;
       viewer.scene.globe.showGroundAtmosphere = true;
       viewer.scene.globe.baseColor = C.Color.fromCssColorString('#071a2b');
-      viewer.scene.globe.maximumScreenSpaceError = 1.25;
-      viewer.scene.globe.tileCacheSize = 256;
+      viewer.scene.globe.maximumScreenSpaceError = 3.5;
+      viewer.scene.globe.tileCacheSize = 128;
       viewer.scene.skyAtmosphere.show = true;
       viewer.scene.fog.enabled = true;
       viewer.scene.backgroundColor = C.Color.fromCssColorString('#020817');
-      viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
+      viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1);
       const cameraControls = viewer.scene.screenSpaceCameraController;
       cameraControls.minimumZoomDistance = 800;
       cameraControls.maximumZoomDistance = 45_000_000;
@@ -144,6 +147,15 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 19_000_000),
         orientation: { heading: C.Math.toRadians(-12), pitch: C.Math.toRadians(-68), roll: 0 }
       });
+      const updateMapDetail = () => {
+        if (!viewer || viewer.isDestroyed()) return;
+        const height = viewer.camera.positionCartographic.height;
+        viewer.scene.globe.maximumScreenSpaceError = height < 2_000_000 ? 1.8 : 3.5;
+        if (labelsLayerRef.current) labelsLayerRef.current.show = height < 12_000_000;
+        viewer.scene.requestRender();
+      };
+      viewer.camera.moveEnd.addEventListener(updateMapDetail);
+      updateMapDetail();
       satelliteEntityRef.current = viewer.entities.add({
         name: item.name,
         position: C.Cartesian3.fromDegrees(0, 0, 0),
@@ -204,11 +216,14 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     const viewer = viewerRef.current;
     const C = window.Cesium;
     if (!ready || !viewer || !C) return;
+    if (initializedMapStyleRef.current === mapStyle) return;
+    initializedMapStyleRef.current = mapStyle;
     const previous = baseLayerRef.current;
     if (previous) viewer.imageryLayers.remove(previous, false);
     const style = MAP_STYLES[mapStyle];
     baseLayerRef.current = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({ url: style.url, maximumLevel: 19, credit: new C.Credit(style.credit, true) }), 0);
     if (labelsLayerRef.current) viewer.imageryLayers.raiseToTop(labelsLayerRef.current);
+    viewer.scene.requestRender();
   }, [ready, mapStyle]);
 
   useEffect(() => {
@@ -216,6 +231,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     const C = window.Cesium;
     if (!ready || !viewer || !C || !currentGeo) return;
     satelliteEntityRef.current.position = C.Cartesian3.fromDegrees(currentGeo.lon, currentGeo.lat, currentGeo.altitude * 1000);
+    viewer.scene.requestRender();
   }, [ready, currentGeo?.lat, currentGeo?.lon, currentGeo?.altitude]);
 
   useEffect(() => {
@@ -226,7 +242,8 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       const positions = orbitPositions(C, item, orbitEpoch);
       trackEntityRef.current.polyline.positions = positions.positions;
       groundTrackEntityRef.current.polyline.positions = positions.groundPositions;
-      setStatus('Órbita SGP4 completa de 100 min · ' + positions.positions.length + ' puntos · mapa con nombres y límites geográficos');
+      viewer.scene.requestRender();
+      setStatus('Órbita SGP4 completa de 100 min · ' + positions.positions.length + ' puntos · cartografía detallada al acercar el zoom');
     } catch {
       setStatus('Globo 3D activo · esperando elementos orbitales válidos.');
     }
@@ -252,6 +269,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
       });
     }
+    viewer.scene.requestRender();
   }, [ready, observer?.lat, observer?.lon]);
 
   useEffect(() => {
@@ -291,6 +309,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         });
       }
     });
+    viewer.scene.requestRender();
   }, [ready, stations]);
 
   const zoom = (factor: number) => {
@@ -298,6 +317,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     if (!viewer) return;
     if (factor < 1) viewer.camera.zoomIn(viewer.camera.positionCartographic.height * (1 - factor));
     else viewer.camera.zoomOut(viewer.camera.positionCartographic.height * (factor - 1));
+    viewer.scene.requestRender();
   };
   const recenter = () => {
     const viewer = viewerRef.current;
@@ -308,6 +328,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       orientation: { heading: 0, pitch: C.Math.toRadians(-58), roll: 0 },
       duration: 1.6
     });
+    viewer.scene.requestRender();
   };
 
   return <div className="overflow-hidden rounded-xl border border-cyan-300/30 bg-[#020817] p-3">
