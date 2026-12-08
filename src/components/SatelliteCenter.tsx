@@ -332,7 +332,7 @@ export function SatelliteCenter() {
           if (!contactDownlink && Number(preferred.downlink_low) > 0) setContactDownlink((Number(preferred.downlink_low) / 1_000_000).toFixed(5));
           const rawMode = String(preferred.mode || '').toUpperCase();
           const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31', 'APRS', 'SSTV', 'PACKET', 'AFSK', 'BPSK', 'GMSK'];
-          if (supported.includes(rawMode) && !localStorage.getItem('logbook_satellite_qso_mode')) setContactMode(rawMode);
+          if (supported.includes(rawMode) && contactMode === 'FM') setContactMode(rawMode);
           setSaveStatus('Frecuencias publicadas precargadas desde SatNOGS. Podés corregirlas manualmente o elegir otro transpondedor.');
         } else {
           setSaveStatus('No hay frecuencias publicadas para este satélite. Podés cargarlas manualmente.');
@@ -341,7 +341,7 @@ export function SatelliteCenter() {
       .catch(e => { if (active) { setError(e instanceof Error ? e.message : 'Error de frecuencias.'); setSaveStatus('No se pudieron obtener frecuencias. Podés cargarlas manualmente.'); } })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
-  }, [open, selected, contactFrequency, contactDownlink]);
+  }, [open, selected]);
 
   const visibleItems = useMemo(() => items.filter(item => (item.name + ' ' + item.norad).toLowerCase().includes(search.toLowerCase())).slice(0, 120), [items, search]);
   const activeItem = items.find(item => item.norad === selected) || null;
