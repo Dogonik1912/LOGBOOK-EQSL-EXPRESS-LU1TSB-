@@ -209,12 +209,14 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
 }
 
 export function exportAdifFile(qsos: QSO[], operatorCallsign: string): string {
+  const nowIso = new Date().toISOString();
+  const createdTimestamp = `${nowIso.slice(0,4)}${nowIso.slice(5,7)}${nowIso.slice(8,10)} ${nowIso.slice(11,13)}${nowIso.slice(14,16)}${nowIso.slice(17,19)}`;
   const header = [
     'LogBook eQSL Express ADIF export',
     adifField('ADIF_VER', ADIF_VERSION),
     adifField('PROGRAMID', 'LogBook eQSL Express'),
     adifField('PROGRAMVERSION', '1.0'),
-    adifField('CREATED_TIMESTAMP', new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8) + ' ' + new Date().toISOString().slice(11, 19).replace(/:/g, '')),
+    adifField('CREATED_TIMESTAMP', createdTimestamp),
     '<EOH>',
   ].join('\r\n');
   const records = qsos.filter((q) => !/11\s*metros|11m/i.test(String(q.band || '')))
