@@ -24,9 +24,15 @@ import { fetchContestArchives, saveContestArchives, deleteContestArchive, type C
 
 
 // Normaliza y valida los módulos cargados de forma diferida antes de entregarlos a React.lazy.
-// Evita que una exportación ausente termine en el error opaco "reading 'default'".
-function lazyNamedComponent(loader: () => Promise<unknown>, exportName: string, modulePath: string) {
-  return React.lazy(async () => {
+// Conserva los tipos de propiedades del componente original para no perder inferencia TS.
+type LazyModuleComponent<M, K extends keyof M> = M[K] extends React.ComponentType<any> ? M[K] : React.ComponentType<any>;
+
+function lazyNamedComponent<M extends object, K extends keyof M & string>(
+  loader: () => Promise<M>,
+  exportName: K,
+  modulePath: string,
+): React.LazyExoticComponent<LazyModuleComponent<M, K>> {
+  const lazyComponent = React.lazy(async () => {
     const loaded = await loader();
     if (!loaded || (typeof loaded !== 'object' && typeof loaded !== 'function')) {
       throw new Error(`El módulo ${modulePath} no devolvió un objeto de exportaciones válido.`);
@@ -38,6 +44,7 @@ function lazyNamedComponent(loader: () => Promise<unknown>, exportName: string, 
     }
     return { default: component as React.ComponentType<any> };
   });
+  return lazyComponent as React.LazyExoticComponent<LazyModuleComponent<M, K>>;
 }
 
 const Ft8BridgePanel = lazyNamedComponent(() => import('./components/Ft8BridgePanel'), 'Ft8BridgePanel', './components/Ft8BridgePanel');
