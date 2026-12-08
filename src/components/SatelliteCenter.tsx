@@ -147,10 +147,13 @@ export function SatelliteCenter() {
   const [now, setNow] = useState(Date.now());
   const [search, setSearch] = useState(() => localStorage.getItem('logbook_satellite_search') || '');
   const [shareOpen, setShareOpen] = useState(false);
-  const [contactCallsign, setContactCallsign] = useState('');
-  const [contactFrequency, setContactFrequency] = useState('');
-  const [contactDownlink, setContactDownlink] = useState('');
-  const [contactMode, setContactMode] = useState('FM');
+  const [contactCallsign, setContactCallsign] = useState(() => localStorage.getItem('logbook_satellite_qso_callsign') || '');
+  const [contactFrequency, setContactFrequency] = useState(() => localStorage.getItem('logbook_satellite_qso_uplink') || '');
+  const [contactDownlink, setContactDownlink] = useState(() => localStorage.getItem('logbook_satellite_qso_downlink') || '');
+  const [contactMode, setContactMode] = useState(() => localStorage.getItem('logbook_satellite_qso_mode') || 'FM');
+  const utcNow = new Date();
+  const [contactDate, setContactDate] = useState(() => localStorage.getItem('logbook_satellite_qso_date') || utcNow.toISOString().slice(0, 10));
+  const [contactTime, setContactTime] = useState(() => localStorage.getItem('logbook_satellite_qso_time') || utcNow.toISOString().slice(11, 16));
   const [saveStatus, setSaveStatus] = useState('');
   const [issVideoPlaying, setIssVideoPlaying] = useState(false);
   const [issVideoFeed, setIssVideoFeed] = useState<'hd' | 'standard'>('hd');
@@ -183,6 +186,17 @@ export function SatelliteCenter() {
   useEffect(() => { try { if (selected === null) localStorage.removeItem('logbook_satellite_selected_norad'); else localStorage.setItem('logbook_satellite_selected_norad', String(selected)); } catch { /* preferencias locales opcionales */ } }, [selected]);
   useEffect(() => { try { localStorage.setItem('logbook_satellite_search', search); } catch { /* preferencias locales opcionales */ } }, [search]);
   useEffect(() => { try { localStorage.setItem('logbook_satellite_manual_station_locators', JSON.stringify(manualStationLocators)); } catch { /* preferencias locales opcionales */ } }, [manualStationLocators]);
+  // Conserva los campos del QSO satelital al guardar y al volver a entrar.
+  useEffect(() => {
+    try {
+      localStorage.setItem('logbook_satellite_qso_callsign', contactCallsign);
+      localStorage.setItem('logbook_satellite_qso_uplink', contactFrequency);
+      localStorage.setItem('logbook_satellite_qso_downlink', contactDownlink);
+      localStorage.setItem('logbook_satellite_qso_mode', contactMode);
+      localStorage.setItem('logbook_satellite_qso_date', contactDate);
+      localStorage.setItem('logbook_satellite_qso_time', contactTime);
+    } catch { /* el formulario sigue disponible en memoria */ }
+  }, [contactCallsign, contactFrequency, contactDownlink, contactMode, contactDate, contactTime]);
   useEffect(() => { if (!open) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [open]);
   useEffect(() => {
     const onSaved = (event: Event) => {
@@ -304,7 +318,6 @@ export function SatelliteCenter() {
     if (!open || selected === null) return;
     let active = true;
     setDetailLoading(true); setTransmitters([]);
-    setContactFrequency(''); setContactDownlink('');
     setSaveStatus('Buscando frecuencias publicadas para este satélite…');
     fetch('/api/satellites?action=detail&norad=' + selected)
       .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'No se pudieron cargar frecuencias.'); return data; })
@@ -315,11 +328,11 @@ export function SatelliteCenter() {
         const preferred = nextTransmitters.find(tx => tx.alive !== false && (Number(tx.uplink_low) > 0 || Number(tx.downlink_low) > 0))
           || nextTransmitters.find(tx => Number(tx.uplink_low) > 0 || Number(tx.downlink_low) > 0);
         if (preferred) {
-          if (Number(preferred.uplink_low) > 0) setContactFrequency((Number(preferred.uplink_low) / 1_000_000).toFixed(5));
-          if (Number(preferred.downlink_low) > 0) setContactDownlink((Number(preferred.downlink_low) / 1_000_000).toFixed(5));
+          if (!contactFrequency && Number(preferred.uplink_low) > 0) setContactFrequency((Number(preferred.uplink_low) / 1_000_000).toFixed(5));
+          if (!contactDownlink && Number(preferred.downlink_low) > 0) setContactDownlink((Number(preferred.downlink_low) / 1_000_000).toFixed(5));
           const rawMode = String(preferred.mode || '').toUpperCase();
           const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31', 'APRS', 'SSTV', 'PACKET', 'AFSK', 'BPSK', 'GMSK'];
-          if (supported.includes(rawMode)) setContactMode(rawMode);
+          if (supported.includes(rawMode) && !localStorage.getItem('logbook_satellite_qso_mode')) setContactMode(rawMode);
           setSaveStatus('Frecuencias publicadas precargadas desde SatNOGS. Podés corregirlas manualmente o elegir otro transpondedor.');
         } else {
           setSaveStatus('No hay frecuencias publicadas para este satélite. Podés cargarlas manualmente.');
@@ -328,7 +341,7 @@ export function SatelliteCenter() {
       .catch(e => { if (active) { setError(e instanceof Error ? e.message : 'Error de frecuencias.'); setSaveStatus('No se pudieron obtener frecuencias. Podés cargarlas manualmente.'); } })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
-  }, [open, selected]);
+  }, [open, selected, contactFrequency, contactDownlink]);
 
   const visibleItems = useMemo(() => items.filter(item => (item.name + ' ' + item.norad).toLowerCase().includes(search.toLowerCase())).slice(0, 120), [items, search]);
   const activeItem = items.find(item => item.norad === selected) || null;
@@ -351,8 +364,9 @@ export function SatelliteCenter() {
     setSaveStatus('Guardando QSO…');
     window.dispatchEvent(new CustomEvent('logbook-save-satellite-qso', { detail: {
       callsign: contactCallsign.trim().toUpperCase(), frequencyMHz: contactFrequency,
-      downlinkMHz: contactDownlink, mode: contactMode, satelliteName: activeItem?.name || 'Satélite',
-      norad: activeItem?.norad, notes: 'Registro creado desde SATELITAL en LogBook eQSL EXPRESS'
+      downlinkMHz: contactDownlink, mode: contactMode, qsoDate: contactDate, qsoTime: contactTime,
+      satelliteName: activeItem?.name || 'Satélite', norad: activeItem?.norad,
+      notes: 'Registro creado desde SATELITAL en LogBook eQSL EXPRESS'
     }}));
   };
 
@@ -483,6 +497,8 @@ export function SatelliteCenter() {
                   <label className="text-[10px] font-bold text-slate-300">INDICATIVO DEL CORRESPONSAL<input value={contactCallsign} onChange={event => setContactCallsign(event.target.value.toUpperCase())} placeholder="Ej. LU2ABC" maxLength={16} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
                   <label className="text-[10px] font-bold text-slate-300">UPLINK · FRECUENCIA DE SUBIDA (MHz)<input value={contactFrequency} onChange={event => setContactFrequency(event.target.value)} inputMode="decimal" placeholder="Ej. 145.90000" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
                   <label className="text-[10px] font-bold text-slate-300">DOWNLINK · FRECUENCIA DE BAJADA (MHz)<input value={contactDownlink} onChange={event => setContactDownlink(event.target.value)} inputMode="decimal" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">FECHA UTC<input type="date" value={contactDate} onChange={event => setContactDate(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">HORA UTC<input type="time" value={contactTime} onChange={event => setContactTime(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white"/></label>
                   <label className="text-[10px] font-bold text-slate-300">MODO<select value={contactMode} onChange={event => setContactMode(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white">{['FM','USB','LSB','CW','APRS','SSTV','PACKET','AFSK','FSK','GFSK','BPSK','GMSK','FT8','RTTY','PSK31','DIGITALVOICE','SSB','AM'].map(mode => <option key={mode} value={mode}>{mode}</option>)}</select></label>
                 </div>
                 <button type="button" onClick={saveSatelliteQso} disabled={!contactCallsign.trim() || !contactFrequency.trim()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><Radio size={17}/> GUARDAR QSO EN ARCHIVO DE LOG</button>
