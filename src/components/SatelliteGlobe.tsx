@@ -6,6 +6,22 @@ type Geo = { lat: number; lon: number; altitude: number };
 type Observer = { lat: number; lon: number; alt: number } | null;
 type Station = { callsign: string; gridLocator: string; norad: number };
 type MapStyle = 'satellite' | 'relief' | 'streets';
+const STATION_LABELS: Record<string, string> = {
+  es: 'TU ESTACIÓN', en: 'YOUR STATION', 'en-us': 'YOUR STATION',
+  pt: 'A SUA ESTAÇÃO', 'pt-br': 'SUA ESTAÇÃO', fr: 'VOTRE STATION',
+  de: 'DEINE STATION', it: 'LA TUA STAZIONE', nl: 'JOUW STATION',
+  pl: 'TWOJA STACJA', ru: 'ВАША СТАНЦИЯ', uk: 'ВАША СТАНЦІЯ',
+  zh: '您的电台', ja: 'あなたの局', ko: '내 기지국', ar: 'محطتك',
+  hi: 'आपका स्टेशन', tr: 'İSTASYONUNUZ', sv: 'DIN STATION',
+  no: 'DIN STASJON', da: 'DIN STATION', fi: 'ASEMASI',
+  cs: 'VAŠE STANICE', el: 'Ο ΣΤΑΘΜΟΣ ΣΑΣ', ro: 'STAȚIA TA',
+  hu: 'AZ ÁLLOMÁSOD', id: 'STASIUN ANDA', th: 'สถานีของคุณ'
+};
+function getStationLabel() {
+  const language = String(localStorage.getItem('app_language') || 'es').toLowerCase();
+  return STATION_LABELS[language] || STATION_LABELS[language.split('-')[0]] || STATION_LABELS.es;
+}
+
 const MAP_STYLES: Record<MapStyle, { label: string; url: string; credit: string }> = {
   satellite: { label: 'SATELITAL', url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', credit: 'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community' },
   relief: { label: 'RELIEVE', url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', credit: 'Map data © Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community' },
@@ -167,7 +183,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       cameraControls.inertiaZoom = 0.12;
       cameraControls.zoomFactor = 5.0;
       viewer.camera.setView({
-        destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 19_000_000),
+        destination: C.Cartesian3.fromDegrees(observer?.lon ?? 0, observer?.lat ?? 0, 19_000_000),
         orientation: { heading: C.Math.toRadians(-12), pitch: C.Math.toRadians(-68), roll: 0 }
       });
       const updateMapDetail = () => {
@@ -206,7 +222,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
           name: 'Estación del observador',
           position: C.Cartesian3.fromDegrees(observer.lon, observer.lat, 0),
           point: { pixelSize: 12, color: C.Color.CYAN, outlineColor: C.Color.WHITE, outlineWidth: 2 },
-          label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
+          label: { text: getStationLabel(), font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
         });
       }
       const clickHandler = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -300,6 +316,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
       });
     }
+    if (observerEntityRef.current?.label) observerEntityRef.current.label.text = getStationLabel();
     viewer.scene.requestRender();
   }, [ready, observer?.lat, observer?.lon]);
 
