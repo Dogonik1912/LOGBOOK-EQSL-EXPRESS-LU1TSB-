@@ -51,6 +51,7 @@ interface ContestConfig {
 }
 
 
+const CB_LOG_MODES = ['AM', 'FM', 'USB', 'LSB'];
 const ADIF_MODE_PRIMARY_OPTIONS = HAM_MODES.filter((option) => !normalizeAdifModeSelection(option).submode);
 const ADIF_MODE_SUBMODE_GROUPS = [...new Set(HAM_MODES.map((option) => normalizeAdifModeSelection(option).mode).filter(Boolean))]
   .map((parent) => ({
@@ -190,9 +191,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const [frequency, setFrequency] = useState(() => localStorage.getItem('logbook_contest_active') === 'true'
     ? localStorage.getItem('logbook_contest_frequency') || HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120'
     : HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120');
-  const [mode, setMode] = useState(() => localStorage.getItem('logbook_contest_active') === 'true'
-    ? localStorage.getItem('logbook_contest_mode') || initial.mode
-    : initial.mode);
+  const [mode, setMode] = useState(() => {
+    const savedMode = localStorage.getItem('logbook_contest_active') === 'true'
+      ? localStorage.getItem('logbook_contest_mode') || initial.mode
+      : initial.mode;
+    return getInitialIdentityBand() === '11 metros'
+      ? (CB_LOG_MODES.includes(String(savedMode).toUpperCase()) ? String(savedMode).toUpperCase() : 'AM')
+      : savedMode;
+  });
 
   // Campos que se limpian al guardar (corresponsal, RST enviada, RST recibida, y detalles)
   const [callsign, setCallsign] = useState('');
@@ -224,6 +230,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       if (nextBand !== band) {
         setBand(nextBand);
         setFrequency(HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120');
+        const nextMode = nextIs11m ? 'AM' : 'SSB';
+        setMode(nextMode);
+        setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, band: nextBand, frequency: HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120', mode: nextMode } }));
       }
       if (nextBand === '11 metros' && next) {
         setCbStationCallsign(next);
@@ -893,7 +902,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const modeInfo = normalizeAdifModeSelection(mode);
     const normalizedMode = modeInfo.mode;
     const normalizedSubmode = modeInfo.submode;
-    const validMode = modeInfo.valid;
+    const validMode = band === '11 metros' ? CB_LOG_MODES.includes(String(mode).trim().toUpperCase()) : modeInfo.valid;
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
       band === '11 metros' && !cleanCBStationCallsign && !getSavedCbStationCallsign() ? 'tu señal distintiva de 11 metros' : '',
@@ -1212,7 +1221,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             onChange={(event) => handleBandChange(event.target.value)}
             className="min-w-0 max-w-[120px] cursor-pointer border-0 bg-transparent pr-4 text-xs font-bold text-white outline-none"
           >
-            {HAM_BANDS.filter((b) => !contestMode || contestConfig.selectedBands.includes(b.name)).map((b) => (
+            {HAM_BANDS.filter((b) => (band === '11 metros') === (b.name === '11 metros') && (!contestMode || contestConfig.selectedBands.includes(b.name))).map((b) => (
               <option key={b.name} value={b.name} className="bg-slate-900 text-white">
                 {b.name === '11 metros' ? '11m' : b.name}
               </option>
@@ -1425,14 +1434,25 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               onChange={(e) => { handleModeChange(e.target.value); setValidationError(''); }}
               className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, normalizeAdifModeSelection(mode).valid)}`}
             >
-              <optgroup label="Modos principales ADIF">
-                {ADIF_MODE_PRIMARY_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
-              </optgroup>
-              {ADIF_MODE_SUBMODE_GROUPS.map((group) => (
-                <optgroup key={group.parent} label={`Submodos de ${group.parent}`}>
-                  {group.options.map((m) => <option key={m} value={m}>{m}</option>)}
+              {band === '11 metros' ? (
+                <optgroup label="Modos de 11 metros">
+                  <option value="AM">AM · Amplitud modulada</option>
+                  <option value="FM">FM · Frecuencia modulada</option>
+                  <option value="USB">USB · Banda lateral superior</option>
+                  <option value="LSB">LSB · Banda lateral inferior</option>
                 </optgroup>
-              ))}
+              ) : (
+                <>
+                  <optgroup label="Modos principales ADIF">
+                    {ADIF_MODE_PRIMARY_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </optgroup>
+                  {ADIF_MODE_SUBMODE_GROUPS.map((group) => (
+                    <optgroup key={group.parent} label={`Submodos de ${group.parent}`}>
+                      {group.options.map((m) => <option key={m} value={m}>{m}</option>)}
+                    </optgroup>
+                  ))}
+                </>
+              )}
             </select>
           </div>
         </div>
