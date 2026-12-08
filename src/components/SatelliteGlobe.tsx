@@ -323,7 +323,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         name: 'Estación del observador',
         position,
         point: { pixelSize: 12, color: C.Color.CYAN, outlineColor: C.Color.WHITE, outlineWidth: 2 },
-        label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
+        label: { text: stationLabel, font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
       });
     }
     if (observerEntityRef.current?.label) observerEntityRef.current.label.text = stationLabel;
@@ -382,7 +382,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     const C = window.Cesium;
     if (!viewer || !C) return;
     viewer.camera.flyTo({
-      destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 3_200_000),
+      destination: C.Cartesian3.fromDegrees(observer?.lon ?? 0, observer?.lat ?? 0, 3_200_000),
       orientation: { heading: 0, pitch: C.Math.toRadians(-58), roll: 0 },
       duration: 1.6
     });
