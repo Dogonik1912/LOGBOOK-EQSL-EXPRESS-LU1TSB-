@@ -296,7 +296,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
 
   // Exportar ADIF 3.1.8: los QSO de 11 metros se mantienen fuera del estándar amateur.
   const handleExportADIF = () => {
-    if (activeLog === 'cb' || exportQSOs.some((q) => /11\\s*metros|11m/i.test(String(q.band || '')))) {
+    if (activeLog === 'cb' || exportQSOs.some((q) => /11\s*metros|11m/i.test(String(q.band || '')))) {
       window.alert('La banda de 11 metros es CB y no pertenece a las bandas de radioafición definidas por ADIF/QRZ. Exportá desde Radioafición para generar un archivo compatible.');
       return;
     }
