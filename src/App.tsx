@@ -971,6 +971,44 @@ function MainApp() {
 }
 
 export default function App() {
+  // Recuperar la posición de trabajo después de una actualización solicitada
+  // por el usuario. Las preferencias y datos siguen en sus almacenes habituales.
+  useEffect(() => {
+    const storageKey = 'logbook_update_restore_v1';
+    let raw = '';
+    try { raw = sessionStorage.getItem(storageKey) || ''; } catch { return; }
+    if (!raw) return;
+    let snapshot: { scrollY?: number; expandedSections?: string[]; openDetails?: number[]; focusId?: string } | null = null;
+    try { snapshot = JSON.parse(raw); } catch { sessionStorage.removeItem(storageKey); return; }
+    if (!snapshot) return;
+    let attempts = 0;
+    const restore = () => {
+      attempts += 1;
+      const toggles = Array.from(document.querySelectorAll<HTMLElement>('.lb-main-section-toggle[aria-expanded]'));
+      const missing = (snapshot?.expandedSections || []).filter((label) => {
+        const toggle = toggles.find((item) => (item.textContent || '').replace(/\s+/g, ' ').trim() === label);
+        if (!toggle) return true;
+        if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+        return false;
+      });
+      const details = Array.from(document.querySelectorAll<HTMLDetailsElement>('details'));
+      (snapshot?.openDetails || []).forEach((index) => { if (details[index]) details[index].open = true; });
+      if (snapshot?.focusId) {
+        const target = document.getElementById(snapshot.focusId);
+        if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+      }
+      if (attempts < 8 && missing.length) {
+        window.setTimeout(restore, 250);
+        return;
+      }
+      window.setTimeout(() => {
+        window.scrollTo({ top: Math.max(0, Number(snapshot?.scrollY) || 0), behavior: 'auto' });
+        try { sessionStorage.removeItem(storageKey); } catch { /* sesión privada */ }
+      }, 500);
+    };
+    window.setTimeout(restore, 350);
+  }, []);
+
   // Al volver de segundo plano o recuperar Internet, avisar a los módulos
   // para que consulten de nuevo los datos persistidos en el servidor.
   useEffect(() => {

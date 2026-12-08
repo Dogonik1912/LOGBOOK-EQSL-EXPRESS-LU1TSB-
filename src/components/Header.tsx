@@ -28,6 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateState>(() => typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'checking');
   const [appUpdateBusy, setAppUpdateBusy] = useState(false);
   const updateRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const updateRequestedRef = useRef(false);
   const [compassHeading, setCompassHeading] = useState<number | null>(null);
   const [compassOpen, setCompassOpen] = useState(false);
   const isFixedDevice = typeof navigator !== 'undefined' && !/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
@@ -59,8 +60,12 @@ export const Header: React.FC<HeaderProps> = ({
       });
     };
     const handleControllerChange = () => {
-      // No recargar esta página por cambios del service worker.
-      // La versión nueva se utilizará en la próxima entrada a la aplicación.
+      if (updateRequestedRef.current) {
+        // El usuario solicitó la actualización: aplicar la versión nueva ahora.
+        window.location.reload();
+        return;
+      }
+      // Las actualizaciones espontáneas nunca interrumpen una sesión activa.
       if (hadController) setAppUpdateState('pending');
       hadController = true;
     };
@@ -883,28 +888,26 @@ export const Header: React.FC<HeaderProps> = ({
 
     setAppUpdateBusy(true);
     setAppUpdateState('checking');
-    let updateTimeout = 0;
+    let timeoutId = 0;
     let checkTimeout = 0;
-    let updatePromise: Promise<void> | null = null;
     try {
-      // Primero aprovechamos una versión que ya terminó de descargarse:
-      // no hace falta consultar HTML ni esperar otra comprobación.
       const registration = 'serviceWorker' in navigator
         ? await navigator.serviceWorker.getRegistration()
         : null;
       if (registration) {
         updateRegistrationRef.current = registration;
-        if (registration.waiting) {
-          setAppUpdateState('pending');
-          return;
-        }
-        // Inicia la comprobación del worker en paralelo con la del HTML.
-        // Nunca esperamos más de 2,5 s a este chequeo secundario.
-        updatePromise = registration.update().then(() => undefined, () => undefined);
+        // Solicitar una comprobación nueva; no activar ni recargar hasta que
+        // la persona haya pulsado este botón y la versión esté descargada.
+        try {
+          await Promise.race([
+            registration.update(),
+            new Promise<void>((resolve) => { timeoutId = window.setTimeout(resolve, 5000); }),
+          ]);
+        } catch { /* La comprobación del HTML sirve como respaldo. */ }
       }
 
       const controller = new AbortController();
-      checkTimeout = window.setTimeout(() => controller.abort(), 3500);
+      checkTimeout = window.setTimeout(() => controller.abort(), 5000);
       const response = await fetch(`/index.html?lb_update_check=${Date.now()}`, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache' },
@@ -925,24 +928,58 @@ export const Header: React.FC<HeaderProps> = ({
           .join('|');
       const latestSignature = getAssetSignature(latestDocument);
       const currentSignature = getAssetSignature(document);
+      const waitingWorker = registration?.waiting;
 
-      if (latestSignature && currentSignature && latestSignature !== currentSignature) {
-        setAppUpdateState('pending');
+      if (waitingWorker) {
+        // Guardar sección abierta y desplazamiento antes de activar el worker.
+        const expandedSections = Array.from(document.querySelectorAll<HTMLElement>('.lb-main-section-toggle[aria-expanded="true"]'))
+          .map((item) => (item.textContent || '').replace(/\s+/g, ' ').trim())
+          .filter(Boolean);
+        const openDetails = Array.from(document.querySelectorAll<HTMLDetailsElement>('details'))
+          .map((item, index) => item.open ? index : -1).filter((index) => index >= 0);
+        const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        try {
+          sessionStorage.setItem('logbook_update_restore_v1', JSON.stringify({
+            scrollY: window.scrollY,
+            expandedSections,
+            openDetails,
+            focusId: active?.id || '',
+          }));
+        } catch { /* No impedir una actualización si el almacenamiento de sesión está bloqueado. */ }
+
+        updateRequestedRef.current = true;
+        const controllerChanged = new Promise<void>((resolve) => {
+          const onChange = () => {
+            navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+            resolve();
+          };
+          navigator.serviceWorker.addEventListener('controllerchange', onChange, { once: true });
+          window.setTimeout(() => {
+            navigator.serviceWorker.removeEventListener('controllerchange', onChange);
+            resolve();
+          }, 8000);
+        });
+        waitingWorker.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
+        await controllerChanged;
+        // Si el navegador no notificó controllerchange, recargar igualmente:
+        // la navegación toma el shell más reciente del servidor.
+        window.location.reload();
         return;
       }
 
-      if (updatePromise) {
-        await Promise.race([
-          updatePromise,
-          new Promise<void>((resolve) => {
-            updateTimeout = window.setTimeout(resolve, 2500);
-          }),
-        ]);
-      }
-
-      if (registration?.waiting || registration?.installing) {
-        // La actualización se completa en segundo plano y se aplica al volver a entrar.
-        setAppUpdateState('pending');
+      if (latestSignature && currentSignature && latestSignature !== currentSignature) {
+        const expandedSections = Array.from(document.querySelectorAll<HTMLElement>('.lb-main-section-toggle[aria-expanded="true"]'))
+          .map((item) => (item.textContent || '').replace(/\s+/g, ' ').trim())
+          .filter(Boolean);
+        const openDetails = Array.from(document.querySelectorAll<HTMLDetailsElement>('details'))
+          .map((item, index) => item.open ? index : -1).filter((index) => index >= 0);
+        const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        try {
+          sessionStorage.setItem('logbook_update_restore_v1', JSON.stringify({
+            scrollY: window.scrollY, expandedSections, openDetails, focusId: active?.id || '',
+          }));
+        } catch { /* sesión privada */ }
+        window.location.reload();
         return;
       }
 
@@ -952,7 +989,7 @@ export const Header: React.FC<HeaderProps> = ({
       setAppUpdateState(navigator.onLine ? 'error' : 'offline');
     } finally {
       if (checkTimeout) window.clearTimeout(checkTimeout);
-      if (updateTimeout) window.clearTimeout(updateTimeout);
+      if (timeoutId) window.clearTimeout(timeoutId);
       setAppUpdateBusy(false);
     }
   };
