@@ -188,12 +188,15 @@ export function languageFromCallsign(callsign?: string | null): AppLanguage | nu
 }
 
 export function getInitialAppLanguage(): AppLanguage {
-  // A shared link can request its initial language without overwriting
-  // the language preference saved by an existing user on this device.
-  const forcedByLink = normalizeLanguage(new URLSearchParams(window.location.search).get('lang'));
-  if (forcedByLink) return forcedByLink;
+  // A saved user choice always wins, including when the page was opened
+  // through a shared link that contains a one-time ?lang= preference.
   const saved = normalizeLanguage(localStorage.getItem('app_language'));
   if (saved) return saved;
+  const forcedByLink = normalizeLanguage(new URLSearchParams(window.location.search).get('lang'));
+  if (forcedByLink) {
+    localStorage.setItem('app_language', forcedByLink);
+    return forcedByLink;
+  }
   const detected = detectBrowserLanguage();
   localStorage.setItem('app_language', detected);
   return detected;
