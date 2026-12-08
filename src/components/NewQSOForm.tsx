@@ -199,12 +199,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     ? localStorage.getItem('logbook_contest_frequency') || HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120'
     : HAM_BANDS.find((b) => b.name === getInitialIdentityBand())?.defaultFreq || '7.120');
   const [mode, setMode] = useState(() => {
-    const savedMode = localStorage.getItem('logbook_contest_active') === 'true'
-      ? localStorage.getItem('logbook_contest_mode') || initial.mode
-      : initial.mode;
-    return getInitialIdentityBand() === '11 metros'
-      ? 'USB'
-      : savedMode;
+    const is11mIdentity = getInitialIdentityBand() === '11 metros';
+    if (is11mIdentity) return 'USB';
+    if (localStorage.getItem('logbook_contest_active') === 'true') {
+      return localStorage.getItem('logbook_contest_mode') || initial.mode || 'SSB';
+    }
+    return localStorage.getItem('logbook_ham_mode') || 'SSB';
   });
 
   // Campos que se limpian al guardar (corresponsal, RST enviada, RST recibida, y detalles)
@@ -240,7 +240,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       if (nextBand !== band) {
         setBand(nextBand);
         setFrequency(HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120');
-        const nextMode = nextIs11m ? 'USB' : 'SSB';
+        const savedHamMode = localStorage.getItem('logbook_ham_mode') || 'SSB';
+        const nextMode = nextIs11m ? 'USB' : savedHamMode;
         setMode(nextMode);
         setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, band: nextBand, frequency: HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120', mode: nextMode } }));
       }
@@ -738,6 +739,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setMode(canonicalMode);
     setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, mode: canonicalMode } }));
     if (contestMode) localStorage.setItem('logbook_contest_mode', canonicalMode);
+    else if (band !== '11 metros') localStorage.setItem('logbook_ham_mode', canonicalMode);
     if (!rstSent.trim()) setRstSent('59');
     if (!rstRcvd.trim()) setRstRcvd('59');
   };
