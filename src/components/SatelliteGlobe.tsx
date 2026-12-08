@@ -142,8 +142,10 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       viewer.scene.globe.enableLighting = true;
       viewer.scene.globe.showGroundAtmosphere = true;
       viewer.scene.globe.baseColor = C.Color.fromCssColorString('#071a2b');
-      viewer.scene.globe.maximumScreenSpaceError = 3.5;
-      viewer.scene.globe.tileCacheSize = 128;
+      // Prioriza una respuesta inmediata al gesto táctil y conserva caché para el zoom.
+      viewer.scene.globe.maximumScreenSpaceError = 4.5;
+      viewer.scene.globe.loadingDescendantLimit = 4;
+      viewer.scene.globe.tileCacheSize = 192;
       viewer.scene.skyAtmosphere.show = true;
       viewer.scene.fog.enabled = true;
       viewer.scene.backgroundColor = C.Color.fromCssColorString('#020817');
@@ -156,8 +158,9 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       cameraControls.enableZoom = true;
       cameraControls.inertiaSpin = 0.86;
       cameraControls.inertiaTranslate = 0.84;
-      cameraControls.inertiaZoom = 0.78;
-      cameraControls.zoomFactor = 2.0;
+      // Menos inercia evita que el pellizco parezca quedarse retrasado.
+      cameraControls.inertiaZoom = 0.12;
+      cameraControls.zoomFactor = 5.0;
       viewer.camera.setView({
         destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 19_000_000),
         orientation: { heading: C.Math.toRadians(-12), pitch: C.Math.toRadians(-68), roll: 0 }
@@ -165,10 +168,18 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       const updateMapDetail = () => {
         if (!viewer || viewer.isDestroyed()) return;
         const height = viewer.camera.positionCartographic.height;
-        viewer.scene.globe.maximumScreenSpaceError = height < 2_000_000 ? 1.8 : 3.5;
+        // Tras detener el gesto, recupera detalle progresivamente según la escala.
+        viewer.scene.globe.maximumScreenSpaceError = height < 2_000_000 ? 2.4 : height < 8_000_000 ? 3.2 : 4.5;
         if (labelsLayerRef.current) labelsLayerRef.current.show = height < 12_000_000;
         viewer.scene.requestRender();
       };
+      const prioritizeGestureResponse = () => {
+        if (!viewer || viewer.isDestroyed()) return;
+        // Durante el pellizco se dibujan primero teselas más amplias; luego se refinan.
+        viewer.scene.globe.maximumScreenSpaceError = 7;
+        viewer.scene.requestRender();
+      };
+      viewer.camera.moveStart.addEventListener(prioritizeGestureResponse);
       viewer.camera.moveEnd.addEventListener(updateMapDetail);
       updateMapDetail();
       satelliteEntityRef.current = viewer.entities.add({
