@@ -25,8 +25,9 @@ export default async function handler(req: any, res: any) {
   if (cached) return res.status(200).json({ translated: cached });
 
   try {
+    const targetLanguage = language === 'en-us' ? 'en' : language;
     const endpoint = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='
-      + encodeURIComponent(language) + '&dt=t&q=' + encodeURIComponent(text);
+      + encodeURIComponent(targetLanguage) + '&dt=t&q=' + encodeURIComponent(text);
     const upstream = await fetch(endpoint, { headers: { Accept: 'application/json' } });
     if (!upstream.ok) {
       return res.status(502).json({ error: 'Translation provider unavailable' });
