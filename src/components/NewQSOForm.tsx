@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { QSO, HAM_BANDS, HAM_MODES } from '../types';
+import { normalizeAdifModeSelection, bandForFrequency } from '../services/adif';
 import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences';
 import { supabase } from '../services/supabaseClient';
 import { getUtcNow } from '../services/utcClock';
@@ -848,11 +849,9 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const validTimeForDisplay = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(time);
   const validFrequencyForDisplay = (() => {
     const normalized = frequency.trim().replace(',', '.');
-    if (mode === 'DMR') return normalized.length > 0;
     const numeric = Number(normalized);
-    if (!normalized || !Number.isFinite(numeric) || numeric <= 0 || numeric > 100000) return false;
-    const is11m = numeric >= 26.965 && numeric <= 27.999;
-    return band === '11 metros' ? is11m : !is11m;
+    if (!normalized || !Number.isFinite(numeric) || numeric <= 0 || numeric > 7500000) return false;
+    return band === '11 metros' ? numeric >= 26.965 && numeric <= 27.999 : bandForFrequency(numeric) === band;
   })();
   const validCallsignForDisplay = band === '11 metros'
     ? /^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/.test(callsign.trim().toUpperCase())
@@ -876,13 +875,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
     const normalizedFrequency = frequency.trim().replace(',', '.');
     const numericFrequency = Number(normalizedFrequency);
-    const validFrequency = mode === 'DMR' ? normalizedFrequency.length > 0 : normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 100000;
-    const is11mFrequency = Number.isFinite(numericFrequency) && numericFrequency >= 26.965 && numericFrequency <= 27.999;
-    const validBandFrequency = mode === 'DMR' ? true : band === '11 metros' ? is11mFrequency : !is11mFrequency;
-    // Resolver el valor canónico desde el mismo catálogo que alimenta el selector.
-    // Esto acepta todos los modos visibles, incluidos los que tienen mayúsculas mixtas (p. ej. FreeDV).
-    const normalizedMode = HAM_MODES.find((availableMode) => availableMode.trim().toUpperCase() === String(mode || '').trim().toUpperCase()) || '';
-    const validMode = Boolean(normalizedMode);
+    const validFrequency = normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 7500000;
+    const validBandFrequency = band === '11 metros'
+      ? numericFrequency >= 26.965 && numericFrequency <= 27.999
+      : bandForFrequency(numericFrequency) === band;
+    const modeInfo = normalizeAdifModeSelection(mode);
+    const normalizedMode = modeInfo.mode;
+    const normalizedSubmode = modeInfo.submode;
+    const validMode = modeInfo.valid;
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
       band === '11 metros' && !cleanCBStationCallsign && !getSavedCbStationCallsign() ? 'tu señal distintiva de 11 metros' : '',
@@ -1011,6 +1011,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       band,
       frequency: normalizedFrequency,
       mode: normalizedMode,
+      ...(normalizedSubmode ? { submode: normalizedSubmode } : {}),
       rstSent: rstSent.trim() || '59',
       rstRcvd: rstRcvd.trim() || '59',
       exchangeSent: String(progressiveSentValue || '').trim(),
@@ -1086,7 +1087,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       time: qsoUtc.time,
       band,
       frequency,
-      mode: normalizedMode,
+      mode,
+      ...(normalizedSubmode ? { submode: normalizedSubmode } : {}),
     };
     localStorage.setItem('last_qso', JSON.stringify(lastQSOToPersist));
 
