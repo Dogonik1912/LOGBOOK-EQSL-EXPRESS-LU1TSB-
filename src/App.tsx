@@ -620,6 +620,44 @@ function MainApp() {
     }
   };
 
+  useEffect(() => {
+    const saveRoomQso = (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      const callsign = String(detail.callsign || '').trim().toUpperCase();
+      const stationCallsign = String(detail.stationCallsign || '').trim().toUpperCase();
+      const validHamCall = (value: string) => /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:[/][A-Z0-9]{1,5})?$/.test(value);
+      if (detail.room !== 'ham' || !validHamCall(callsign)) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign, error: 'Solo se pueden registrar aquí contactos válidos de Radioaficionados.' } }));
+        return;
+      }
+      if (!validHamCall(stationCallsign)) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign, error: 'No se encontró un indicativo propio válido para guardar el QSO.' } }));
+        return;
+      }
+      const now = new Date();
+      const qso: QSO = {
+        id: 'lb-room-' + now.getTime() + '-' + Math.random().toString(36).slice(2, 8),
+        callsign,
+        stationCallsign,
+        date: now.toISOString().slice(0, 10),
+        time: now.toISOString().slice(11, 16),
+        band: '70cm',
+        frequency: '432.200',
+        mode: 'VOI',
+        rstSent: '59',
+        rstRcvd: '59',
+        email: '',
+        notes: 'Contacto realizado en LB MODULACION',
+        qslSent: false,
+        qslRcvd: false,
+      };
+      handleAddQSO(qso, false, false);
+      window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign } }));
+    };
+    window.addEventListener('logbook-save-room-qso', saveRoomQso);
+    return () => window.removeEventListener('logbook-save-room-qso', saveRoomQso);
+  }, [handleAddQSO]);
+
   const syncArchivedContestQsoUpdate = (updatedQSO: QSO) => {
     let changed = false;
     const updatedLogs = contestLogs.map((log) => {

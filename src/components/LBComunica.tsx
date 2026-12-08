@@ -1854,7 +1854,7 @@ export const LBComunica: React.FC = () => {
 
   const openParticipantProfile = (callsign:string) => {
     const target=String(callsign||'').trim().toUpperCase();
-    if(target) window.dispatchEvent(new CustomEvent('open-user-profile',{detail:{callsign:target}}));
+    if(target) window.dispatchEvent(new CustomEvent('open-user-profile',{detail:{callsign:target,source:'lb-modulation',room,stationCallsign:activeCallsign}}));
   };
 
   const renderParticipant = (participant:Participant) => (

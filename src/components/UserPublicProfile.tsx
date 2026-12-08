@@ -279,18 +279,25 @@ export const UserPublicProfile: React.FC = () => {
   const [likesOpen, setLikesOpen] = useState(false);
   const [likeLoading, setLikeLoading] = useState(false);
   const [likeError, setLikeError] = useState('');
+  const [profileOpenedFromRoom, setProfileOpenedFromRoom] = useState(false);
+  const [profileRoomStationCallsign, setProfileRoomStationCallsign] = useState('');
+  const [profileRoomQsoNotice, setProfileRoomQsoNotice] = useState('');
   const galleryTouchStartX = React.useRef<number | null>(null);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const [isDogonOwner, setIsDogonOwner] = useState(false);
   useEffect(() => {
     const onOpen = (event: Event) => {
-      const callsign = String((event as CustomEvent<{callsign?: string}>).detail?.callsign || '').trim().toUpperCase();
+      const detail = (event as CustomEvent<{callsign?: string; source?: string; room?: 'ham'|'11m'; stationCallsign?: string}>).detail || {};
+      const callsign = String(detail.callsign || '').trim().toUpperCase();
       if (callsign.length < 3) return;
       setMapOpen(false);
       setAutoShare(false);
       setOverview(null);
       setLikesOpen(false);
       setLikeError('');
+      setProfileOpenedFromRoom(detail.source === 'lb-modulation');
+      setProfileRoomStationCallsign(String(detail.stationCallsign || '').trim().toUpperCase());
+      setProfileRoomQsoNotice('');
       setSelectedGalleryIndex(null);
       setActiveType(is11MeterStationIdentifier(callsign) ? '11m' : 'ham');
       setProfile({ callsign, photo: '', qraOperator: '', grid: '', location: '', elevation: null, loading: true });
@@ -298,6 +305,15 @@ export const UserPublicProfile: React.FC = () => {
     window.addEventListener('open-user-profile', onOpen);
     return () => window.removeEventListener('open-user-profile', onOpen);
   }, []);
+  useEffect(() => {
+    const onRoomQsoSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{callsign?: string; error?: string}>).detail || {};
+      if (String(detail.callsign || '').trim().toUpperCase() !== String(profile?.callsign || '').trim().toUpperCase()) return;
+      setProfileRoomQsoNotice(detail.error || 'QSO guardado en Archivo de log: 70 cm · VOI');
+    };
+    window.addEventListener('logbook-qso-saved', onRoomQsoSaved);
+    return () => window.removeEventListener('logbook-qso-saved', onRoomQsoSaved);
+  }, [profile?.callsign]);
   useEffect(() => {
     if (!profile?.callsign) return;
     let active = true;
@@ -491,6 +507,11 @@ export const UserPublicProfile: React.FC = () => {
             <button type='button' onClick={() => setLikesOpen(open => !open)} aria-expanded={likesOpen} aria-label='Ver quién dio Me gusta' className='rounded-md px-1.5 py-1 text-sm font-semibold text-white tabular-nums hover:text-rose-200'>{overview?.likesCount ?? overview?.likes?.length ?? 0}</button>
           </div>
         </div>
+        {profileOpenedFromRoom && !is11m && <div className='mt-2 w-full'>
+          <button type='button' onClick={() => { setProfileRoomQsoNotice('Guardando QSO…'); window.dispatchEvent(new CustomEvent('logbook-save-room-qso', { detail: { callsign: displayCallsign, room: 'ham', stationCallsign: profileRoomStationCallsign } })); }} className='w-full rounded-lg border border-emerald-400/60 bg-emerald-700 px-4 py-2.5 text-sm font-black text-white shadow hover:bg-emerald-600'>GUARDAR QSO · 70 cm · VOI</button>
+          {profileRoomQsoNotice && <p role='status' aria-live='polite' className='mt-2 text-center text-xs font-semibold text-emerald-200'>{profileRoomQsoNotice}</p>}
+        </div>}
+        {profileOpenedFromRoom && is11m && <p className='mt-2 text-center text-xs text-amber-200'>El registro 70 cm · VOI está disponible para contactos de la sala Radioaficionados.</p>}
         {likesOpen && <div className='w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-left'>
           <p className='mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400'>Dieron Me gusta</p>
           {(overview?.likes || []).length ? <div className='max-h-36 overflow-y-auto'>{(overview?.likes || []).map(item => <button type='button' key={item.callsign} onClick={() => openUserProfile(item.callsign)} className='block w-full rounded-md px-2 py-1.5 text-left font-mono text-sm font-bold text-sky-200 hover:bg-slate-800 hover:text-white'>{item.callsign}</button>)}</div> : <p className='text-xs text-slate-400'>Todavía no hay Me gusta.</p>}
