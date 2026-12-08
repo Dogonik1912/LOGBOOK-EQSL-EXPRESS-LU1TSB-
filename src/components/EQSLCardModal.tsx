@@ -564,7 +564,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       time: qso.time,
       band: qso.band,
       frequency: qso.frequency,
-      mode: qso.mode,
+      mode: qso.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : qso.mode,
       rstSent: qso.rstSent || '59',
       rstRcvd: qso.rstRcvd || '59',
       qth: myQth,
