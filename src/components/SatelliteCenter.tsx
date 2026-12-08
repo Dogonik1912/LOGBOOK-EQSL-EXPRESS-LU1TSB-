@@ -21,6 +21,33 @@ function maidenheadToLatLon(locator: string): { lat: number; lon: number } | nul
   if (value.length >= 10) { lonSize /= 24; latSize /= 24; lon += (value.charCodeAt(8) - 65) * lonSize; lat += (value.charCodeAt(9) - 65) * latSize; }
   return { lat: lat + latSize / 2, lon: lon + lonSize / 2 };
 }
+function latLonToMaidenhead(lat: number, lon: number, precision = 6): string {
+  const length = [4, 6, 8, 10].includes(precision) ? precision : 6;
+  let x = Math.min(360 - Number.EPSILON, Math.max(0, lon + 180));
+  let y = Math.min(180 - Number.EPSILON, Math.max(0, lat + 90));
+  let locator = '';
+  let lonSize = 20, latSize = 10;
+  locator += String.fromCharCode(65 + Math.floor(x / lonSize), 65 + Math.floor(y / latSize));
+  x %= lonSize; y %= latSize;
+  lonSize = 2; latSize = 1;
+  locator += String(Math.floor(x / lonSize)) + String(Math.floor(y / latSize));
+  x %= lonSize; y %= latSize;
+  if (length >= 6) {
+    lonSize /= 24; latSize /= 24;
+    locator += String.fromCharCode(97 + Math.floor(x / lonSize), 97 + Math.floor(y / latSize));
+    x %= lonSize; y %= latSize;
+  }
+  if (length >= 8) {
+    lonSize /= 10; latSize /= 10;
+    locator += String(Math.floor(x / lonSize)) + String(Math.floor(y / latSize));
+    x %= lonSize; y %= latSize;
+  }
+  if (length >= 10) {
+    lonSize /= 24; latSize /= 24;
+    locator += String.fromCharCode(97 + Math.floor(x / lonSize), 97 + Math.floor(y / latSize));
+  }
+  return locator.toUpperCase();
+}
 function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: number; alt: number }, satrec?: ReturnType<typeof json2satrec>): Look | null {
   try {
     const record = satrec || json2satrec(item.omm as any);
@@ -119,21 +146,36 @@ export function SatelliteCenter() {
   }, []);
 
   const saveGrid = (value: string) => {
-    const coords = maidenheadToLatLon(value);
-    if (!coords) { setLocationStatus('Grid Locator no válido. Ejemplo: GF05'); return; }
-    setGrid(value.trim().toUpperCase()); setManualGrid(value.trim().toUpperCase());
-    localStorage.setItem('logbook_satellite_grid', value.trim().toUpperCase());
+    const normalized = value.trim().replace(/\\s+/g, '').toUpperCase();
+    const coords = maidenheadToLatLon(normalized);
+    if (!coords) { setLocationStatus('Locator no válido. Ingresá 4, 6, 8 o 10 caracteres Maidenhead; por ejemplo GF05 o GF05rk.'); return; }
+    setGrid(normalized); setManualGrid(normalized);
+    try { localStorage.setItem('logbook_satellite_grid', normalized); localStorage.setItem('grid_locator', normalized); } catch { /* almacenamiento local no disponible */ }
     setObserver({ ...coords, alt: 0 });
-    setLocationStatus('Ubicación configurada desde ' + value.trim().toUpperCase() + '.');
+    setLocationStatus('Locator ' + normalized + ' aplicado. Ya se pueden calcular azimut y pasadas.');
   };
   const requestLocation = () => {
-    if (!navigator.geolocation) { setLocationStatus('Este navegador no ofrece geolocalización. Ingresá tu Grid Locator.'); return; }
-    setLocationStatus('Esperando permiso de ubicación…');
+    if (!window.isSecureContext) { setLocationStatus('El GPS requiere una conexión segura HTTPS. Abrí LogBook desde su dirección https://.'); return; }
+    if (!navigator.geolocation) { setLocationStatus('Este navegador no ofrece geolocalización. Ingresá tu Grid Locator manualmente.'); return; }
+    setLocationStatus('Solicitando permiso de ubicación al navegador…');
     navigator.geolocation.getCurrentPosition(position => {
-      const coords = { lat: position.coords.latitude, lon: position.coords.longitude, alt: Math.max(0, position.coords.altitude || 0) / 1000 };
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) { setLocationStatus('El dispositivo no devolvió coordenadas válidas. Probá ingresando el locator manualmente.'); return; }
+      const coords = { lat, lon, alt: Math.max(0, position.coords.altitude || 0) / 1000 };
+      const locator = latLonToMaidenhead(lat, lon, 6);
       setObserver(coords);
-      setLocationStatus('Ubicación precisa activa en este dispositivo. No se envía a Supabase.');
-    }, () => setLocationStatus('No se concedió la ubicación. Podés continuar ingresando tu Grid Locator.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
+      setGrid(locator); setManualGrid(locator);
+      try { localStorage.setItem('logbook_satellite_grid', locator); localStorage.setItem('grid_locator', locator); } catch { /* almacenamiento local no disponible */ }
+      setLocationStatus('Ubicación detectada: locator ' + locator + '. GPS activo en este dispositivo; no se envían coordenadas a Supabase.');
+    }, error => {
+      const message = error.code === 1
+        ? 'Permiso de ubicación denegado. Habilitá Ubicación para LogBook en los permisos del navegador y volvé a pulsar el botón.'
+        : error.code === 2
+          ? 'El dispositivo no pudo determinar la ubicación. Activá el GPS o la ubicación del teléfono y probá nuevamente.'
+          : 'La solicitud de ubicación agotó el tiempo de espera. Comprobá que el GPS esté activo o ingresá tu locator manualmente.';
+      setLocationStatus(message);
+    }, { enableHighAccuracy: false, timeout: 25000, maximumAge: 60000 });
   };
 
   useEffect(() => {
@@ -223,7 +265,7 @@ export function SatelliteCenter() {
         <div className="min-w-0"><div className="mb-1 flex items-center gap-2 text-sm font-bold text-cyan-100"><MapPin size={16}/> UBICACIÓN DE OBSERVACIÓN</div><p className="mb-2 text-xs text-slate-300">{locationStatus}</p>
           <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); saveGrid(manualGrid); }}>
             <input value={manualGrid} onChange={event => setManualGrid(event.target.value.toUpperCase())} placeholder="Grid Locator (ej. GF05)" maxLength={10} className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono uppercase text-white"/>
-            <button type="submit" className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold hover:bg-cyan-600">USAR GRID</button>
+            <button type="submit" className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold hover:bg-cyan-600">USAR LOCATOR</button>
           </form>
         </div>
         <button type="button" onClick={requestLocation} className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-300/40 bg-slate-800 px-3 py-2 text-xs font-bold hover:bg-slate-700"><Crosshair size={16}/> USAR MI UBICACIÓN</button>
