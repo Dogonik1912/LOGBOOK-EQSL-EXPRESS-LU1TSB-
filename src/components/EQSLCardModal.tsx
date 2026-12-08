@@ -801,7 +801,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   const isQsoValidForEQSL = () => Boolean(qso);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-[210] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-xs overflow-y-auto">
       <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl text-slate-100 my-auto">
         {/* Cabecera del modal */}
         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
