@@ -185,7 +185,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       const savedBand = localStorage.getItem('logbook_contest_band');
       if (savedBand && HAM_BANDS.some((item) => item.name === savedBand)) return savedBand;
     }
-    return is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? '11 metros' : '40m';
+    const is11mIdentity = is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '');
+    if (is11mIdentity) return '11 metros';
+    const storedHamBand = localStorage.getItem('logbook_ham_band') || (() => {
+      try { return JSON.parse(localStorage.getItem('last_qso') || '{}')?.band || ''; } catch { return ''; }
+    })();
+    return storedHamBand && storedHamBand !== '11 metros' && HAM_BANDS.some((item) => item.name === storedHamBand)
+      ? storedHamBand
+      : '40m';
   };
   const [band, setBand] = useState(getInitialIdentityBand);
   const [frequency, setFrequency] = useState(() => localStorage.getItem('logbook_contest_active') === 'true'
@@ -226,7 +233,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       const nextIs11m = is11MeterStationIdentifier(next);
       // Un cambio de identidad solo cambia de lista (11 m / radioafición).
       // Dentro de radioafición debe conservarse la banda elegida (40/10/2 m, etc.).
-      const nextBand = nextIs11m ? '11 metros' : (band === '11 metros' ? '40m' : band);
+      const savedHamBand = localStorage.getItem('logbook_ham_band');
+      const nextBand = nextIs11m ? '11 metros' : (band === '11 metros'
+        ? (savedHamBand && savedHamBand !== '11 metros' && HAM_BANDS.some((item) => item.name === savedHamBand) ? savedHamBand : '40m')
+        : band);
       if (nextBand !== band) {
         setBand(nextBand);
         setFrequency(HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120');
@@ -677,6 +687,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       }
     }
     setBand(newBand);
+    if (newBand !== '11 metros') localStorage.setItem('logbook_ham_band', newBand);
     const found = HAM_BANDS.find((b) => b.name === newBand);
     if (found) setFrequency(found.defaultFreq);
     setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, band: newBand, ...(found ? { frequency: found.defaultFreq } : {}) } }));
@@ -1213,21 +1224,6 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         >
           <RefreshCw className="h-3.5 w-3.5" />
         </button>
-        <label className="inline-flex min-w-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-300">
-          <span>Banda</span>
-          <select
-            aria-label="Banda"
-            value={band}
-            onChange={(event) => handleBandChange(event.target.value)}
-            className="min-w-0 max-w-[120px] cursor-pointer border-0 bg-transparent pr-4 text-xs font-bold text-white outline-none"
-          >
-            {HAM_BANDS.filter((b) => (band === '11 metros') === (b.name === '11 metros') && (!contestMode || contestConfig.selectedBands.includes(b.name))).map((b) => (
-              <option key={b.name} value={b.name} className="bg-slate-900 text-white">
-                {b.name === '11 metros' ? '11m' : b.name}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
       <div className={contestMode ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.9fr)] lg:items-start lg:gap-4' : ''}>
       <form onSubmit={handleSubmit} className={contestMode ? 'min-w-0 space-y-2' : 'space-y-4'}>
@@ -1454,6 +1450,22 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 </>
               )}
             </select>
+            <label className="mt-2 block text-xs font-semibold text-slate-400">
+              Banda
+              <select
+                required
+                aria-label="Banda"
+                value={band}
+                onChange={(event) => { handleBandChange(event.target.value); setValidationError(''); }}
+                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono font-bold text-white focus:border-amber-400 focus:outline-hidden"
+              >
+                {HAM_BANDS.filter((b) => (band === '11 metros') === (b.name === '11 metros') && (!contestMode || contestConfig.selectedBands.includes(b.name))).map((b) => (
+                  <option key={b.name} value={b.name} className="bg-slate-900 text-white">
+                    {b.name === '11 metros' ? '11m' : b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
 
