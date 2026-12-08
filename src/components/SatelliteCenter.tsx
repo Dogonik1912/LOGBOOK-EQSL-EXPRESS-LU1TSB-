@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDown, ArrowUp, CalendarClock, Compass, Copy, Crosshair, Globe2, MapPin, Radio, RefreshCw, Satellite, Share2, Signal, X } from 'lucide-react';
+import { Activity, CalendarClock, Crosshair, MapPin, RefreshCw, Satellite, Share2 } from 'lucide-react';
 import { json2satrec, propagate, gstime, eciToEcf, ecfToLookAngles } from 'satellite.js';
 import { InfoHelpButton } from './InfoHelpButton';
 
@@ -20,10 +20,10 @@ function maidenheadToLatLon(locator: string): { lat: number; lon: number } | nul
   if (value.length >= 10) { lonSize /= 24; latSize /= 24; lon += (value.charCodeAt(8) - 65) * lonSize; lat += (value.charCodeAt(9) - 65) * latSize; }
   return { lat: lat + latSize / 2, lon: lon + lonSize / 2 };
 }
-function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: number; alt: number }): Look | null {
+function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: number; alt: number }, satrec?: ReturnType<typeof json2satrec>): Look | null {
   try {
-    const satrec = json2satrec(item.omm as any);
-    const result = propagate(satrec, date);
+    const record = satrec || json2satrec(item.omm as any);
+    const result = propagate(record, date);
     const position = result.position;
     if (!position) return null;
     const ecf = eciToEcf(position, gstime(date));
@@ -33,12 +33,13 @@ function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: num
 }
 function predictPasses(item: OrbitalItem, observer: { lat: number; lon: number; alt: number }, from: number): Pass[] {
   const passes: Pass[] = [];
-  const step = 30_000;
+  const step = 60_000;
+  const satrec = json2satrec(item.omm as any);
   let rising: number | null = null;
   let maxElevation = -90, tca = from;
-  let previous = lookAt(item, new Date(from), observer);
+  let previous = lookAt(item, new Date(from), observer, satrec);
   for (let time = from + step; time <= from + 24 * 60 * 60 * 1000; time += step) {
-    const current = lookAt(item, new Date(time), observer);
+    const current = lookAt(item, new Date(time), observer, satrec);
     if (!current) { previous = current; continue; }
     if (current.elevation > maxElevation) { maxElevation = current.elevation; tca = time; }
     if (previous && previous.elevation <= 0 && current.elevation > 0) { rising = time; maxElevation = current.elevation; tca = time; }
@@ -137,6 +138,12 @@ export function SatelliteCenter() {
     const target = channel === 'WhatsApp' ? 'https://wa.me/?text=' + encodeURIComponent(message + ' ' + url)
       : channel === 'Telegram' ? 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(message)
       : channel === 'Facebook' ? 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)
+      : channel === 'X' ? 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(message) + '&url=' + encodeURIComponent(url)
+      : channel === 'Instagram' ? 'https://www.instagram.com/'
+      : channel === 'TikTok' ? 'https://www.tiktok.com/'
+      : channel === 'Messenger' ? 'https://www.facebook.com/dialog/send?link=' + encodeURIComponent(url)
+      : channel === 'Gmail' ? 'https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent('LOGBOOK SATELITAL') + '&body=' + encodeURIComponent(message + '\\n' + url)
+      : channel === 'Outlook' ? 'https://outlook.live.com/mail/0/deeplink/compose?subject=' + encodeURIComponent('LOGBOOK SATELITAL') + '&body=' + encodeURIComponent(message + '\\n' + url)
       : 'mailto:?subject=' + encodeURIComponent('LOGBOOK SATELITAL') + '&body=' + encodeURIComponent(message + ' ' + url);
     window.open(target, '_blank', 'noopener,noreferrer');
   };
@@ -157,7 +164,7 @@ export function SatelliteCenter() {
         </div>
       </div>
       {shareOpen && <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-slate-600 bg-slate-900 p-3">
-        {['native','WhatsApp','Telegram','Facebook','Email','copy'].map(channel => <button key={channel} type="button" onClick={() => void share(channel)} className="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold hover:bg-slate-600">{channel === 'native' ? 'Compartir…' : channel === 'copy' ? 'Copiar enlace' : channel}</button>)}
+        {['native','WhatsApp','Telegram','Instagram','X','Facebook','TikTok','Messenger','Gmail','Outlook','copy'].map(channel => <button key={channel} type="button" onClick={() => void share(channel)} className={'rounded-lg px-3 py-2 text-xs font-bold text-white hover:brightness-110 ' + (channel === 'WhatsApp' ? 'bg-green-600' : channel === 'Telegram' ? 'bg-sky-500' : channel === 'Instagram' ? 'bg-pink-600' : channel === 'Facebook' ? 'bg-blue-700' : channel === 'Messenger' ? 'bg-blue-600' : channel === 'Gmail' ? 'bg-red-600' : channel === 'Outlook' ? 'bg-sky-700' : 'bg-slate-700')}>{channel === 'native' ? 'Compartir…' : channel === 'copy' ? 'Copiar enlace' : channel}</button>)}
       </div>}
       <div className="mb-4 grid gap-3 rounded-xl border border-cyan-300/20 bg-slate-900/70 p-3 md:grid-cols-[1fr_auto]">
         <div className="min-w-0"><div className="mb-1 flex items-center gap-2 text-sm font-bold text-cyan-100"><MapPin size={16}/> UBICACIÓN DE OBSERVACIÓN</div><p className="mb-2 text-xs text-slate-300">{locationStatus}</p>
