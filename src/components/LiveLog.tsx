@@ -306,7 +306,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       adif += `<TIME_ON:${qTime.length}>${qTime}`;
       adif += `<BAND:${q.band.length}>${q.band}`;
       adif += `<FREQ:${q.frequency.length}>${q.frequency}`;
-      adif += `<MODE:${q.mode.length}>${q.mode}`;
+      adif += `<MODE:${q.mode.length}>${q.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITAL VOICE' : q.mode}`;
       const rstSent = q.rstSent || '59';
       const rstRcvd = q.rstRcvd || '59';
       adif += `<RST_SENT:${rstSent.length}>${rstSent}`;
@@ -985,7 +985,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Exportar QSO a plataforma ADIF">
           <div className="w-full max-w-md rounded-2xl border border-emerald-500/40 bg-slate-900 p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {exportPickerQso.mode}</p></div>
+              <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {exportPickerQso.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITAL VOICE' : exportPickerQso.mode}</p></div>
               <button type="button" onClick={() => setExportPickerQso(null)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar">✕</button>
             </div>
             <div className="grid grid-cols-1 gap-2">
