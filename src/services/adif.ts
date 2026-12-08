@@ -149,7 +149,7 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
   if (!isAdifBand(band)) throw new Error('La banda 11 metros/CB no forma parte de la enumeración de bandas de radioafición ADIF y no se puede exportar como banda amateur.');
   if (!/^\d{8}$/.test(String(qso.date || '').replace(/-/g,''))) throw new Error('Fecha QSO inválida.');
   const storedAdifTime = String(qso.adifTimeOn || '').trim();
-  const time = /^\\d{4}(?:\\d{2})?$/.test(storedAdifTime) ? storedAdifTime : String(qso.time || '').replace(/:/g,'');
+  const time = /^\d{4}(?:\d{2})?$/.test(storedAdifTime) ? storedAdifTime : String(qso.time || '').replace(/:/g,'');
   if (!/^\d{4}(?:\d{2})?$/.test(time)) throw new Error('Hora UTC inválida.');
   if (!String(qso.callsign || '').trim()) throw new Error('Falta el indicativo corresponsal.');
   const modeInfo = normalizeAdifModeSelection(qso.mode, qso.submode || '');
