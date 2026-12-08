@@ -353,7 +353,7 @@ export function SatelliteCenter() {
     if (tx.uplink_low && tx.uplink_low > 0) setContactFrequency((tx.uplink_low / 1_000_000).toFixed(5));
     if (tx.downlink_low && tx.downlink_low > 0) setContactDownlink((tx.downlink_low / 1_000_000).toFixed(5));
     const rawMode = String(tx.mode || '').toUpperCase();
-    const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31'];
+    const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31', 'APRS', 'SSTV', 'PACKET', 'AFSK', 'FSK', 'GFSK', 'BPSK', 'GMSK'];
     setContactMode(supported.includes(rawMode) ? rawMode : 'FM');
     setSaveStatus('Transpondedor seleccionado. Uplink y Downlink siguen siendo editables; completá el indicativo y guardá el QSO.');
   };
