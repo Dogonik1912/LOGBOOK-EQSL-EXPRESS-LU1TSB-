@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowDown, ArrowUp, CalendarClock, Compass, Copy, Crosshair, Globe2, MapPin, Radio, RefreshCw, Satellite, Share2, Signal, X } from 'lucide-react';
-import { twoline2satrec, propagate, gstime, eciToEcf, ecfToLookAngles } from 'satellite.js';
+import { json2satrec, propagate, gstime, eciToEcf, ecfToLookAngles } from 'satellite.js';
 import { InfoHelpButton } from './InfoHelpButton';
 
-type OrbitalItem = { name: string; line1: string; line2: string; norad: number };
+type OrbitalItem = { name: string; norad: number; omm: Record<string, any> };
 type Look = { azimuth: number; elevation: number; range: number };
 type Pass = { aos: number; tca: number; los: number; maxElevation: number };
 type Tx = { description?: string; alive?: boolean; downlink_low?: number | null; downlink_high?: number | null; uplink_low?: number | null; uplink_high?: number | null; mode?: string; baud?: number | null; status?: string };
@@ -22,10 +22,10 @@ function maidenheadToLatLon(locator: string): { lat: number; lon: number } | nul
 }
 function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: number; alt: number }): Look | null {
   try {
-    const satrec = twoline2satrec(item.line1, item.line2);
+    const satrec = json2satrec(item.omm as any);
     const result = propagate(satrec, date);
     const position = result.position;
-    if (!position || typeof position === 'boolean') return null;
+    if (!position) return null;
     const ecf = eciToEcf(position, gstime(date));
     const look = ecfToLookAngles({ latitude: observer.lat * Math.PI / 180, longitude: observer.lon * Math.PI / 180, height: observer.alt }, ecf);
     return { azimuth: look.azimuth * 180 / Math.PI, elevation: look.elevation * 180 / Math.PI, range: look.rangeSat };
