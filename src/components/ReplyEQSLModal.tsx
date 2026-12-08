@@ -183,7 +183,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
       setTime(initialData.time || '12:00');
       setBand(initialData.band || '40m');
       setFrequency(initialData.frequency || '7.120');
-      setMode(initialData.mode || 'SSB');
+      setMode(String(initialData.mode || 'SSB').trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : (initialData.mode || 'SSB'));
       setRstSent(initialData.rstSent || initialData.rst || '59');
       setRstRcvd(initialData.rstRcvd || initialData.rst || '59');
       setEmailTo(initialData.email || '');
@@ -268,7 +268,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
         { label: 'FECHA (UTC)', val: date },
         { label: 'HORA (UTC)', val: `${time} UTC` },
         { label: 'BANDA / FREQ', val: `${band} (${frequency} MHz)` },
-        { label: 'MODO', val: mode },
+        { label: 'MODO', val: mode.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : mode },
         { label: 'RST ENVIADA / REC.', val: `${rstSent} / ${rstRcvd}` },
       ];
 
@@ -388,13 +388,14 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
     if (!hasMatchingStationCategory(activeMyCall, normalizedRecipient, band, frequency)) {
       throw new Error('No se puede enviar esta respuesta: radioafición y 11 metros son categorías separadas. Comprobá ambas señales distintivas, la banda y la frecuencia.');
     }
-    const cardData = { from: activeMyCall, to: normalizedRecipient, date, time, band, frequency, mode, rstSent, rstRcvd, isResponse: purpose !== 'send', imageDataUrl: canvas.toDataURL('image/jpeg', 0.72) };
+    const normalizedMode = mode.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : mode;
+    const cardData = { from: activeMyCall, to: normalizedRecipient, date, time, band, frequency, mode: normalizedMode, rstSent, rstRcvd, isResponse: purpose !== 'send', imageDataUrl: canvas.toDataURL('image/jpeg', 0.72) };
     if (sendToInbox) {
       const identityCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
       if (!identityCallsign) throw new Error('Primero guardá y verificá tu señal distintiva en el chat comunitario de este dispositivo.');
       const job = await enqueueEqslDelivery(cardData, {
         from: activeMyCall, senderIdentity: identityCallsign, to: replyToCall.trim().toUpperCase(), isResponse: true,
-        date, band, mode, originalEqslId: initialData?.originalEqslId,
+        date, band, mode: normalizedMode, originalEqslId: initialData?.originalEqslId,
         language: resolveShareLanguage(shareLanguage, normalizedRecipient),
       });
       const delivered = navigator.onLine ? await deliverEqslJob(job.id, true) : false;
@@ -566,7 +567,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
       time,
       band,
       frequency: frequency.trim().replace(',', '.'),
-      mode,
+      mode: mode.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : mode,
       rstSent: rstSent.trim() || '59',
       rstRcvd: rstRcvd.trim() || '59',
       email: emailTo.trim() || initialData?.email || '',
