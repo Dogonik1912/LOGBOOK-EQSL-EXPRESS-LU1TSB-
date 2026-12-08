@@ -68,6 +68,11 @@ export function normalizeAdifModeSelection(selection: string, suppliedSubmode = 
   return { mode: '', submode: '', valid: false };
 }
 
+export function adifModeOptionLabel(selection: string): string {
+  const info = normalizeAdifModeSelection(selection);
+  return info.submode ? `${selection} — ${info.mode}` : selection;
+}
+
 export function displayAdifMode(mode: string, submode = ''): string {
   const value = String(mode || '').trim().toUpperCase();
   const sub = String(submode || '').trim().toUpperCase();
