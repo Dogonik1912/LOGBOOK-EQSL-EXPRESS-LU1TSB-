@@ -4,6 +4,7 @@ import { json2satrec, propagate, gstime, eciToGeodetic } from 'satellite.js';
 type OrbitalItem = { name: string; norad: number; omm: Record<string, any> };
 type Geo = { lat: number; lon: number; altitude: number };
 type Observer = { lat: number; lon: number; alt: number } | null;
+type Station = { callsign: string; gridLocator: string; norad: number };
 
 declare global {
   interface Window {
@@ -61,17 +62,19 @@ function orbitPositions(C: any, item: OrbitalItem, epoch: number) {
   return positions;
 }
 
-export function SatelliteGlobe({ item, now, observer, currentGeo }: {
+export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] }: {
   item: OrbitalItem;
   now: number;
   observer: Observer;
   currentGeo: Geo | null;
+  stations?: Station[];
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewerRef = useRef<any>(null);
   const satelliteEntityRef = useRef<any>(null);
   const trackEntityRef = useRef<any>(null);
   const observerEntityRef = useRef<any>(null);
+  const stationEntitiesRef = useRef<Record<string, any>>({});
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
   const [failed, setFailed] = useState(false);
@@ -134,8 +137,22 @@ export function SatelliteGlobe({ item, now, observer, currentGeo }: {
           label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
         });
       }
+      const clickHandler = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
+      clickHandler.setInputAction((movement: any) => {
+        const picked = viewer.scene.pick(movement.position);
+        const call = picked?.id?.properties?.stationCallsign?.getValue?.(C.JulianDate.now());
+        if (!call) return;
+        const station = (window as any).__logbookSatelliteStations?.find((entry: Station) => entry.callsign === call);
+        if (!station?.gridLocator) return;
+        let lon = -180 + (station.gridLocator.charCodeAt(0) - 65) * 20 + Number(station.gridLocator[2]) * 2;
+        let lat = -90 + (station.gridLocator.charCodeAt(1) - 65) * 10 + Number(station.gridLocator[3]);
+        let lonSize = 2, latSize = 1;
+        if (station.gridLocator.length >= 6) { lonSize /= 24; latSize /= 24; lon += (station.gridLocator.charCodeAt(4) - 65) * lonSize; lat += (station.gridLocator.charCodeAt(5) - 65) * latSize; }
+        viewer.camera.flyTo({ destination: C.Cartesian3.fromDegrees(lon + lonSize / 2, lat + latSize / 2, 350000), duration: 1.2 });
+      }, C.ScreenSpaceEventType.LEFT_CLICK);
+      (viewer as any).__logbookStationClickHandler = clickHandler;
       setFailed(false);
-      setStatus('Globo 3D activo · cargando detalle de imagen según el zoom…');
+      setStatus('Globo 3D activo · estaciones satelitales en línea y zoom por marcador…');
       setReady(true);
     }).catch(error => {
       if (!cancelled) { setFailed(true); setStatus(error instanceof Error ? error.message : 'No se pudo iniciar el globo 3D.'); }
@@ -143,7 +160,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo }: {
     return () => {
       cancelled = true;
       setReady(false);
-      if (viewer && !viewer.isDestroyed()) viewer.destroy();
+      if (viewer && !viewer.isDestroyed()) { (viewer as any).__logbookStationClickHandler?.destroy(); viewer.destroy(); }
       viewerRef.current = null;
       satelliteEntityRef.current = null;
       trackEntityRef.current = null;
@@ -192,6 +209,45 @@ export function SatelliteGlobe({ item, now, observer, currentGeo }: {
       });
     }
   }, [ready, observer?.lat, observer?.lon]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const C = window.Cesium;
+    if (!ready || !viewer || !C) return;
+    (window as any).__logbookSatelliteStations = stations;
+    const wanted = new Set(stations.filter(station => station.gridLocator).map(station => station.callsign));
+    Object.entries(stationEntitiesRef.current).forEach(([callsign, entity]) => {
+      if (!wanted.has(callsign)) {
+        viewer.entities.remove(entity);
+        delete stationEntitiesRef.current[callsign];
+      }
+    });
+    stations.filter(station => station.gridLocator).forEach(station => {
+      const locator = station.gridLocator.trim().toUpperCase();
+      if (!/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2}([A-X]{2})?)?)?$/.test(locator)) return;
+      let lon = -180 + (locator.charCodeAt(0) - 65) * 20 + Number(locator[2]) * 2;
+      let lat = -90 + (locator.charCodeAt(1) - 65) * 10 + Number(locator[3]);
+      let lonSize = 2, latSize = 1;
+      if (locator.length >= 6) { lonSize /= 24; latSize /= 24; lon += (locator.charCodeAt(4) - 65) * lonSize; lat += (locator.charCodeAt(5) - 65) * latSize; }
+      if (locator.length >= 8) { lonSize /= 10; latSize /= 10; lon += Number(locator[6]) * lonSize; lat += Number(locator[7]) * latSize; }
+      if (locator.length >= 10) { lonSize /= 24; latSize /= 24; lon += (locator.charCodeAt(8) - 65) * lonSize; lat += (locator.charCodeAt(9) - 65) * latSize; }
+      const position = C.Cartesian3.fromDegrees(lon + lonSize / 2, lat + latSize / 2, 0);
+      const label = station.callsign + ' · ' + locator;
+      const existing = stationEntitiesRef.current[station.callsign];
+      if (existing) {
+        existing.position = position;
+        existing.label.text = label;
+      } else {
+        stationEntitiesRef.current[station.callsign] = viewer.entities.add({
+          name: station.callsign,
+          position,
+          properties: { stationCallsign: station.callsign },
+          point: { pixelSize: 13, color: C.Color.fromCssColorString('#ff9f43'), outlineColor: C.Color.WHITE, outlineWidth: 2 },
+          label: { text: label, font: 'bold 11px sans-serif', fillColor: C.Color.fromCssColorString('#ffd39a'), outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -21), scaleByDistance: new C.NearFarScalar(1e5, 1, 1e7, 0.5) }
+        });
+      }
+    });
+  }, [ready, stations]);
 
   const zoom = (factor: number) => {
     const viewer = viewerRef.current;
