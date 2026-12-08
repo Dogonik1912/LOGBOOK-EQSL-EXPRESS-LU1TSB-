@@ -771,7 +771,7 @@ function MainApp() {
     const qsoUtcMinute = (q: QSO): number | null => {
       const dateParts = String(q.date || '').split('-').map(Number);
       const adifTime = String(q.adifTimeOn || '').trim();
-      const timeParts = adifTime.match(/^\\d{4}(?:\\d{2})?$/)
+      const timeParts = adifTime.match(/^\d{4}(?:\d{2})?$/)
         ? [Number(adifTime.slice(0, 2)), Number(adifTime.slice(2, 4)), Number(adifTime.slice(4, 6) || '0')]
         : String(q.time || '').split(':').map(Number);
       if (dateParts.length !== 3 || timeParts.length < 2 || [...dateParts, ...timeParts].some((n) => !Number.isFinite(n))) return null;
