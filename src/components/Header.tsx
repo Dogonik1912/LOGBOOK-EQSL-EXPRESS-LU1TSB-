@@ -60,12 +60,8 @@ export const Header: React.FC<HeaderProps> = ({
       });
     };
     const handleControllerChange = () => {
-      if (updateRequestedRef.current) {
-        // El usuario solicitó la actualización: aplicar la versión nueva ahora.
-        window.location.reload();
-        return;
-      }
-      // Las actualizaciones espontáneas nunca interrumpen una sesión activa.
+      // El flujo manual espera este evento y hace una sola recarga controlada.
+      // Un cambio espontáneo nunca interrumpe la sesión activa.
       if (hadController) setAppUpdateState('pending');
       hadController = true;
     };
