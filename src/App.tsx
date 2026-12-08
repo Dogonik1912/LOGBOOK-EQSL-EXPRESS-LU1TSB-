@@ -644,7 +644,7 @@ function MainApp() {
     const saveSatelliteQso = (event: Event) => {
       const detail = (event as CustomEvent).detail || {};
       const callsign = String(detail.callsign || '').trim().toUpperCase();
-      const stationCallsign = String(getUserCallsign() || DEFAULT_CALLSIGN).trim().toUpperCase();
+      const stationCallsign = String(localStorage.getItem('user_callsign') || getUserCallsign() || DEFAULT_CALLSIGN).trim().toUpperCase();
       const validHamCall = (value: string) => /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:[/][A-Z0-9]{1,5})?$/.test(value);
       const frequencyMHz = Number(String(detail.frequencyMHz || '').replace(',', '.'));
       const mode = String(detail.mode || '').trim().toUpperCase();
@@ -671,7 +671,7 @@ function MainApp() {
         date: now.toISOString().slice(0, 10),
         time: now.toISOString().slice(11, 16),
         band,
-        frequency: frequencyMHz.toFixed(5).replace(/0+$/, '').replace(/\\.$/, ''),
+        frequency: frequencyMHz.toFixed(5).replace(/0+$/, '').replace(/\.$/, ''),
         mode,
         rstSent: '59',
         rstRcvd: '59',
