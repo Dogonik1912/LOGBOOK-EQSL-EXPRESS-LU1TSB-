@@ -76,6 +76,20 @@ async function resolveProfileKey(admin, callsign) {
   return String(account?.root_callsign || normalized).trim().toUpperCase();
 }
 
+async function listProfileLikes(admin, profileKey) {
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await admin.from('community_profile_likes')
+      .select('liker_callsign,created_at').eq('profile_callsign', profileKey)
+      .order('created_at', { ascending: true }).range(offset, offset + 999);
+    if (error) throw error;
+    const page = Array.isArray(data) ? data : [];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  return rows;
+}
+
 async function handleProfileLike(req, res) {
   try {
     const admin = config();
@@ -99,11 +113,7 @@ async function handleProfileLike(req, res) {
       liker_callsign: likerKey,
     }, { onConflict: 'profile_callsign,liker_callsign', ignoreDuplicates: true });
     if (insertError) throw insertError;
-    const { data: rows, error: listError } = await admin.from('community_profile_likes')
-      .select('liker_callsign,created_at').eq('profile_callsign', profileKey)
-      .order('created_at', { ascending: true }).limit(5000);
-    if (listError) throw listError;
-    const likes = Array.isArray(rows) ? rows : [];
+    const likes = await listProfileLikes(admin, profileKey);
     return json(res, 200, {
       ok: true,
       count: likes.length,
@@ -135,11 +145,8 @@ async function handlePublicProfile(req, res) {
     const aliases = identities.map(item => item.callsign);
     const typeByCall = new Map(identities.map(item => [item.callsign, item.identity_type]));
     const profileKey = await resolveProfileKey(admin, requested);
-    const { data: likeRows, error: likesError } = await admin.from('community_profile_likes')
-      .select('liker_callsign,created_at').eq('profile_callsign', profileKey)
-      .order('created_at', { ascending: true }).limit(5000);
-    if (likesError) throw likesError;
-    const likes = (Array.isArray(likeRows) ? likeRows : []).map(item => ({
+    const likeRows = await listProfileLikes(admin, profileKey);
+    const likes = likeRows.map(item => ({
       callsign: item.liker_callsign, createdAt: item.created_at,
     }));
     const viewerToken = clean(req.query?.token, 64);
