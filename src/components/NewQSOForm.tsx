@@ -101,7 +101,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
           time: now.time,
           band: parsed.band || '40m',
           frequency: parsed.frequency || '7.120',
-          mode: parsed.mode || 'SSB',
+          mode: String(parsed.mode || 'SSB').trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : (parsed.mode || 'SSB'),
         };
       } catch (e) {
         console.error('Error parsing last_qso', e);
