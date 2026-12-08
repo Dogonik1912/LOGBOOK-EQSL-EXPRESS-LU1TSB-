@@ -304,10 +304,28 @@ export function SatelliteCenter() {
     if (!open || selected === null) return;
     let active = true;
     setDetailLoading(true); setTransmitters([]);
+    setContactFrequency(''); setContactDownlink('');
+    setSaveStatus('Buscando frecuencias publicadas para este satélite…');
     fetch('/api/satellites?action=detail&norad=' + selected)
       .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'No se pudieron cargar frecuencias.'); return data; })
-      .then(data => { if (active) setTransmitters(Array.isArray(data.transmitters) ? data.transmitters : []); })
-      .catch(e => { if (active) setError(e instanceof Error ? e.message : 'Error de frecuencias.'); })
+      .then(data => {
+        if (!active) return;
+        const nextTransmitters: Tx[] = Array.isArray(data.transmitters) ? data.transmitters : [];
+        setTransmitters(nextTransmitters);
+        const preferred = nextTransmitters.find(tx => tx.alive !== false && (Number(tx.uplink_low) > 0 || Number(tx.downlink_low) > 0))
+          || nextTransmitters.find(tx => Number(tx.uplink_low) > 0 || Number(tx.downlink_low) > 0);
+        if (preferred) {
+          if (Number(preferred.uplink_low) > 0) setContactFrequency((Number(preferred.uplink_low) / 1_000_000).toFixed(5));
+          if (Number(preferred.downlink_low) > 0) setContactDownlink((Number(preferred.downlink_low) / 1_000_000).toFixed(5));
+          const rawMode = String(preferred.mode || '').toUpperCase();
+          const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31', 'APRS', 'SSTV', 'PACKET', 'AFSK', 'BPSK', 'GMSK'];
+          if (supported.includes(rawMode)) setContactMode(rawMode);
+          setSaveStatus('Frecuencias publicadas precargadas desde SatNOGS. Podés corregirlas manualmente o elegir otro transpondedor.');
+        } else {
+          setSaveStatus('No hay frecuencias publicadas para este satélite. Podés cargarlas manualmente.');
+        }
+      })
+      .catch(e => { if (active) { setError(e instanceof Error ? e.message : 'Error de frecuencias.'); setSaveStatus('No se pudieron obtener frecuencias. Podés cargarlas manualmente.'); } })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [open, selected]);
@@ -324,7 +342,7 @@ export function SatelliteCenter() {
     const rawMode = String(tx.mode || '').toUpperCase();
     const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31'];
     setContactMode(supported.includes(rawMode) ? rawMode : 'FM');
-    setSaveStatus('Transpondedor seleccionado. Completá el indicativo y guardá el QSO.');
+    setSaveStatus('Transpondedor seleccionado. Uplink y Downlink siguen siendo editables; completá el indicativo y guardá el QSO.');
   };
   const saveSatelliteQso = () => {
     if (!contactCallsign.trim() || !contactFrequency.trim() || !contactMode.trim()) {
@@ -460,11 +478,11 @@ export function SatelliteCenter() {
               <p className="mt-3 text-[10px] text-slate-500">Frecuencias: SatNOGS DB (CC BY-SA 4.0). La disponibilidad operativa puede cambiar; confirmar antes de transmitir.</p>
               <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/30 p-3">
                 <div className="mb-2 flex items-center gap-2"><Radio size={16} className="text-emerald-300"/><h3 className="font-black text-emerald-100">REGISTRAR QSO SATELITAL</h3></div>
-                <p className="mb-3 text-xs text-slate-300">Ingresá el indicativo del corresponsal. Si elegiste un transpondedor, la frecuencia y el modo ya estarán preparados. Un toque guarda el contacto directamente en tu Archivo de log.</p>
+                <p className="mb-3 text-xs text-slate-300">Ingresá el indicativo del corresponsal. La app precarga el primer transpondedor publicado cuando hay datos; podés elegir otro o editar manualmente Uplink y Downlink. Un toque guarda el contacto directamente en tu Archivo de log.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="text-[10px] font-bold text-slate-300">INDICATIVO DEL CORRESPONSAL<input value={contactCallsign} onChange={event => setContactCallsign(event.target.value.toUpperCase())} placeholder="Ej. LU2ABC" maxLength={16} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
-                  <label className="text-[10px] font-bold text-slate-300">FRECUENCIA DE TRANSMISIÓN (MHz)<input value={contactFrequency} onChange={event => setContactFrequency(event.target.value)} inputMode="decimal" placeholder="Ej. 145.90000" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
-                  <label className="text-[10px] font-bold text-slate-300">FRECUENCIA DOWNLINK (MHz)<input value={contactDownlink} onChange={event => setContactDownlink(event.target.value)} inputMode="decimal" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">UPLINK · FRECUENCIA DE SUBIDA (MHz)<input value={contactFrequency} onChange={event => setContactFrequency(event.target.value)} inputMode="decimal" placeholder="Ej. 145.90000" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">DOWNLINK · FRECUENCIA DE BAJADA (MHz)<input value={contactDownlink} onChange={event => setContactDownlink(event.target.value)} inputMode="decimal" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
                   <label className="text-[10px] font-bold text-slate-300">MODO<select value={contactMode} onChange={event => setContactMode(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white">{['FM','SSB','USB','LSB','CW','FT8','AM','RTTY','DIGITALVOICE','PSK31'].map(mode => <option key={mode} value={mode}>{mode}</option>)}</select></label>
                 </div>
                 <button type="button" onClick={saveSatelliteQso} disabled={!contactCallsign.trim() || !contactFrequency.trim()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><Radio size={17}/> GUARDAR QSO EN ARCHIVO DE LOG</button>
