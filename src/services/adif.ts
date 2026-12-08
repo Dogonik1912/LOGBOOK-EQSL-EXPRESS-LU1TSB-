@@ -112,7 +112,7 @@ export function parseAdifRecords(source: string): QSO[] {
     const knownFields = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','RST_SENT','RST_RCVD','EMAIL','NAME','COUNTRY','GRIDSQUARE','COMMENT','NOTES','STX_STRING','SRX_STRING','STATION_CALLSIGN','MY_CALLSIGN','OPERATOR','MY_CITY','MY_GRIDSQUARE','MY_CQ_ZONE','MY_ITU_ZONE','TX_PWR','APP_LOGBOOK_OPERATOR_NAME','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
     parsed.push({
       id: `adif-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
-      callsign: call, date, time, band, frequency: frequency || '',
+      callsign: call, date, time, adifTimeOn: rawTime, band, frequency: frequency || '',
       mode: modeInfo.mode, ...(modeInfo.submode ? { submode: modeInfo.submode } : {}),
       rstSent: fields.RST_SENT || '59', rstRcvd: fields.RST_RCVD || '59',
       email: fields.EMAIL || '', name: fields.NAME || '', country: fields.COUNTRY || '',
@@ -148,7 +148,8 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
   const band = String(qso.band || '').trim().toLowerCase();
   if (!isAdifBand(band)) throw new Error('La banda 11 metros/CB no forma parte de la enumeración de bandas de radioafición ADIF y no se puede exportar como banda amateur.');
   if (!/^\d{8}$/.test(String(qso.date || '').replace(/-/g,''))) throw new Error('Fecha QSO inválida.');
-  const time = String(qso.time || '').replace(/:/g,'');
+  const storedAdifTime = String(qso.adifTimeOn || '').trim();
+  const time = /^\\d{4}(?:\\d{2})?$/.test(storedAdifTime) ? storedAdifTime : String(qso.time || '').replace(/:/g,'');
   if (!/^\d{4}(?:\d{2})?$/.test(time)) throw new Error('Hora UTC inválida.');
   if (!String(qso.callsign || '').trim()) throw new Error('Falta el indicativo corresponsal.');
   const modeInfo = normalizeAdifModeSelection(qso.mode, qso.submode || '');
