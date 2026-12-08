@@ -1416,7 +1416,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
             >
               {HAM_MODES.map((m) => (
                 <option key={m} value={m}>
-                  {m}
+                  {adifModeOptionLabel(m)}
                 </option>
               ))}
             </select>
