@@ -662,23 +662,35 @@ function MainApp() {
         return;
       }
       const now = getUtcNow();
+      const qsoDate = String(detail.qsoDate || now.toISOString().slice(0, 10));
+      const qsoTime = String(detail.qsoTime || now.toISOString().slice(11, 16));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(qsoDate) || !/^\d{2}:\d{2}$/.test(qsoTime)) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { source: 'satellite', callsign, error: 'La fecha o la hora UTC no son válidas.' } }));
+        return;
+      }
       const satelliteName = String(detail.satelliteName || 'Satélite').trim();
-      const downlinkMHz = Number(detail.downlinkMHz);
+      const satelliteNorad = Number(detail.norad);
+      const downlinkMHz = Number(String(detail.downlinkMHz || '').replace(',', '.'));
       const qso: QSO = {
         id: 'lb-satellite-' + now.getTime() + '-' + Math.random().toString(36).slice(2, 8),
         callsign,
         stationCallsign,
-        date: now.toISOString().slice(0, 10),
-        time: now.toISOString().slice(11, 16),
+        date: qsoDate,
+        time: qsoTime,
         band,
         frequency: frequencyMHz.toFixed(5).replace(/0+$/, '').replace(/\.$/, ''),
         mode,
+        satelliteName,
+        satelliteNorad: Number.isFinite(satelliteNorad) ? satelliteNorad : undefined,
+        satelliteUplinkMHz: frequencyMHz,
+        satelliteDownlinkMHz: Number.isFinite(downlinkMHz) && downlinkMHz > 0 ? downlinkMHz : undefined,
         rstSent: '59',
         rstRcvd: '59',
         email: '',
         notes: [
           'QSO vía satélite: ' + satelliteName,
-          detail.norad ? 'NORAD ' + detail.norad : '',
+          Number.isFinite(satelliteNorad) && satelliteNorad > 0 ? 'NORAD ' + satelliteNorad : '',
+          'Uplink ' + frequencyMHz.toFixed(5) + ' MHz',
           Number.isFinite(downlinkMHz) && downlinkMHz > 0 ? 'Downlink ' + downlinkMHz.toFixed(5) + ' MHz' : '',
           String(detail.notes || '')
         ].filter(Boolean).join(' · '),
