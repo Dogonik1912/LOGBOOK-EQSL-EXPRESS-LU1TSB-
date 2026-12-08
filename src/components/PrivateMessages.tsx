@@ -419,6 +419,7 @@ export const PrivateMessages: React.FC = () => {
         return;
       }
       setIsOpen(true);
+      window.dispatchEvent(new CustomEvent('private-messages-layout', { detail: { open: true } }));
       setRecipientDraft(recipient);
       setActiveRecipient(recipient);
       setError('');

@@ -894,7 +894,7 @@ function MainApp() {
 
         <div className={`grid grid-cols-1 gap-2 mb-3 ${privateMessagesExpanded ? "" : "sm:grid-cols-2"}`}>
           <div className={privateMessagesExpanded ? "hidden" : "min-w-0"}><DeferredMount><EQSLMailbox /></DeferredMount></div>
-          <div className="min-w-0"><DeferredMount><PrivateMessages /></DeferredMount></div>
+          <div className="min-w-0"><PrivateMessages /></div>
         </div>
 
         <DeferredMount><LBComunica /></DeferredMount>
