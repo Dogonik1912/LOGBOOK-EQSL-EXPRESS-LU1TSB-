@@ -810,7 +810,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               type="file"
               accept=".adi,.adif,.txt"
               onChange={handleFileImport}
-              disabled={activeLog === 'cb'}
               className="hidden"
             />
           </label>
@@ -830,9 +829,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           <button
             type="button"
             onClick={handleExportADIF}
-            disabled={activeLog === 'cb' || exportQSOs.length === 0}
+            disabled={exportQSOs.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
-            title={activeLog === 'cb' ? '11 metros no forma parte de las bandas ADIF de radioafición' : 'Exportar a formato ADIF 3.1.8 estándar (.adi) compatible con QRZ'}
+            title="Exportar a formato ADIF 3.1.8 estándar (.adi) compatible con QRZ"
           >
             <Download className="w-3.5 h-3.5" />
             Exportar ADIF
