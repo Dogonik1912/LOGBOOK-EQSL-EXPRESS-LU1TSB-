@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarClock, Crosshair, MapPin, Radio, RefreshCw, Satellite, Share2 } from 'lucide-react';
+import { Activity, CalendarClock, Crosshair, MapPin, Radio, RefreshCw, Satellite, Share2, X } from 'lucide-react';
 import { json2satrec, propagate, gstime, eciToEcf, ecfToLookAngles, eciToGeodetic } from 'satellite.js';
 import { InfoHelpButton } from './InfoHelpButton';
 
@@ -238,11 +238,12 @@ export function SatelliteCenter() {
       </button>
     </div>
     {open && <div className="mt-3 overflow-hidden rounded-2xl border border-slate-700 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] p-3 text-white shadow-xl sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div><h2 className="text-xl font-black tracking-wide text-cyan-200">CENTRO DE OPERACIONES SATELITALES</h2><p className="text-xs text-slate-300">Seguimiento orbital · pasadas · transpondedores</p></div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => setShareOpen(v => !v)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/50 bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600"><Share2 size={16}/> COMPARTIR</button>
           <button type="button" onClick={() => void loadCatalog(true)} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/40 bg-slate-800 px-3 py-2 text-xs font-bold hover:bg-slate-700 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/> ACTUALIZAR</button>
+          <button type="button" aria-label="Cerrar SATELITAL" title="Cerrar SATELITAL" onClick={() => setOpen(false)} className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-300/50 bg-rose-950/70 text-rose-100 hover:bg-rose-800"><X size={19}/></button>
         </div>
       </div>
       {shareOpen && <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-slate-600 bg-slate-900 p-3">
@@ -349,7 +350,7 @@ export function SatelliteCenter() {
           </>}
         </section>
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-3 text-[10px] text-slate-400"><span>Predicción orbital calculada localmente · UTC: {new Date(now).toISOString().slice(11,19)}</span><span>Datos: CelesTrak + SatNOGS DB</span></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 pt-3"><div className="text-[10px] text-slate-400"><p>Predicción orbital calculada localmente · UTC: {new Date(now).toISOString().slice(11,19)}</p><p>Datos: CelesTrak + SatNOGS DB</p></div><button type="button" onClick={() => setOpen(false)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300/50 bg-rose-700 px-5 py-3 text-sm font-black text-white hover:bg-rose-600 sm:ml-auto sm:w-auto"><X size={17}/> CERRAR SATELITAL</button></div>
     </div>}
   </section>;
 }
