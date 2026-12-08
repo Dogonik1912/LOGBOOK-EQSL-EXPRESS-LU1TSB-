@@ -117,6 +117,14 @@ function freq(value?: number | null) { if (!value) return '—'; return value >=
 
 export function SatelliteCenter() {
   const [open, setOpen] = useState(() => localStorage.getItem('logbook_satellite_panel_open') === '1');
+  const [newBadgeVisible, setNewBadgeVisible] = useState(() => localStorage.getItem('logbook_satellite_seen_v1') !== '1');
+  const enterSatelliteSection = () => {
+    if (newBadgeVisible) {
+      try { localStorage.setItem('logbook_satellite_seen_v1', '1'); } catch { /* el aviso se oculta durante esta sesión */ }
+      setNewBadgeVisible(false);
+    }
+    setOpen(value => !value);
+  };
   const [items, setItems] = useState<OrbitalItem[]>(() => {
     try {
       const cached = localStorage.getItem('logbook_satellite_catalog_v1');
@@ -347,11 +355,22 @@ export function SatelliteCenter() {
     window.open(target, '_blank', 'noopener,noreferrer');
   };
 
+  useEffect(() => {
+    const styleId = 'logbook-satellite-new-badge-style';
+    if (document.getElementById(styleId)) return;
+    const style = document.createElement('style');
+    style.id = styleId;
+    style.textContent = '@keyframes satellite-new-flash { 0%, 49% { background-color: #dc2626; border-color: #fca5a5; } 50%, 100% { background-color: #15803d; border-color: #86efac; } }';
+    document.head.appendChild(style);
+    return () => { style.remove(); };
+  }, []);
+
   return <section className="lb-main-section-shell my-4">
     <div className="lb-main-section-row">
       <InfoHelpButton title="SATELITAL" summary="Centro integrado de seguimiento de satélites para radioaficionados: pasadas previstas, posición en el cielo y frecuencias publicadas. Los cálculos se realizan en el dispositivo con elementos orbitales recientes." steps={['Configurá tu ubicación autorizando el GPS o escribiendo tu Grid Locator Maidenhead.','Elegí un satélite del catálogo de radioaficionados y estaciones espaciales.','Consultá azimut, elevación, distancia y las próximas pasadas de las siguientes 24 horas.','Revisá las frecuencias y modos publicados por SatNOGS; verificá siempre la vigencia antes de transmitir.']} purpose="Planificar contactos por satélite, orientar la antena y consultar transpondedores y modos sin salir de LogBook. También permite ver en el globo las estaciones que están trabajando el mismo satélite en tiempo real, consultar sus indicativos y Grid Locators, ampliar sus ubicaciones y completar manualmente los locators que falten. Guardá el QSO satelital con un solo clic en nuestro Libro de Guardia y enviá la eQSL desde el Archivo de log por las vías habituales de LogBook." highlight="La predicción orbital no confirma que un transpondedor esté activo en ese instante. Las frecuencias dependen de los datos publicados por la comunidad." />
-      <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="lb-main-section-toggle min-w-0 flex-1 text-left">
+      <button type="button" aria-expanded={open} onClick={enterSatelliteSection} className="lb-main-section-toggle min-w-0 flex-1 text-left">
         <span className="lb-main-section-icon"><Satellite /></span><span className="lb-main-section-title">SATELITAL</span>
+        {newBadgeVisible && <span className="ml-2 inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-[10px] font-black tracking-wide text-white shadow-sm" style={{ animation: 'satellite-new-flash 900ms steps(1,end) infinite', backgroundColor: '#dc2626' }}>¡¡NUEVO!!</span>}
       </button>
     </div>
     {open && <div className="mt-3 overflow-hidden rounded-2xl border border-slate-700 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] p-3 text-white shadow-xl sm:p-5">
