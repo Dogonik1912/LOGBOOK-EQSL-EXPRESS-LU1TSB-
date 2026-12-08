@@ -63,6 +63,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const [exportPickerQso, setExportPickerQso] = useState<QSO | null>(null);
   const [deliveryEmail, setDeliveryEmail] = useState('');
   const [showMailFields, setShowMailFields] = useState(false);
+  const [showTqslGuide, setShowTqslGuide] = useState(false);
+  const [tqslGuideStep, setTqslGuideStep] = useState(0);
   const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); setShowMailFields(false); };
   const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post') => {
     if (!deliveryPickerQso) return;
@@ -1021,6 +1023,48 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               {activeLog === 'ham' && deliveryPickerQso.callsign && <a href={`https://www.qrz.com/db/${encodeURIComponent(deliveryPickerQso.callsign.trim().toUpperCase())}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200"><ExternalLink className="h-3.5 w-3.5" /> Abrir perfil en QRZ</a>}
               <button type="button" onClick={() => chooseDeliveryMethod('email')} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail.trim())} className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">SELECCIONAR MAIL</button>
             </div>}
+          </div>
+        </div>
+      )}
+      {showTqslGuide && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Asistente para solicitar certificado LoTW">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-cyan-400/50 bg-slate-950 p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="text-xs font-bold uppercase tracking-wider text-cyan-300">LogBook eQSL EXPRESS · LoTW</p><h3 className="mt-1 text-lg font-extrabold text-white">Asistente para tu certificado personal TQSL</h3><p className="mt-1 text-xs text-slate-400">Paso {tqslGuideStep + 1} de 4</p></div>
+              <button type="button" onClick={() => setShowTqslGuide(false)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar asistente">✕</button>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{width: ((tqslGuideStep + 1) * 25) + '%'}} /></div>
+            {tqslGuideStep === 0 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+              <h4 className="text-base font-bold text-white">1. Descargá el programa oficial TQSL</h4>
+              <p>La solicitud del certificado se inicia desde el programa gratuito TrustedQSL (TQSL), instalado en una computadora Windows, macOS o Linux. Este proceso no se puede completar únicamente desde el navegador del teléfono.</p>
+              <a href="https://www.arrl.org/tqsl-download" target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 py-3 font-bold text-white hover:bg-cyan-600">DESCARGAR TQSL DESDE ARRL <ExternalLink className="h-4 w-4" /></a>
+            </section>}
+            {tqslGuideStep === 1 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+              <h4 className="text-base font-bold text-white">2. Crear la solicitud de certificado</h4>
+              <ol className="list-decimal space-y-2 pl-5"><li>Abrí TQSL Certificates o el menú de certificados de TQSL.</li><li>Elegí <strong>Request New Callsign Certificate</strong> (solicitar nuevo certificado).</li><li>Ingresá tu indicativo, entidad DXCC, nombre legal, domicilio y correo electrónico.</li><li>Generá el archivo de solicitud TQ5 siguiendo las instrucciones del programa.</li></ol>
+              <p className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-3 text-amber-100">Importante: conservá el archivo y la instalación original. ARRL indica que la solicitud y su respuesta deben corresponderse; no generes solicitudes repetidas ni borres archivos mientras esperás.</p>
+              <a href="https://lotw.arrl.org/lotw-help/addcertreq/?lang=en" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-cyan-300 underline">Ver instrucciones oficiales de solicitud <ExternalLink className="h-3.5 w-3.5" /></a>
+            </section>}
+            {tqslGuideStep === 2 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+              <h4 className="text-base font-bold text-white">3. Verificar tu identidad ante ARRL</h4>
+              <p>Para el primer certificado de indicativos emitidos fuera de Estados Unidos, ARRL solicita:</p>
+              <ul className="list-disc space-y-1 pl-5"><li>Copia de tu autorización o licencia de radioaficionado.</li><li>Copia de otro documento oficial que muestre tu nombre y domicilio.</li></ul>
+              <p>Podés enviar esos documentos directamente a <a className="font-bold text-cyan-300 underline" href="mailto:LoTW-help@arrl.org">LoTW-help@arrl.org</a>, presentarlos ante un DXCC Card Checker participante o enviarlos por correo postal a ARRL. Podés ocultar números sensibles que no sean necesarios.</p>
+              <p className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-3 text-emerald-100"><strong>Privacidad:</strong> LogBook no solicita, recibe ni almacena estos documentos. Los datos personales y la documentación de identidad se entregan directamente a ARRL; nunca pasan por los servidores de LogBook.</p>
+              <a href="https://lotw.arrl.org/lotw-help/authentication/?lang=en" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-cyan-300 underline">Consultar requisitos oficiales de identidad <ExternalLink className="h-3.5 w-3.5" /></a>
+            </section>}
+            {tqslGuideStep === 3 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+              <h4 className="text-base font-bold text-white">4. Instalar y proteger tu certificado</h4>
+              <p>Una vez aprobada la solicitud, ARRL te enviará por correo las instrucciones y el archivo de respuesta TQ6. Cargalo en TQSL desde el mismo equipo en el que generaste la solicitud.</p>
+              <p>Después configurá tu Station Location (ubicación de estación) y realizá una copia de seguridad protegida del certificado. La clave privada debe permanecer bajo tu control y no debe compartirse con LogBook ni con terceros.</p>
+              <p className="rounded-lg border border-cyan-500/40 bg-cyan-950/30 p-3 text-cyan-100">La emisión y aprobación del certificado dependen exclusivamente de ARRL. Este asistente te guía en la solicitud; no emite certificados ni firma archivos por sí mismo. La integración técnica de firma desde LogBook se solicitará por separado a ARRL.</p>
+              <a href="https://lotw.arrl.org/lotw-help/getting-started/?lang=en" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-cyan-300 underline">Abrir guía oficial LoTW <ExternalLink className="h-3.5 w-3.5" /></a>
+            </section>}
+            <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-800 pt-4">
+              <button type="button" onClick={() => setTqslGuideStep((step) => Math.max(0, step - 1))} disabled={tqslGuideStep === 0} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-bold text-slate-200 disabled:opacity-30">Anterior</button>
+              {tqslGuideStep < 3 ? <button type="button" onClick={() => setTqslGuideStep((step) => Math.min(3, step + 1))} className="rounded-lg bg-cyan-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-cyan-500">Siguiente paso</button> : <button type="button" onClick={() => setShowTqslGuide(false)} className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-emerald-500">Finalizar</button>}
+            </div>
+            <p className="mt-3 text-center text-[11px] text-slate-500">Ayuda de terceros: ARRL / Logbook of The World. LogBook eQSL EXPRESS no interviene en la verificación.</p>
           </div>
         </div>
       )}
