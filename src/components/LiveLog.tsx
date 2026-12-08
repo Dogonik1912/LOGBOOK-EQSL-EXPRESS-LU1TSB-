@@ -91,6 +91,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const [selectedLLOTAId, setSelectedLLOTAId] = useState('');
   const selectedLLOTALog = llotaLogs.find(log => log.id === selectedLLOTAId);
   const [importCabrilloInputKey, setImportCabrilloInputKey] = useState(0);
+  const displayMode = (mode?: string) => String(mode || '').trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : (mode || '');
   const isCitizenBand = (q: QSO) => /^(11 metros|11m|27 ?mhz)$/i.test(String(q.band || '').trim()) || (() => { const f = Number(String(q.frequency || '').replace(',', '.')); return Number.isFinite(f) && f >= 26.965 && f <= 27.999; })();
   const hamQSOs = qsos.filter((q) => !q.llotaActivityId && !q.contestLogId && !q.contestLogName && !isCitizenBand(q));
   const cbQSOs = qsos.filter((q) => !q.llotaActivityId && !q.contestLogId && !q.contestLogName && isCitizenBand(q));
@@ -146,7 +147,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const term = searchTerm.trim().toLowerCase();
     return (!term || [q.callsign, getQsoContactName(q), q.date, q.time, q.band, q.frequency, q.mode, q.country, q.grid, ...Object.values(q.contestData || {})].some((v) => String(v || '').toLowerCase().includes(term))) &&
       (filterBand === 'ALL' || q.band === filterBand) &&
-      (filterMode === 'ALL' || (q.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : q.mode) === filterMode);
+      (filterMode === 'ALL' || displayMode(q.mode) === filterMode);
   });
   const selectedVisibleCount = visibleQSOs.filter((q) => selectedQsoIds.includes(q.id)).length;
   const toggleSelectAllVisible = () => {
@@ -306,7 +307,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       adif += `<TIME_ON:${qTime.length}>${qTime}`;
       adif += `<BAND:${q.band.length}>${q.band}`;
       adif += `<FREQ:${q.frequency.length}>${q.frequency}`;
-      adif += `<MODE:${q.mode.length}>${q.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : q.mode}`;
+      adif += `<MODE:${q.mode.length}>${displayMode(q.mode)}`;
       const rstSent = q.rstSent || '59';
       const rstRcvd = q.rstRcvd || '59';
       adif += `<RST_SENT:${rstSent.length}>${rstSent}`;
@@ -508,7 +509,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const escapeCell = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const hasLLOTA = exportQSOs.some((q) => Boolean(q.llotaReference));
     const columns = ['Indicativo', 'Nombre', 'Fecha UTC', 'Hora UTC', 'Banda', 'Frecuencia MHz', 'Modo', 'RST enviado', 'RST recibido', 'Progresivo enviado', 'Progresivo recibido', 'País', 'Grid', 'Notas', ...(hasLLOTA ? ['Tipo de actividad', 'Nombre del lugar', 'Referencia LLOTA'] : [])];
-    const rows = exportQSOs.map((q) => [q.callsign, getQsoContactName(q, selectedContestLog), q.date, q.time, q.band, q.frequency, q.mode, q.rstSent, q.rstRcvd, q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
+    const rows = exportQSOs.map((q) => [q.callsign, getQsoContactName(q, selectedContestLog), q.date, q.time, q.band, q.frequency, displayMode(q.mode), q.rstSent, q.rstRcvd, q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
     const html = '<html><head><meta charset="utf-8"></head><body><table><thead><tr>' + columns.map((c) => '<th>' + escapeCell(c) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((row) => '<tr>' + row.map((v) => '<td>' + escapeCell(v) + '</td>').join('') + '</tr>').join('') + '</tbody></table></body></html>';
     const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -529,7 +530,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       const raw = String(value ?? '');
       return '"' + raw.replace(/"/g, '""') + '"';
     };
-    const rows = exportQSOs.map((q) => [q.callsign, getQsoContactName(q, selectedContestLog), q.date, q.time, q.band, q.frequency, q.mode, q.rstSent || '59', q.rstRcvd || '59', q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
+    const rows = exportQSOs.map((q) => [q.callsign, getQsoContactName(q, selectedContestLog), q.date, q.time, q.band, q.frequency, displayMode(q.mode), q.rstSent || '59', q.rstRcvd || '59', q.exchangeSent, q.exchangeReceived, q.country, q.grid, q.notes, ...(hasLLOTA ? [q.llotaReference ? 'LLOTA' : '', q.llotaReferenceName || '', q.llotaReference || ''] : [])]);
     const csv = '\\ufeff' + [columns, ...rows].map((row) => row.map(cell).join(',')).join('\\r\\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -743,7 +744,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             className="px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-300 focus:border-amber-400 focus:outline-hidden"
           >
             <option value="ALL">Todos los modos</option>
-            {['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY'].map((m) => (
+            {['SSB', 'CW', 'FT8', 'FT4', 'AM', 'FM', 'RTTY', 'DIGITALVOICE'].map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
           </select>
@@ -876,7 +877,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                     {/* Modo */}
                     <td className="py-2.5 px-2 font-mono">
                       <span className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-200 text-[11px] font-semibold border border-slate-700">
-                        {q.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : q.mode}
+                        {displayMode(q.mode)}
                       </span>
                       {q.llotaReference && <div className="mt-1 text-[10px] font-mono font-semibold text-teal-300">LLOTA · {q.llotaReference}</div>}
                     </td>
