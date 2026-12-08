@@ -780,11 +780,43 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
 
   const handleSendEmail = async () => {
     if (!isQsoValidForEQSL()) return;
-    const targetEmail = String(qso.email || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) return;
+    let targetEmail = String(qso.email || '').trim();
 
-    // Reservar la ventana durante el gesto del usuario evita que el navegador
-    // bloquee el mailto después de las operaciones asíncronas.
+    // En el Libro de guardia el correo puede no haberse cargado al registrar
+    // el QSO. No dejar el botón sin respuesta: pedir el destinatario y validar.
+    if (origin === 'guardia' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      const enteredEmail = window.prompt('Ingresá el correo electrónico del corresponsal para preparar la eQSL:', targetEmail);
+      if (enteredEmail === null) return;
+      targetEmail = enteredEmail.trim();
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      window.alert('Ingresá una dirección de correo válida para enviar la eQSL.');
+      return;
+    }
+
+    // El recorrido del Libro de guardia abre el cliente de correo directamente
+    // desde esta pestaña después de generar el enlace; evita una pestaña about:blank
+    // que en algunos navegadores móviles queda detenida y parece bloquear el envío.
+    if (origin === 'guardia') {
+      trackEQSLActivity();
+      let receivedCardLink = '';
+      try {
+        receivedCardLink = await getReceivedCardUrl();
+      } catch (error) {
+        window.alert(error instanceof Error ? error.message : 'No se pudo crear el enlace corto. Intentá nuevamente.');
+        return;
+      }
+      const subject = encodeURIComponent(`eQSL de ${myCallsign}`);
+      const qsoDetails = `QSO: ${qso.callsign} · Fecha: ${qso.date} · Hora: ${qso.time} UTC · Banda: ${qso.band} · Frecuencia: ${qso.frequency} MHz · Modo: ${qso.mode} · RST: ${qso.rstSent || '59'}/${qso.rstRcvd || '59'}`;
+      const body = encodeURIComponent(
+        `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${qsoDetails}\n${getShareInvitation()[1]} ${receivedCardLink}`
+      );
+      requestChatInvitation('send');
+      window.location.href = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
+      return;
+    }
+
+    // Mantener sin cambios el recorrido de correo desde Archivo de log.
     const mailWindow = window.open('about:blank', '_blank');
     trackEQSLActivity();
     let receivedCardLink = '';
