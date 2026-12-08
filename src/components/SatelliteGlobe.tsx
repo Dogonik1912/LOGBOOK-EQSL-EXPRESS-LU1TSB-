@@ -171,6 +171,28 @@ export function SatelliteGlobe({ item, now, observer, currentGeo }: {
     }
   }, [ready, item, orbitEpoch]);
 
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const C = window.Cesium;
+    if (!ready || !viewer || !C) return;
+    if (!observer) {
+      if (observerEntityRef.current) viewer.entities.remove(observerEntityRef.current);
+      observerEntityRef.current = null;
+      return;
+    }
+    const position = C.Cartesian3.fromDegrees(observer.lon, observer.lat, 0);
+    if (observerEntityRef.current) {
+      observerEntityRef.current.position = position;
+    } else {
+      observerEntityRef.current = viewer.entities.add({
+        name: 'Estación del observador',
+        position,
+        point: { pixelSize: 12, color: C.Color.CYAN, outlineColor: C.Color.WHITE, outlineWidth: 2 },
+        label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
+      });
+    }
+  }, [ready, observer?.lat, observer?.lon]);
+
   const zoom = (factor: number) => {
     const viewer = viewerRef.current;
     if (!viewer) return;
