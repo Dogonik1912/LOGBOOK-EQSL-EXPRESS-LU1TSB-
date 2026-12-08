@@ -1911,6 +1911,7 @@ export const LBComunica: React.FC = () => {
           <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'unblock')} className="rounded px-2 py-1 text-left hover:bg-white/10">Desbloquear</button>
         </div>
       </details>}
+      </div>
       {participant.operatorName && <span className="pl-2 text-[9px] font-medium leading-tight opacity-80">{participant.operatorName}</span>}
     </div>
   );
