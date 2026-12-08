@@ -3,11 +3,13 @@ import { Activity, CalendarClock, Crosshair, MapPin, Radio, RefreshCw, Satellite
 import { json2satrec, propagate, gstime, eciToEcf, ecfToLookAngles, eciToGeodetic } from 'satellite.js';
 import { InfoHelpButton } from './InfoHelpButton';
 import { SatelliteGlobe } from './SatelliteGlobe';
+import { supabase } from '../services/supabaseClient';
 
 type OrbitalItem = { name: string; norad: number; omm: Record<string, any> };
 type Look = { azimuth: number; elevation: number; range: number };
 type Pass = { aos: number; tca: number; los: number; maxElevation: number };
 type Tx = { description?: string; alive?: boolean; downlink_low?: number | null; downlink_high?: number | null; uplink_low?: number | null; uplink_high?: number | null; mode?: string; baud?: number | null; status?: string };
+type SatelliteStation = { callsign: string; gridLocator: string; norad: number; identityToken?: string };
 
 function maidenheadToLatLon(locator: string): { lat: number; lon: number } | null {
   const value = locator.trim().toUpperCase();
@@ -104,6 +106,7 @@ export function SatelliteCenter() {
   const [items, setItems] = useState<OrbitalItem[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [transmitters, setTransmitters] = useState<Tx[]>([]);
+  const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
   const [grid, setGrid] = useState(() => (localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').toUpperCase());
   const [manualGrid, setManualGrid] = useState(grid);
   const [observer, setObserver] = useState<{ lat: number; lon: number; alt: number } | null>(null);
@@ -184,6 +187,71 @@ export function SatelliteCenter() {
       if (coords) setObserver({ ...coords, alt: 0 });
     }
   }, [open, observer, grid]);
+
+  // Presencia satelital: sólo se publica mientras SATELITAL está abierto y hay un satélite seleccionado.
+  // Se comparte el locator Maidenhead (no coordenadas GPS precisas) y sólo la identidad de radioaficionado.
+  useEffect(() => {
+    const client = supabase;
+    const callsign = String(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    const room = localStorage.getItem('community_chat_active_room') || 'ham';
+    if (!open || selected === null || !client || !callsign || room === '11m') {
+      setParticipatingStations([]);
+      return;
+    }
+    let active = true;
+    const identityToken = localStorage.getItem('community_chat_identity_token') || crypto.randomUUID();
+    const ownGrid = String(grid || localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').trim().toUpperCase();
+    const channel = client.channel('logbook-satellite-presence', { config: { presence: { key: identityToken } } });
+    const refreshStations = async () => {
+      if (!active) return;
+      const entries = Object.values(channel.presenceState() as Record<string, Array<{
+        callsign?: string; identityToken?: string; satelliteNorad?: number; gridLocator?: string; room?: string;
+      }>>).flat();
+      const current = entries.filter(entry =>
+        Number(entry.satelliteNorad) === selected &&
+        String(entry.room || 'ham') !== '11m' &&
+        String(entry.callsign || '').trim()
+      );
+      const unique = new Map<string, SatelliteStation>();
+      current.forEach(entry => {
+        const call = String(entry.callsign).trim().toUpperCase();
+        const token = String(entry.identityToken || '');
+        const key = call + ':' + token;
+        unique.set(key, { callsign: call, gridLocator: String(entry.gridLocator || '').trim().toUpperCase(), norad: selected, identityToken: token });
+      });
+      const rows = Array.from(unique.values());
+      const missing = Array.from(new Set(rows.filter(row => !row.gridLocator).map(row => row.callsign)));
+      if (missing.length) {
+        const { data } = await client.from('live_spot_grid_locators').select('callsign,grid_locator').in('callsign', missing);
+        const locators = new Map((data || []).map((row: any) => [String(row.callsign).toUpperCase(), String(row.grid_locator || '').toUpperCase()]));
+        rows.forEach(row => { if (!row.gridLocator) row.gridLocator = locators.get(row.callsign) || ''; });
+      }
+      if (active) setParticipatingStations(rows.filter(row => row.callsign !== callsign));
+    };
+    channel
+      .on('presence', { event: 'sync' }, () => { void refreshStations(); })
+      .on('presence', { event: 'join' }, () => { void refreshStations(); })
+      .on('presence', { event: 'leave' }, () => { void refreshStations(); })
+      .subscribe(async status => {
+        if (!active || status !== 'SUBSCRIBED') return;
+        try {
+          await channel.track({
+            callsign, identityToken, room: 'ham',
+            satelliteNorad: selected,
+            gridLocator: ownGrid,
+            updatedAt: new Date().toISOString()
+          });
+          await refreshStations();
+        } catch (presenceError) {
+          console.warn('[LogBook SATELITAL] No se pudo publicar presencia:', presenceError);
+        }
+      });
+    return () => {
+      active = false;
+      setParticipatingStations([]);
+      void client.removeChannel(channel).catch(error => console.warn('[LogBook SATELITAL] No se pudo cerrar presencia:', error));
+    };
+  }, [open, selected, grid]);
 
   useEffect(() => {
     if (!open || selected === null) return;
@@ -292,7 +360,7 @@ export function SatelliteCenter() {
                 {[['AZIMUT',currentLook.azimuth.toFixed(1)+'°'],['ELEVACIÓN',currentLook.elevation.toFixed(1)+'°'],['DISTANCIA',(currentLook.range).toFixed(0)+' km'],['VISIBILIDAD',currentLook.elevation > 0 ? 'SOBRE HORIZONTE' : 'BAJO HORIZONTE']].map(([label,value]) => <div key={label} className="rounded-lg bg-slate-800 p-3"><p className="text-[10px] font-bold text-slate-400">{label}</p><p className="mt-1 text-base font-black text-cyan-100">{value}</p></div>)}
               </div> : <p className="text-sm text-amber-200">No se pudo calcular la posición para este instante.</p> : <p className="text-sm text-amber-200">Configurá tu ubicación para calcular la posición y las pasadas.</p>}
             </div>
-            <SatelliteGlobe item={activeItem} now={now} observer={observer} currentGeo={currentGeo} />
+            <SatelliteGlobe item={activeItem} now={now} observer={observer} currentGeo={currentGeo} stations={participatingStations} />
             <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
               <div className="mb-3 flex items-center gap-2"><CalendarClock size={17} className="text-cyan-300"/><h3 className="font-black text-cyan-100">PRÓXIMAS PASADAS · 24 HORAS</h3></div>
               {!observer ? <p className="text-xs text-slate-400">Falta la ubicación del observador.</p> : passes.length ? <div className="space-y-2">{passes.map((pass,index) => <div key={pass.aos} className="grid gap-1 rounded-lg border border-slate-700 bg-slate-800/70 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
