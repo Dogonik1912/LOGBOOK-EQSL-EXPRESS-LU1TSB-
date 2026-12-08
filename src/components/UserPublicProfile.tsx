@@ -20,7 +20,7 @@ const EqslModeImage: React.FC<{ src: string; mode?: string; alt: string; classNa
   useEffect(() => {
     let active = true;
     setCorrectedSrc(src);
-    if (String(mode || '').trim().toUpperCase() !== 'VOI' || !src) return () => { active = false; };
+    if (String(mode || '').trim().toUpperCase() !== 'DIGITALVOICE' || !src) return () => { active = false; };
     const image = new Image();
     image.onload = () => {
       if (!active) return;
