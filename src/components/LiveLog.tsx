@@ -77,6 +77,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
 
   const [selectedQsoIds, setSelectedQsoIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768 ? 4 : 8);
+  useEffect(() => { const updatePageSize = () => setPageSize(window.innerWidth < 768 ? 4 : 8); window.addEventListener('resize', updatePageSize); return () => window.removeEventListener('resize', updatePageSize); }, []);
   const [activeLog, setActiveLog] = useState<'ham' | 'cb'>(() => is11MeterStationIdentifier(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '') ? 'cb' : 'ham');
   useEffect(() => {
     const onIdentityChanged = (event: Event) => {
@@ -506,6 +509,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   };
 
   // Filtrado de QSOs
+  useEffect(() => { setCurrentPage(1); }, [activeLog, filterBand, filterMode, searchTerm, selectedContestLogId, selectedLLOTAId]);
+
   const filteredQSOs = logQSOs.filter((q) => {
     const matchesSearch =
       String(q.callsign || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -519,6 +524,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
 
     return matchesSearch && matchesBand && matchesMode;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredQSOs.length / pageSize));
+  const paginatedQSOs = filteredQSOs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <div className={isExpanded ? "fixed inset-0 z-[70] m-0 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 bg-slate-950 shadow-2xl" : "mb-4 rounded-xl border border-slate-700 bg-slate-950 shadow-lg overflow-hidden"}>
@@ -620,58 +627,10 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               {contestLogsForActive.map((log) => <option key={log.id} value={log.id}>{log.name} · {log.finishedAt.slice(0, 10)} · {log.qsos?.length || 0} QSO</option>)}
             </select>
           </div>
-          {selectedLLOTALog && <span className="text-xs text-teal-300">Actividad LLOTA «{selectedLLOTALog.name} · {selectedLLOTALog.reference}» ({exportQSOs.length} QSO).</span>}
-          {selectedContestLog && !selectedLLOTALog && <span className="text-xs text-amber-300">Exportando el registro guardado «{selectedContestLog.name}» ({exportQSOs.length} QSO). Verifica las reglas oficiales del concurso antes de enviar el Cabrillo.</span>}
-          {!selectedContestLog && !selectedLLOTALog && <span className="text-xs text-slate-400">Exportación: registro completo por categoría.</span>}
-          {(selectedContestLog || selectedLLOTALog) && onDeleteArchivedLog && <button type="button" onClick={handleDeleteCurrentArchive} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20"><Trash2 className="h-3.5 w-3.5" /> Borrar log completo</button>}
-
-          <button type="button" onClick={handleExportExcel} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">Descargar Excel (.xls)</button>
-          <button type="button" onClick={handleExportCSV} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">Descargar CSV</button>
-
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 cursor-pointer">
-            <Upload className="w-3.5 h-3.5" /> Importar Cabrillo
-            <input key={importCabrilloInputKey} type="file" accept=".log,.cbr,.txt" onChange={handleCabrilloImport} className="hidden" />
-          </label>
-
-          {/* Importar ADIF */}
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer">
-            <Upload className="w-3.5 h-3.5" />
-            Importar ADIF
-            <input
-              type="file"
-              accept=".adi,.adif,.txt"
-              onChange={handleFileImport}
-              disabled={activeLog === 'cb'}
-              className="hidden"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={handleExportCabrillo}
-            disabled={exportQSOs.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
-            title="Exportar Cabrillo base; los intercambios y categorías específicos dependen del concurso"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Exportar Cabrillo
-          </button>
-
-          {/* Exportar ADIF */}
-          <button
-            type="button"
-            onClick={handleExportADIF}
-            disabled={activeLog === 'cb' || exportQSOs.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
-            title={activeLog === 'cb' ? '11 metros no forma parte de las bandas ADIF de radioafición' : 'Exportar a formato ADIF 3.1.8 estándar (.adi) compatible con QRZ'}
-          >
-            <Download className="w-3.5 h-3.5" />
-            Exportar ADIF
-          </button>
         </div>
       </div>
 
-      <p className="mb-3 rounded-lg border border-cyan-500/20 bg-cyan-950/20 px-3 py-2 text-[11px] leading-5 text-cyan-100"><strong>QRZ.com ↔ LOGBOOK:</strong> para enviar contactos a QRZ, exportá aquí el archivo ADIF y cargalo en QRZ Logbook → Import/Export Tools → Import from ADI File. Para traer contactos desde QRZ, exportá allí el archivo ADI (la exportación de QRZ requiere suscripción) y usá <strong>Importar ADIF</strong> aquí. La fecha y hora se intercambian en UTC; los duplicados se detectan al importar. <a href="https://docs.qrz.com/logbook/adif-import/" target="_blank" rel="noopener noreferrer" className="font-bold underline">Guía oficial de QRZ</a>.</p>\n\n      {/* Tabla Live Log */}
+      {/* Tabla Live Log */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 rounded-xl border border-slate-800 bg-slate-950 p-3">
         <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
           <input type="checkbox" checked={visibleQSOs.length > 0 && visibleQSOs.every((q) => selectedQsoIds.includes(q.id))} onChange={toggleSelectAllVisible} disabled={!visibleQSOs.length} className="h-4 w-4 accent-sky-500" />
@@ -703,7 +662,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                 </td>
               </tr>
             ) : (
-              filteredQSOs.map((q) => {
+              paginatedQSOs.map((q) => {
                 const isEditingEmail = editingEmailId === q.id;
 
                   return (
@@ -814,6 +773,71 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           </tbody>
         </table>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-x border-b border-slate-800 bg-slate-950 px-3 py-3 text-xs text-slate-300" aria-label="Paginación del archivo de log">
+        <span>Mostrando {filteredQSOs.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filteredQSOs.length)} de {filteredQSOs.length} QSO</span>
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={currentPage <= 1} className="rounded-lg border border-slate-700 px-2.5 py-1.5 font-bold disabled:opacity-35">‹ Anterior</button>
+          {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+            <button key={page} type="button" onClick={() => setCurrentPage(page)} aria-current={currentPage === page ? 'page' : undefined} className={`min-w-8 rounded-lg border px-2.5 py-1.5 font-bold ${currentPage === page ? 'border-amber-400 bg-amber-400 text-slate-950' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}>{page}</button>
+          ))}
+          <button type="button" onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))} disabled={currentPage >= totalPages} className="rounded-lg border border-slate-700 px-2.5 py-1.5 font-bold disabled:opacity-35">Siguiente ›</button>
+        </div>
+      </div>
+      <section className="mt-5 space-y-3 border-t border-slate-800 pt-4" aria-label="Herramientas de importación y exportación">
+        <h3 className="text-sm font-extrabold tracking-wide text-slate-200">ARCHIVOS Y HERRAMIENTAS DEL LOG</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedLLOTALog && <span className="text-xs text-teal-300">Actividad LLOTA «{selectedLLOTALog.name} · {selectedLLOTALog.reference}» ({exportQSOs.length} QSO).</span>}
+          {selectedContestLog && !selectedLLOTALog && <span className="text-xs text-amber-300">Exportando el registro guardado «{selectedContestLog.name}» ({exportQSOs.length} QSO). Verifica las reglas oficiales del concurso antes de enviar el Cabrillo.</span>}
+          {!selectedContestLog && !selectedLLOTALog && <span className="text-xs text-slate-400">Exportación: registro completo por categoría.</span>}
+          {(selectedContestLog || selectedLLOTALog) && onDeleteArchivedLog && <button type="button" onClick={handleDeleteCurrentArchive} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20"><Trash2 className="h-3.5 w-3.5" /> Borrar log completo</button>}
+
+          <button type="button" onClick={handleExportExcel} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">Descargar Excel (.xls)</button>
+          <button type="button" onClick={handleExportCSV} disabled={!exportQSOs.length} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700">Descargar CSV</button>
+
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" /> Importar Cabrillo
+            <input key={importCabrilloInputKey} type="file" accept=".log,.cbr,.txt" onChange={handleCabrilloImport} className="hidden" />
+          </label>
+
+          {/* Importar ADIF */}
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            Importar ADIF
+            <input
+              type="file"
+              accept=".adi,.adif,.txt"
+              onChange={handleFileImport}
+              disabled={activeLog === 'cb'}
+              className="hidden"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={handleExportCabrillo}
+            disabled={exportQSOs.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
+            title="Exportar Cabrillo base; los intercambios y categorías específicos dependen del concurso"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar Cabrillo
+          </button>
+
+          {/* Exportar ADIF */}
+          <button
+            type="button"
+            onClick={handleExportADIF}
+            disabled={activeLog === 'cb' || exportQSOs.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
+            title={activeLog === 'cb' ? '11 metros no forma parte de las bandas ADIF de radioafición' : 'Exportar a formato ADIF 3.1.8 estándar (.adi) compatible con QRZ'}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar ADIF
+          </button>
+
+        </div>
+        <p className="mb-3 rounded-lg border border-cyan-500/20 bg-cyan-950/20 px-3 py-2 text-[11px] leading-5 text-cyan-100"><strong>QRZ.com ↔ LOGBOOK:</strong> para enviar contactos a QRZ, exportá aquí el archivo ADIF y cargalo en QRZ Logbook → Import/Export Tools → Import from ADI File. Para traer contactos desde QRZ, exportá allí el archivo ADI (la exportación de QRZ requiere suscripción) y usá <strong>Importar ADIF</strong> aquí. La fecha y hora se intercambian en UTC; los duplicados se detectan al importar. <a href="https://docs.qrz.com/logbook/adif-import/" target="_blank" rel="noopener noreferrer" className="font-bold underline">Guía oficial de QRZ</a>.</p>\n\n
+      </section>
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2 border-t border-slate-800 pt-4" aria-label={`Contadores de ${activeLog === 'ham' ? 'radioafición' : '11 metros'}`}>
         <div className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-3">
           <div className="text-xs text-slate-400">QSO cargados</div>
