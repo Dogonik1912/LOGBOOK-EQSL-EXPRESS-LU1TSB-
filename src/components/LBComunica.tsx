@@ -1268,7 +1268,6 @@ export const LBComunica: React.FC = () => {
         return;
       }
       streamRef.current=stream;
-      startLocalTransmitMeter(stream);
       const sessionId=crypto.randomUUID();
       sessionRef.current=sessionId;
       const presence=channelRef.current.presenceState?.()||{};
@@ -1295,6 +1294,7 @@ export const LBComunica: React.FC = () => {
       }
       if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
       talkingRef.current=true;
+      startLocalTransmitMeter(stream);
       setRemainingSeconds(current=>current>0?current:30);
       setIsTalking(true);
       talkerStatesRef.current.set(activeCallsign,'Transmitiendo');
