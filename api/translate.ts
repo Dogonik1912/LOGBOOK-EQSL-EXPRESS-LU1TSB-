@@ -1,5 +1,5 @@
 const SUPPORTED_LANGUAGES = new Set([
-  'en', 'en-us', 'pt', 'pt-br', 'fr', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'zh', 'ja', 'ko',
+  'es', 'en', 'en-us', 'pt', 'pt-br', 'fr', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'zh', 'ja', 'ko',
   'ar', 'hi', 'tr', 'sv', 'no', 'da', 'fi', 'cs', 'el', 'ro', 'hu', 'id', 'th',
 ]);
 
