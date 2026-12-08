@@ -92,6 +92,7 @@ const languageForRecipient = (): Language => {
 export const ReceivedEQSLPage: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [card, setCard] = useState<SharedEQSL | null>(null);
+  const [correctedImageDataUrl, setCorrectedImageDataUrl] = useState<string | null>(null);
   const [shareId, setShareId] = useState<string | null>(null);
   const [alreadyViewed, setAlreadyViewed] = useState(false);
   const [downloadAttempted, setDownloadAttempted] = useState(false);
@@ -125,6 +126,7 @@ export const ReceivedEQSLPage: React.FC = () => {
           data = JSON.parse(raw) as SharedEQSL;
         }
         if (!data.from || !data.to || !data.date || !data.time) throw new Error('invalid');
+        if (String(data.mode || '').trim().toUpperCase() === 'VOI') data.mode = 'DIGITALVOICE';
         if (!active) return;
         setCard(data);
       } catch {
@@ -136,6 +138,35 @@ export const ReceivedEQSLPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setCorrectedImageDataUrl(null);
+    // Historical eQSL images may have VOI baked into their pixels. Correct only
+    // the mode cell in the existing five-column footer, preserving the sender's artwork.
+    if (card?.imageDataUrl && String(card.mode || '').trim().toUpperCase() === 'DIGITALVOICE') {
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth || 1200;
+        canvas.height = image.naturalHeight || 750;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const sx = canvas.width / 1200;
+        const sy = canvas.height / 750;
+        const footerHeight = 150;
+        const footerY = canvas.height - footerHeight * sy;
+        const colWidth = canvas.width / 5;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(3 * colWidth + 2 * sx, footerY + 82 * sy, colWidth - 4 * sx, 38 * sy);
+        ctx.fillStyle = '#111111';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold ${17 * sx}px monospace`;
+        ctx.fillText('DIGITALVOICE', 3.5 * colWidth, footerY + 101 * sy, colWidth - 12 * sx);
+        try { setCorrectedImageDataUrl(canvas.toDataURL('image/png')); } catch { /* Keep original if browser blocks canvas export. */ }
+      };
+      image.src = card.imageDataUrl;
+      return;
+    }
     // New links carry the exact rendered card. Only recreate legacy links without an image.
     if (!card || card.imageDataUrl || !canvasRef.current) return;
     const canvas = canvasRef.current;
@@ -171,6 +202,7 @@ export const ReceivedEQSLPage: React.FC = () => {
 
   const getImageDataUrl = () => {
     if (!card) return null;
+    if (correctedImageDataUrl) return correctedImageDataUrl;
     if (card.imageDataUrl) return card.imageDataUrl;
     if (!canvasRef.current) return null;
     try { return canvasRef.current.toDataURL('image/png'); } catch { return null; }
@@ -223,7 +255,7 @@ export const ReceivedEQSLPage: React.FC = () => {
       {!card?.isResponse && <p className="text-base sm:text-lg font-semibold text-slate-100 mb-4 text-center">{t.intro}</p>}
       {card && alreadyViewed && <p role="status" className="mb-4 rounded-lg border border-amber-400/50 bg-amber-950/60 p-3 text-center font-semibold text-amber-200">{card.isResponse ? 'Esta respuesta ya fue vista o enviada.' : 'Esta eQSL ya fue vista o descargada.'}</p>}
       {errorKey ? <p role="alert" className="rounded-lg bg-red-950 p-4 text-red-200">{t[errorKey]}</p> : card && <>
-        <div className="rounded-xl overflow-hidden border-2 border-amber-400/70 bg-slate-950 p-1 shadow-lg">{card.imageDataUrl ? <img src={card.imageDataUrl} alt={card.isResponse ? 'Tarjeta eQSL de respuesta' : t.title} className="block w-full h-auto" /> : <canvas ref={canvasRef} aria-label={t.title} className="block w-full h-auto" />}</div>
+        <div className="rounded-xl overflow-hidden border-2 border-amber-400/70 bg-slate-950 p-1 shadow-lg">{(correctedImageDataUrl || card.imageDataUrl) ? <img src={correctedImageDataUrl || card.imageDataUrl} alt={card.isResponse ? 'Tarjeta eQSL de respuesta' : t.title} className="block w-full h-auto" /> : <canvas ref={canvasRef} aria-label={t.title} className="block w-full h-auto" />}</div>
         {activityReferences.length > 0 && <div className="mt-3 rounded-xl border border-teal-500/50 bg-teal-950/40 p-3">
           <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-teal-200">Datos de actividad</p>
           <div className="space-y-2">{activityReferences.map((activity) => <div key={activity.label} className="space-y-0.5 text-sm font-semibold text-white">
