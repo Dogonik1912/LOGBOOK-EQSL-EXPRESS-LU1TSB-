@@ -487,6 +487,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
 
   // Importar ADIF con lectura por longitud de campo y soporte MODE + SUBMODE.
   const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (activeLog === 'cb') { window.alert('ADIF/QRZ se utiliza para el Libro de Radioafición. Cambiá a la pestaña Radioafición para importar ese archivo; los contactos de 11 metros permanecen separados.'); e.target.value = ''; return; }
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -641,6 +642,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               type="file"
               accept=".adi,.adif,.txt"
               onChange={handleFileImport}
+              disabled={activeLog === 'cb'}
               className="hidden"
             />
           </label>
@@ -660,9 +662,9 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           <button
             type="button"
             onClick={handleExportADIF}
-            disabled={exportQSOs.length === 0}
+            disabled={activeLog === 'cb' || exportQSOs.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
-            title="Exportar a formato ADIF estándar (.adi)"
+            title={activeLog === 'cb' ? '11 metros no forma parte de las bandas ADIF de radioafición' : 'Exportar a formato ADIF 3.1.8 estándar (.adi) compatible con QRZ'}
           >
             <Download className="w-3.5 h-3.5" />
             Exportar ADIF
@@ -670,7 +672,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         </div>
       </div>
 
-      {/* Tabla Live Log */}
+      <p className="mb-3 rounded-lg border border-cyan-500/20 bg-cyan-950/20 px-3 py-2 text-[11px] leading-5 text-cyan-100">**QRZ.com ↔ LOGBOOK:** para enviar contactos a QRZ, exportá aquí el archivo ADIF y cargalo en QRZ Logbook → Import/Export Tools → Import from ADI File. Para traer contactos desde QRZ, exportá allí el archivo ADI y usá **Importar ADIF** aquí. La fecha y hora se intercambian en UTC; los duplicados se detectan al importar. <a href="https://docs.qrz.com/logbook/adif-import/" target="_blank" rel="noopener noreferrer" className="font-bold underline">Guía oficial de QRZ</a>.</p>\n\n      {/* Tabla Live Log */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 rounded-xl border border-slate-800 bg-slate-950 p-3">
         <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
           <input type="checkbox" checked={visibleQSOs.length > 0 && visibleQSOs.every((q) => selectedQsoIds.includes(q.id))} onChange={toggleSelectAllVisible} disabled={!visibleQSOs.length} className="h-4 w-4 accent-sky-500" />
@@ -791,7 +793,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         <button type="button" onClick={() => openDeliveryPicker(q)} className="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-sky-600" title="Elegir la vía para compartir esta eQSL">
                           <Share2 className="h-3.5 w-3.5" /> SELECCIONAR MEDIO
                         </button>
-                        <button type="button" onClick={() => setExportPickerQso(q)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20" title="Exportar únicamente este QSO en ADIF y elegir plataforma"><Download className="h-3.5 w-3.5" /> EXPORTAR ADIF</button>
+                        {activeLog === 'ham' && <button type="button" onClick={() => setExportPickerQso(q)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20" title="Exportar únicamente este QSO en ADIF y elegir plataforma"><Download className="h-3.5 w-3.5" /> EXPORTAR ADIF</button>}
                         <button type="button" onClick={() => onOpenEQSL(q, q.eqslDeliveryMethod)} className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-950 hover:bg-amber-400" title="Elegir el diseño de eQSL y enviarlo por la vía seleccionada">
                           <FileText className="h-3.5 w-3.5" /> EMITIR eQSL
                         </button>
@@ -849,7 +851,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Exportar QSO a plataforma ADIF">
           <div className="w-full max-w-md rounded-2xl border border-emerald-500/40 bg-slate-900 p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {displayMode(exportPickerQso.mode)}</p></div>
+              <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {displayMode(exportPickerQso.mode, exportPickerQso.submode)}</p></div>
               <button type="button" onClick={() => setExportPickerQso(null)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar">✕</button>
             </div>
             <div className="grid grid-cols-1 gap-2">
