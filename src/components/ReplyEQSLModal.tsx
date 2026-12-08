@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { QSO, DEFAULT_CALLSIGN } from '../types';
+import { getUtcNow } from '../services/utcClock';
 import { getFirma, getUserCallsign } from '../services/qrzService';
 import { requestChatInvitation } from '../services/chatInvitation';
 import { resolveShareLanguage, getLocalizedEQSLNotification, type AppLanguage } from '../services/appLanguage';
@@ -558,9 +559,9 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
       return false;
     }
     const newQSO: QSO = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `${getUtcNow().getTime()}-${Math.random().toString(36).slice(2, 6)}`,
       callsign: normalizedCall,
-      ...(/11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(band)) ? { stationCallsign: localStorage.getItem('cb_station_callsign') || normalizedMyCall } : {}),
+      stationCallsign: /11\\s*metros|11m|27\\s*mhz|banda ciudadana|\\bcb\\b/i.test(String(band)) ? (localStorage.getItem('cb_station_callsign') || normalizedMyCall) : normalizedMyCall,
       date,
       time,
       band,
@@ -568,7 +569,11 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
       mode,
       rstSent: rstSent.trim() || '59',
       rstRcvd: rstRcvd.trim() || '59',
-      email: emailTo.trim(),
+      email: emailTo.trim() || initialData?.email || '',
+      whatsapp: initialData?.whatsapp || '',
+      whatsappRaw: initialData?.whatsapp || '',
+      whatsappUsername: initialData?.whatsappUsername || '',
+      telegram: initialData?.telegram || '',
       notes: `Respuesta recíproca a eQSL recibida de ${normalizedCall}`,
       qslSent: true,
       qslRcvd: true,

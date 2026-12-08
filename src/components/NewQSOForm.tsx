@@ -7,6 +7,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { QSO, HAM_BANDS, HAM_MODES } from '../types';
 import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences';
 import { supabase } from '../services/supabaseClient';
+import { getUtcNow } from '../services/utcClock';
 import { is11MeterStationIdentifier } from '../services/callsignCountry';
 import { 
   PlusCircle, 
@@ -66,7 +67,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     date: `${utc ? date.getUTCFullYear() : date.getFullYear()}-${String((utc ? date.getUTCMonth() : date.getMonth()) + 1).padStart(2, '0')}-${String(utc ? date.getUTCDate() : date.getDate()).padStart(2, '0')}`,
     time: `${String(utc ? date.getUTCHours() : date.getHours()).padStart(2, '0')}:${String(utc ? date.getUTCMinutes() : date.getMinutes()).padStart(2, '0')}`,
   });
-  const getNowUTC = () => formatDateTime(new Date(), true);
+  const getNowUTC = () => formatDateTime(getUtcNow(), true);
   const getNowLocal = () => formatDateTime(new Date(), false);
   const convertDateTime = (dateValue: string, timeValue: string, from: 'UTC' | 'LOCAL', to: 'UTC' | 'LOCAL') => {
     const [year, month, day] = dateValue.split('-').map(Number);
@@ -80,7 +81,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   // PRIORIDAD 5: Cargar último QSO desde localStorage ('last_qso')
   const getLastQSOData = () => {
     const stored = localStorage.getItem('last_qso');
-    const timeMode = localStorage.getItem('logbook_contest_time_mode') === 'LOCAL' ? 'LOCAL' : 'UTC';
+    const timeMode = 'UTC';
     const now = timeMode === 'LOCAL' ? getNowLocal() : getNowUTC();
     if (stored) {
       try {
@@ -127,18 +128,30 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     }, 350);
     return () => window.clearTimeout(revealTimer);
   }, [isExpanded, openFt8PanelAfterExpand]);
-  const [timeMode, setTimeMode] = useState<'UTC' | 'LOCAL'>(() => localStorage.getItem('logbook_contest_time_mode') === 'LOCAL' ? 'LOCAL' : 'UTC');
+  const [timeMode, setTimeMode] = useState<'UTC'>(() => 'UTC');
+  const dateTimeEditedRef = useRef(false);
+  useEffect(() => {
+    localStorage.setItem('logbook_contest_time_mode', 'UTC');
+    const refreshCurrentUtc = () => {
+      if (dateTimeEditedRef.current) return;
+      const current = getNowUTC();
+      setDate(current.date);
+      setTime(current.time);
+    };
+    refreshCurrentUtc();
+    const timer = window.setInterval(refreshCurrentUtc, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
-  const handleTimeModeChange = (nextMode: 'UTC' | 'LOCAL') => {
-    if (nextMode === timeMode) return;
-    const converted = convertDateTime(date, time, timeMode, nextMode);
-    setDate(converted.date);
-    setTime(converted.time);
-    setTimeMode(nextMode);
-    localStorage.setItem('logbook_contest_time_mode', nextMode);
-    setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, timeMode: nextMode } }));
-    if (contestMode) localStorage.setItem('logbook_contest_time_mode', nextMode);
+  const handleTimeModeChange = (_nextMode: 'UTC' | 'LOCAL') => {
+    const current = getNowUTC();
+    dateTimeEditedRef.current = false;
+    setDate(current.date);
+    setTime(current.time);
+    setTimeMode('UTC');
+    localStorage.setItem('logbook_contest_time_mode', 'UTC');
+    setContestConfig((state) => ({ ...state, qsoDefaults: { ...state.qsoDefaults, timeMode: 'UTC' } }));
   };
   // La banda seleccionada es temporal: cada nueva apertura comienza en 40 m,
   // aunque el último QSO guardado haya sido en 11 metros. Los datos del QSO
@@ -345,7 +358,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (!eligibleBands.length) { setValidationError('Seleccioná al menos una banda para el concurso.'); return; }
     const configuredBand = eligibleBands.includes(band) ? band : eligibleBands[0];
     const configuredFrequency = configuredBand === band ? frequency : (HAM_BANDS.find((item) => item.name === configuredBand)?.defaultFreq || frequency);
-    const configuredMode = mode, configuredTimeMode = timeMode;
+    const configuredMode = mode, configuredTimeMode = 'UTC' as const;
     if (contestConfig.operatorMode === 'MULTI') { const ops=contestConfig.operators.slice(0,contestConfig.operatorCount); const invalid=ops.find((o)=>!(configuredBand==='11 metros'?o.sd.trim():o.callsign.trim())); if(ops.length!==contestConfig.operatorCount || invalid){setValidationError('Completá la identificación correspondiente de cada operador multioperador.');return;} }
     const configuredStationType = configuredBand === '11 metros' ? '11m' : 'ham';
     const id = contestLogId || `contest-${Date.now()}`;
@@ -423,12 +436,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     setBand(restoredBand);
     setFrequency(restoredConfig.qsoDefaults.frequency);
     setMode(restoredConfig.qsoDefaults.mode);
-    if (restoredConfig.qsoDefaults.timeMode !== timeMode) {
-      const converted = convertDateTime(date, time, timeMode, restoredConfig.qsoDefaults.timeMode);
-      setDate(converted.date);
-      setTime(converted.time);
-      setTimeMode(restoredConfig.qsoDefaults.timeMode);
-    }
+    setTimeMode('UTC');
+    localStorage.setItem('logbook_contest_time_mode', 'UTC');
+    dateTimeEditedRef.current = false;
+    const currentUtc = getNowUTC();
+    setDate(currentUtc.date);
+    setTime(currentUtc.time);
     const lastArchivedQso = log.qsos?.[0];
     if (lastArchivedQso?.rstSent) setRstSent(lastArchivedQso.rstSent);
     if (lastArchivedQso?.rstRcvd) setRstRcvd(lastArchivedQso.rstRcvd);
@@ -685,7 +698,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   };
 
   const handleUpdateToCurrentUTC = () => {
-    const now = timeMode === 'UTC' ? getNowUTC() : getNowLocal();
+    const now = getNowUTC();
+    dateTimeEditedRef.current = false;
     setDate(now.date);
     setTime(now.time);
   };
@@ -962,7 +976,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       setRecipientRegistration(confirmedRegistration === null ? 'idle' : confirmedRegistration ? 'registered' : 'not_registered');
     }
 
-    const qsoUtc = timeMode === 'UTC' ? { date, time } : convertDateTime(date, time, 'LOCAL', 'UTC');
+    const qsoUtc = dateTimeEditedRef.current ? { date, time } : getNowUTC();
     const contestContactNameField = contestMode
       ? contestConfig.customFields.find((field) => /nombre/i.test(String(field.label || '')))
       : undefined;
@@ -1035,6 +1049,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     if (duplicateLLOTA && !allowDuplicate) return;
     // La tarjeta eQSL recibe el canal elegido por el usuario cuando corresponde.
     onAddQSO(newQSO, shouldOpenEQSL, true, allowDuplicate);
+    dateTimeEditedRef.current = false;
+    const nextUtc = getNowUTC();
+    setDate(nextUtc.date);
+    setTime(nextUtc.time);
     if (contestMode && contestConfig.progressive.enabled) {
       try {
         const counters = JSON.parse(localStorage.getItem('logbook_contest_progressive_counters') || '{}');
@@ -1140,7 +1158,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       </div>
       {isExpanded && <div className={"lb-qso-form-content " + (contestMode ? "p-2 sm:p-3 pt-0" : "p-5 sm:p-6 pt-0")}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="inline-flex shrink-0 items-center gap-3 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5"><label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200"><input type="checkbox" checked={timeMode==='LOCAL'} onChange={()=>handleTimeModeChange('LOCAL')} className="accent-amber-500"/> LOCAL</label><label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200"><input type="checkbox" checked={timeMode==='UTC'} onChange={()=>handleTimeModeChange('UTC')} className="accent-amber-500"/> UTC</label></div>
+        <div className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-emerald-500/40 bg-slate-950 px-2 py-1.5 text-[11px] font-bold text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"/> UTC EN TIEMPO REAL</div>
         <button
           type="button"
           onClick={handleUpdateToCurrentUTC}
@@ -1324,7 +1342,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               type="date"
               required
               value={date}
-              onChange={(e) => { setDate(e.target.value); setValidationError(''); }}
+              onChange={(e) => { dateTimeEditedRef.current = true; setDate(e.target.value); setValidationError(''); }}
               className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(date, validDateForDisplay)}`}
             />
           </div>
@@ -1337,7 +1355,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               type="time"
               required
               value={time}
-              onChange={(e) => { setTime(e.target.value); setValidationError(''); }}
+              onChange={(e) => { dateTimeEditedRef.current = true; setTime(e.target.value); setValidationError(''); }}
               className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(time, validTimeForDisplay)}`}
             />
           </div>
@@ -1597,17 +1615,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Datos de cada QSO</h4>
                     <p className="text-[10px] text-slate-400">Banda, frecuencia y modo se seleccionan en el Libro de Guardia al cargar cada QSO y quedan guardados en ese contacto.</p>
                     <h4 className="text-xs font-bold uppercase tracking-wide text-cyan-300">Hora y progresivo</h4>
-                    <div className="flex items-center gap-4">
-                      <span className="text-[11px] text-slate-400">Hora del log:</span>
-                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                        <input type="checkbox" checked={timeMode === 'LOCAL'} onChange={(e) => handleTimeModeChange(e.target.checked ? 'LOCAL' : 'UTC')} />
-                        LOCAL
-                      </label>
-                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                        <input type="checkbox" checked={timeMode === 'UTC'} onChange={(e) => handleTimeModeChange(e.target.checked ? 'UTC' : 'LOCAL')} />
-                        UTC
-                      </label>
-                    </div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"/> Hora del log: UTC universal sincronizada</div>
                     <label className="flex items-center gap-2 text-xs text-slate-300">
                       <input type="checkbox" checked={contestConfig.progressive.enabled} onChange={(e) => setContestConfig((current) => ({ ...current, progressive: { ...current.progressive, enabled: e.target.checked } }))} />
                       Generar progresivo enviado automáticamente

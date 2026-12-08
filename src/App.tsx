@@ -13,6 +13,7 @@ import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
 import { persistProfileContacts } from './services/profileContacts';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
+import { getUtcNow } from './services/utcClock';
 import { InitialSdValidation } from './components/InitialSdValidation';
 import { UserPublicProfile, openUserProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
@@ -575,6 +576,15 @@ function MainApp() {
     // Evitar duplicados al guardar una respuesta eQSL de un QSO que ya estaba cargado.
     const makeQsoKey = (item: QSO) => [
       String(item.callsign || '').trim().toUpperCase(),
+      String(item.stationCallsign || '').trim().toUpperCase(),
+      item.date,
+      item.time,
+      String(item.band || '').trim().toUpperCase(),
+      String(item.frequency || '').trim().replace(',', '.'),
+      String(item.mode || '').trim().toUpperCase(),
+    ].join('|');
+    const makeQsoBaseKey = (item: QSO) => [
+      String(item.callsign || '').trim().toUpperCase(),
       item.date,
       item.time,
       String(item.band || '').trim().toUpperCase(),
@@ -583,7 +593,7 @@ function MainApp() {
     ].join('|');
     const key = makeQsoKey(qso);
     const existing = qsos.find((item) => {
-      if (makeQsoKey(item) !== key) return false;
+      if (makeQsoKey(item) !== key && !(!item.stationCallsign && makeQsoBaseKey(item) === makeQsoBaseKey(qso))) return false;
       if (qso.contestLogId) return item.contestLogId === qso.contestLogId && !item.llotaActivityId;
       if (qso.contestLogName) return !item.contestLogId && !item.llotaActivityId && item.contestLogName === qso.contestLogName;
       return !item.contestLogId && !item.contestLogName && !item.llotaActivityId;
@@ -634,7 +644,7 @@ function MainApp() {
         window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign, error: 'No se encontró un indicativo propio válido para guardar el QSO.' } }));
         return;
       }
-      const now = new Date();
+      const now = getUtcNow();
       const qso: QSO = {
         id: 'lb-room-' + now.getTime() + '-' + Math.random().toString(36).slice(2, 8),
         callsign,

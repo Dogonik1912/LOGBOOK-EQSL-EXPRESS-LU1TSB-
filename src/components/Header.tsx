@@ -11,6 +11,7 @@ import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { LanguageSelector } from './LanguageSelector';
 import { countryForCallsign, flagForCallsign } from '../services/callsignCountry';
 import { openUserProfile } from './UserPublicProfile';
+import { getUtcNow, syncUtcClock } from '../services/utcClock';
 
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
 type OnlineIdentity = { callsign: string; room: 'ham' | '11m' };
@@ -202,10 +203,10 @@ export const Header: React.FC<HeaderProps> = ({
       window.removeEventListener('deviceorientationabsolute', compassHandlerRef.current as EventListener);
     }
   }, []);
-  const [utcClock, setUtcClock] = useState(() => new Date().toISOString().slice(11, 16));
+  const [utcClock, setUtcClock] = useState(() => getUtcNow().toISOString().slice(11, 19));
   const formatLocalDate = () => {
-    const now = new Date();
-    return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    const now = getUtcNow();
+    return `${String(now.getUTCDate()).padStart(2, '0')}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${now.getUTCFullYear()}`;
   };
   const [localDate, setLocalDate] = useState(() => formatLocalDate());
   const [localWeather, setLocalWeather] = useState<{ temperature: number; humidity: number } | null>(null);
@@ -328,14 +329,30 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, []);
   useEffect(() => {
+    let disposed = false;
     const updateClocks = () => {
-      const now = new Date();
-      setUtcClock(now.toISOString().slice(11, 16));
+      const now = getUtcNow();
+      setUtcClock(now.toISOString().slice(11, 19));
       setLocalDate(formatLocalDate());
     };
+    const synchronize = async () => {
+      await syncUtcClock();
+      if (!disposed) updateClocks();
+    };
+    void synchronize();
     updateClocks();
     const timer = window.setInterval(updateClocks, 1000);
-    return () => window.clearInterval(timer);
+    const syncTimer = window.setInterval(() => { void synchronize(); }, 60000);
+    const onResume = () => { if (!document.hidden) void synchronize(); };
+    window.addEventListener('online', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.clearInterval(syncTimer);
+      window.removeEventListener('online', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
   }, []);
   const [isInstalled, setIsInstalled] = useState(false);
   const [showInstallHint, setShowInstallHint] = useState(false);
