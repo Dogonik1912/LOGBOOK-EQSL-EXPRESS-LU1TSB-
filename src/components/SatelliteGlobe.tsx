@@ -87,8 +87,23 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
   const [failed, setFailed] = useState(false);
-  const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
-  const initializedMapStyleRef = useRef<MapStyle>('satellite');
+  const [mapStyle, setMapStyle] = useState<MapStyle>(() => {
+    try {
+      const saved = localStorage.getItem('logbook_satellite_globe_map_style');
+      return saved === 'relief' || saved === 'streets' || saved === 'satellite' ? saved : 'satellite';
+    } catch {
+      return 'satellite';
+    }
+  });
+  const initializedMapStyleRef = useRef<MapStyle>(mapStyle);
+  const chooseMapStyle = (style: MapStyle) => {
+    setMapStyle(style);
+    try {
+      localStorage.setItem('logbook_satellite_globe_map_style', style);
+    } catch {
+      // La vista sigue funcionando aunque el navegador no permita guardar preferencias.
+    }
+  };
   const orbitEpoch = Math.floor(now / 60_000) * 60_000;
 
   useEffect(() => {
@@ -98,7 +113,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     loadCesium().then(C => {
       if (cancelled || !hostRef.current) return;
       viewer = new C.Viewer(hostRef.current, {
-        imageryProvider: new C.UrlTemplateImageryProvider({ url: MAP_STYLES.satellite.url, maximumLevel: 19, credit: new C.Credit(MAP_STYLES.satellite.credit, true) }),
+        imageryProvider: new C.UrlTemplateImageryProvider({ url: MAP_STYLES[mapStyle].url, maximumLevel: 19, credit: new C.Credit(MAP_STYLES[mapStyle].credit, true) }),
         terrainProvider: new C.EllipsoidTerrainProvider(),
         animation: false,
         timeline: false,
@@ -339,7 +354,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     <div className="relative overflow-hidden rounded-xl border border-slate-700 bg-[#020817]">
       <div ref={hostRef} className="h-[420px] w-full sm:h-[620px]" aria-label={'Globo terrestre tridimensional con la trayectoria orbital de ' + item.name}/>
       <div className="absolute left-3 top-3 flex max-w-[calc(100%-5.5rem)] flex-wrap gap-1 rounded-xl border border-white/15 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur">
-        {(['satellite', 'relief', 'streets'] as MapStyle[]).map(style => <button key={style} type="button" onClick={() => setMapStyle(style)} aria-pressed={mapStyle === style} className={'rounded-lg px-2.5 py-2 text-[9px] font-black tracking-wide transition sm:text-[10px] ' + (mapStyle === style ? 'bg-cyan-300 text-slate-950 shadow' : 'text-slate-200 hover:bg-white/15')}>{MAP_STYLES[style].label}</button>)}
+        {(['satellite', 'relief', 'streets'] as MapStyle[]).map(style => <button key={style} type="button" onClick={() => chooseMapStyle(style)} aria-pressed={mapStyle === style} className={'rounded-lg px-2.5 py-2 text-[9px] font-black tracking-wide transition sm:text-[10px] ' + (mapStyle === style ? 'bg-cyan-300 text-slate-950 shadow' : 'text-slate-200 hover:bg-white/15')}>{MAP_STYLES[style].label}</button>)}
       </div>
       <div className="absolute right-3 top-3 flex flex-col gap-1.5">
         <button type="button" onClick={() => zoom(0.55)} aria-label="Acercar globo" className="h-9 w-9 rounded-lg border border-white/25 bg-slate-950/85 text-lg font-black text-white shadow-lg hover:bg-cyan-800">+</button>
