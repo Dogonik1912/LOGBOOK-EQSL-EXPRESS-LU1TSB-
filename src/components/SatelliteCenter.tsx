@@ -103,7 +103,13 @@ function freq(value?: number | null) { if (!value) return '—'; return value >=
 
 export function SatelliteCenter() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<OrbitalItem[]>([]);
+  const [items, setItems] = useState<OrbitalItem[]>(() => {
+    try {
+      const cached = localStorage.getItem('logbook_satellite_catalog_v1');
+      const parsed = cached ? JSON.parse(cached) : null;
+      return Array.isArray(parsed?.satellites) ? parsed.satellites : [];
+    } catch { return []; }
+  });
   const [selected, setSelected] = useState<number | null>(null);
   const [transmitters, setTransmitters] = useState<Tx[]>([]);
   const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
@@ -131,13 +137,23 @@ export function SatelliteCenter() {
       const response = await fetch('/api/satellites?action=list' + (force ? '&refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo cargar el catálogo.');
-      setItems(Array.isArray(data.satellites) ? data.satellites : []);
-      setUpdatedAt(data.fetchedAt || new Date().toISOString());
+      const nextItems = Array.isArray(data.satellites) ? data.satellites : [];
+      setItems(nextItems);
+      const fetchedAt = data.fetchedAt || new Date().toISOString();
+      setUpdatedAt(fetchedAt);
+      try {
+        localStorage.setItem('logbook_satellite_catalog_v1', JSON.stringify({
+          satellites: nextItems,
+          fetchedAt
+        }));
+      } catch { /* la lista en memoria sigue disponible si el almacenamiento está lleno */ }
     } catch (e) { setError(e instanceof Error ? e.message : 'Error al cargar satélites.'); }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { if (open && !items.length) void loadCatalog(); }, [open, items.length, loadCatalog]);
+  // Precarga el catálogo al montar SATELITAL, sin esperar a que el usuario abra el panel.
+  // Si existe caché local, la lista ya está visible mientras se actualiza en segundo plano.
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
   useEffect(() => { if (!open) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [open]);
   useEffect(() => {
     const onSaved = (event: Event) => {
@@ -346,11 +362,11 @@ export function SatelliteCenter() {
           <div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-black text-cyan-100">CATÁLOGO DE SATÉLITES</h3><span className="text-[10px] text-slate-400">{items.length} objetos</span></div>
           <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre o NORAD…" className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"/>
           <div className="max-h-[390px] space-y-1 overflow-y-auto pr-1">
-            {loading && <p className="p-3 text-sm text-slate-300">Actualizando elementos orbitales…</p>}
-            {!loading && visibleItems.map(item => <button key={item.norad} type="button" onClick={() => setSelected(item.norad)} className={'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ' + (selected === item.norad ? 'border-cyan-300 bg-cyan-950 text-cyan-100' : 'border-transparent bg-slate-800/70 text-slate-200 hover:border-slate-600 hover:bg-slate-800')}>
+            {loading && <p className="px-2 py-1 text-[10px] text-cyan-200">{items.length ? 'Actualizando catálogo en segundo plano…' : 'Cargando catálogo por primera vez…'}</p>}
+            {visibleItems.map(item => <button key={item.norad} type="button" onClick={() => setSelected(item.norad)} className={'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ' + (selected === item.norad ? 'border-cyan-300 bg-cyan-950 text-cyan-100' : 'border-transparent bg-slate-800/70 text-slate-200 hover:border-slate-600 hover:bg-slate-800')}>
               <span className="min-w-0 truncate font-semibold">{item.name}</span><span className="shrink-0 font-mono text-slate-400">#{item.norad}</span>
             </button>)}
-            {!loading && !visibleItems.length && <p className="p-3 text-xs text-slate-400">No hay coincidencias en el catálogo cargado.</p>}
+            {!visibleItems.length && <p className="p-3 text-xs text-slate-400">{loading ? 'Preparando catálogo…' : 'No hay coincidencias en el catálogo cargado.'}</p>}
           </div>
           <p className="mt-3 text-[10px] text-slate-400">Elementos orbitales: CelesTrak · consulta pública almacenada en caché. {updatedAt ? 'Actualizado: ' + new Date(updatedAt).toLocaleString() : ''}</p>
         </section>
