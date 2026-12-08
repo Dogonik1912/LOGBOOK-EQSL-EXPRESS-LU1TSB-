@@ -1,0 +1,212 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { json2satrec, propagate, gstime, eciToGeodetic } from 'satellite.js';
+
+type OrbitalItem = { name: string; norad: number; omm: Record<string, any> };
+type Geo = { lat: number; lon: number; altitude: number };
+type Observer = { lat: number; lon: number; alt: number } | null;
+
+declare global {
+  interface Window {
+    Cesium?: any;
+    CESIUM_BASE_URL?: string;
+    __logbookCesiumPromise?: Promise<any>;
+  }
+}
+
+function loadCesium(): Promise<any> {
+  if (window.Cesium) return Promise.resolve(window.Cesium);
+  if (window.__logbookCesiumPromise) return window.__logbookCesiumPromise;
+  window.CESIUM_BASE_URL = 'https://cdn.jsdelivr.net/npm/cesium/Build/Cesium/';
+  if (!document.querySelector('link[data-logbook-cesium]')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://cdn.jsdelivr.net/npm/cesium/Build/Cesium/Widgets/widgets.css';
+    link.dataset.logbookCesium = '1';
+    document.head.appendChild(link);
+  }
+  window.__logbookCesiumPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-logbook-cesium]');
+    const finish = () => window.Cesium ? resolve(window.Cesium) : reject(new Error('CesiumJS no pudo inicializarse.'));
+    if (existing) {
+      existing.addEventListener('load', finish, { once: true });
+      existing.addEventListener('error', () => reject(new Error('No se pudo descargar el motor 3D.')), { once: true });
+      if (window.Cesium) finish();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/cesium/Build/Cesium/Cesium.js';
+    script.async = true;
+    script.dataset.logbookCesium = '1';
+    script.onload = finish;
+    script.onerror = () => reject(new Error('No se pudo descargar CesiumJS. Revisá la conexión a Internet.'));
+    document.head.appendChild(script);
+  });
+  return window.__logbookCesiumPromise;
+}
+
+function orbitPositions(C: any, item: OrbitalItem, epoch: number) {
+  const record = json2satrec(item.omm as any);
+  const positions: any[] = [];
+  for (let offset = 0; offset <= 100 * 60_000; offset += 60_000) {
+    const date = new Date(epoch + offset);
+    const result = propagate(record, date);
+    if (!result?.position) continue;
+    const geo = eciToGeodetic(result.position, gstime(date));
+    positions.push(C.Cartesian3.fromDegrees(
+      geo.longitude * 180 / Math.PI,
+      geo.latitude * 180 / Math.PI,
+      Math.max(0, geo.height) * 1000
+    ));
+  }
+  return positions;
+}
+
+export function SatelliteGlobe({ item, now, observer, currentGeo }: {
+  item: OrbitalItem;
+  now: number;
+  observer: Observer;
+  currentGeo: Geo | null;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const viewerRef = useRef<any>(null);
+  const satelliteEntityRef = useRef<any>(null);
+  const trackEntityRef = useRef<any>(null);
+  const observerEntityRef = useRef<any>(null);
+  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
+  const [failed, setFailed] = useState(false);
+  const orbitEpoch = Math.floor(now / 60_000) * 60_000;
+
+  useEffect(() => {
+    let cancelled = false;
+    let viewer: any = null;
+    setStatus('Cargando motor geoespacial 3D…');
+    loadCesium().then(C => {
+      if (cancelled || !hostRef.current) return;
+      viewer = new C.Viewer(hostRef.current, {
+        imageryProvider: new C.UrlTemplateImageryProvider({
+          url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          credit: new C.Credit('Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community', true)
+        }),
+        terrainProvider: new C.EllipsoidTerrainProvider(),
+        animation: false,
+        timeline: false,
+        baseLayerPicker: false,
+        geocoder: false,
+        homeButton: false,
+        sceneModePicker: false,
+        navigationHelpButton: false,
+        fullscreenButton: false,
+        infoBox: false,
+        selectionIndicator: false,
+        scene3DOnly: true,
+        shouldAnimate: true,
+        requestRenderMode: false
+      });
+      viewerRef.current = viewer;
+      viewer.scene.globe.enableLighting = true;
+      viewer.scene.globe.showGroundAtmosphere = true;
+      viewer.scene.skyAtmosphere.show = true;
+      viewer.scene.fog.enabled = true;
+      viewer.scene.backgroundColor = C.Color.fromCssColorString('#020817');
+      viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
+      viewer.scene.screenSpaceCameraController.minimumZoomDistance = 1_000;
+      viewer.scene.screenSpaceCameraController.maximumZoomDistance = 45_000_000;
+      viewer.camera.setView({
+        destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 20_500_000),
+        orientation: { heading: 0, pitch: -C.Math.PI_OVER_TWO, roll: 0 }
+      });
+      satelliteEntityRef.current = viewer.entities.add({
+        name: item.name,
+        position: C.Cartesian3.fromDegrees(0, 0, 0),
+        point: { pixelSize: 15, color: C.Color.fromCssColorString('#42f5c5'), outlineColor: C.Color.WHITE, outlineWidth: 2, scaleByDistance: new C.NearFarScalar(1e6, 1.4, 2e7, 0.8) },
+        label: { text: item.name, font: 'bold 13px sans-serif', fillColor: C.Color.WHITE, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -25), scaleByDistance: new C.NearFarScalar(1e6, 1, 2e7, 0.55) }
+      });
+      trackEntityRef.current = viewer.entities.add({
+        name: 'Trayectoria orbital prevista',
+        polyline: { positions: [], width: 5, material: new C.PolylineGlowMaterialProperty({ glowPower: 0.22, color: C.Color.fromCssColorString('#ffd43b') }), arcType: C.ArcType.NONE }
+      });
+      if (observer) {
+        observerEntityRef.current = viewer.entities.add({
+          name: 'Estación del observador',
+          position: C.Cartesian3.fromDegrees(observer.lon, observer.lat, 0),
+          point: { pixelSize: 12, color: C.Color.CYAN, outlineColor: C.Color.WHITE, outlineWidth: 2 },
+          label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
+        });
+      }
+      setFailed(false);
+      setStatus('Globo 3D activo · cargando detalle de imagen según el zoom…');
+      setReady(true);
+    }).catch(error => {
+      if (!cancelled) { setFailed(true); setStatus(error instanceof Error ? error.message : 'No se pudo iniciar el globo 3D.'); }
+    });
+    return () => {
+      cancelled = true;
+      setReady(false);
+      if (viewer && !viewer.isDestroyed()) viewer.destroy();
+      viewerRef.current = null;
+      satelliteEntityRef.current = null;
+      trackEntityRef.current = null;
+      observerEntityRef.current = null;
+    };
+  }, [item.norad]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const C = window.Cesium;
+    if (!ready || !viewer || !C || !currentGeo) return;
+    satelliteEntityRef.current.position = C.Cartesian3.fromDegrees(currentGeo.lon, currentGeo.lat, currentGeo.altitude * 1000);
+  }, [ready, currentGeo?.lat, currentGeo?.lon, currentGeo?.altitude]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const C = window.Cesium;
+    if (!ready || !viewer || !C) return;
+    try {
+      const positions = orbitPositions(C, item, orbitEpoch);
+      trackEntityRef.current.polyline.positions = positions;
+      setStatus('Seguimiento orbital SGP4 · imágenes Esri World Imagery · ' + positions.length + ' puntos de trayectoria');
+    } catch {
+      setStatus('Globo 3D activo · esperando elementos orbitales válidos.');
+    }
+  }, [ready, item, orbitEpoch]);
+
+  const zoom = (factor: number) => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    if (factor < 1) viewer.camera.zoomIn(viewer.camera.positionCartographic.height * (1 - factor));
+    else viewer.camera.zoomOut(viewer.camera.positionCartographic.height * (factor - 1));
+  };
+  const recenter = () => {
+    const viewer = viewerRef.current;
+    const C = window.Cesium;
+    if (!viewer || !C) return;
+    viewer.camera.flyTo({
+      destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 20_500_000),
+      duration: 1.4
+    });
+  };
+
+  return <div className="overflow-hidden rounded-xl border border-cyan-300/30 bg-[#020817] p-3">
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div><h3 className="font-black text-cyan-100">GLOBO ORBITAL 3D · IMAGEN SATELITAL DE ALTA RESOLUCIÓN</h3><p className="text-[10px] text-slate-400">CesiumJS · Esri World Imagery · órbita SGP4 calculada en tiempo real</p></div>
+      <span className="rounded-full border border-emerald-400/40 bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> 3D ACTIVO</span>
+    </div>
+    <div className="relative overflow-hidden rounded-xl border border-slate-700 bg-[#020817]">
+      <div ref={hostRef} className="h-[340px] w-full sm:h-[510px]" aria-label={'Globo terrestre tridimensional con la trayectoria orbital de ' + item.name}/>
+      <div className="absolute right-3 top-3 flex flex-col gap-1.5">
+        <button type="button" onClick={() => zoom(0.55)} aria-label="Acercar globo" className="h-9 w-9 rounded-lg border border-white/25 bg-slate-950/85 text-lg font-black text-white shadow-lg hover:bg-cyan-800">+</button>
+        <button type="button" onClick={() => zoom(1.8)} aria-label="Alejar globo" className="h-9 w-9 rounded-lg border border-white/25 bg-slate-950/85 text-lg font-black text-white shadow-lg hover:bg-cyan-800">−</button>
+        <button type="button" onClick={recenter} aria-label="Centrar globo" className="rounded-lg border border-white/25 bg-slate-950/85 px-2 py-2 text-[10px] font-bold text-white shadow-lg hover:bg-cyan-800">CENTRAR</button>
+      </div>
+      {!ready && <div className="absolute inset-0 flex items-center justify-center bg-[#020817]/85 p-5 text-center"><div><div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-2 border-cyan-300/25 border-t-cyan-300"/><p className="text-sm font-semibold text-cyan-100">{status}</p></div></div>}
+      {failed && <div className="absolute inset-x-3 bottom-3 rounded-lg border border-amber-300/40 bg-slate-950/95 p-3 text-xs text-amber-100">{status}</div>}
+    </div>
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+      <span>Arrastrá para girar · rueda o controles para acercar · incliná para explorar el horizonte</span>
+      <span>Imágenes: © Esri, Maxar, Earthstar Geographics y comunidad GIS</span>
+    </div>
+    <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-300"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400"/> Satélite seleccionado</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400"/> Trayectoria prevista 100 min</span>{observer && <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-300"/> Tu estación</span>}</div>
+    <p className="mt-2 text-[10px] text-slate-500">{status} · La nitidez máxima depende de la cobertura disponible para cada región y nivel de zoom.</p>
+  </div>;
+}
