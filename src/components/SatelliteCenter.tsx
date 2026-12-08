@@ -116,7 +116,7 @@ function fmtTime(ms: number) { return new Date(ms).toLocaleString(undefined, { w
 function freq(value?: number | null) { if (!value) return '—'; return value >= 1_000_000 ? (value / 1_000_000).toFixed(5) + ' MHz' : value >= 1000 ? (value / 1000).toFixed(2) + ' kHz' : value + ' Hz'; }
 
 export function SatelliteCenter() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => localStorage.getItem('logbook_satellite_panel_open') === '1');
   const [items, setItems] = useState<OrbitalItem[]>(() => {
     try {
       const cached = localStorage.getItem('logbook_satellite_catalog_v1');
@@ -124,7 +124,7 @@ export function SatelliteCenter() {
       return Array.isArray(parsed?.satellites) ? parsed.satellites : [];
     } catch { return []; }
   });
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(() => { const value = Number(localStorage.getItem('logbook_satellite_selected_norad')); return Number.isFinite(value) && value > 0 ? value : null; });
   const [transmitters, setTransmitters] = useState<Tx[]>([]);
   const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
   const [manualStationLocators, setManualStationLocators] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('logbook_satellite_manual_station_locators') || '{}'); } catch { return {}; } });
@@ -137,7 +137,7 @@ export function SatelliteCenter() {
   const [error, setError] = useState('');
   const [updatedAt, setUpdatedAt] = useState('');
   const [now, setNow] = useState(Date.now());
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => localStorage.getItem('logbook_satellite_search') || '');
   const [shareOpen, setShareOpen] = useState(false);
   const [contactCallsign, setContactCallsign] = useState('');
   const [contactFrequency, setContactFrequency] = useState('');
@@ -168,6 +168,11 @@ export function SatelliteCenter() {
   // Precarga el catálogo al montar SATELITAL, sin esperar a que el usuario abra el panel.
   // Si existe caché local, la lista ya está visible mientras se actualiza en segundo plano.
   useEffect(() => { void loadCatalog(); }, [loadCatalog]);
+  // Restaura y conserva la sesión de SATELITAL entre visitas y recargas.
+  useEffect(() => { try { localStorage.setItem('logbook_satellite_panel_open', open ? '1' : '0'); } catch { /* preferencias locales opcionales */ } }, [open]);
+  useEffect(() => { try { if (selected === null) localStorage.removeItem('logbook_satellite_selected_norad'); else localStorage.setItem('logbook_satellite_selected_norad', String(selected)); } catch { /* preferencias locales opcionales */ } }, [selected]);
+  useEffect(() => { try { localStorage.setItem('logbook_satellite_search', search); } catch { /* preferencias locales opcionales */ } }, [search]);
+  useEffect(() => { try { localStorage.setItem('logbook_satellite_manual_station_locators', JSON.stringify(manualStationLocators)); } catch { /* preferencias locales opcionales */ } }, [manualStationLocators]);
   useEffect(() => { if (!open) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [open]);
   useEffect(() => {
     const onSaved = (event: Event) => {
