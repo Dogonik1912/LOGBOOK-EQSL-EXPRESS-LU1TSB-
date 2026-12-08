@@ -31,6 +31,10 @@ export interface QSO {
   country?: string;      // País / Entidad DXCC
   grid?: string;         // Grid Locator (ej. GF05te)
   notes?: string;        // Comentarios adicionales
+  satelliteName?: string; // Satélite utilizado en el QSO
+  satelliteNorad?: number; // Identificador NORAD del satélite
+  satelliteUplinkMHz?: number; // Frecuencia de subida registrada
+  satelliteDownlinkMHz?: number; // Frecuencia de bajada registrada
   qslSent?: boolean;     // eQSL enviada
   qslRcvd?: boolean;     // eQSL recibida
   exchangeSent?: string;   // Progresivo/intercambio enviado en concursos
