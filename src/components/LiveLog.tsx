@@ -854,6 +854,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {displayMode(exportPickerQso.mode, exportPickerQso.submode)}</p></div>
               <button type="button" onClick={() => setExportPickerQso(null)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar">✕</button>
             </div>
+            <p className="mb-3 rounded-lg bg-slate-950 p-3 text-xs leading-5 text-slate-300">Se descargará un archivo ADI estándar para este QSO y se abrirá el destino. En QRZ, elegí <strong>Import from ADI File</strong> para incorporarlo a tu log.</p>
             <div className="grid grid-cols-1 gap-2">
               <button type="button" onClick={() => chooseAdifPlatform('qrz')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">QRZ.com</button>
               <button type="button" onClick={() => chooseAdifPlatform('eqsl')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">eQSL.cc</button>
