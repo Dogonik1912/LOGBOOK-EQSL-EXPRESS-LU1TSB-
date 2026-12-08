@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MapPin, MessageCircle, X, Map as MapIcon, Share2, Trash2 } from 'lucide-react';
+import { MapPin, MessageCircle, X, Map as MapIcon, Share2, Trash2, Heart } from 'lucide-react';
 import { DistanceShareModal } from './DistanceShareModal';
 import { supabase } from '../services/supabaseClient';
 import { countryForCallsign, flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
@@ -9,7 +9,8 @@ type PublicProfile = { callsign: string; photo: string; qraOperator: string; gri
 type ProfileIdentity = { callsign: string; identity_type: 'ham' | '11m' };
 type ProfileContact = { stationType: 'ham' | '11m'; remoteCallsign: string; country: string; division: string; band: string };
 type ProfileGalleryItem = { sourceShareId: string; senderCallsign: string; stationType: 'ham' | '11m'; receivedAt: string; card: { from?: string; to?: string; date?: string; band?: string; mode?: string; frequency?: string; imageDataUrl?: string } };
-type PublicProfileOverview = { identities: ProfileIdentity[]; contacts: ProfileContact[]; gallery: ProfileGalleryItem[] };
+type ProfileLike = { callsign: string; createdAt?: string };
+type PublicProfileOverview = { identities: ProfileIdentity[]; contacts: ProfileContact[]; gallery: ProfileGalleryItem[]; likes?: ProfileLike[]; likesCount?: number; viewerLiked?: boolean };
 
 type GridPoint = { latitude: number; longitude: number };
 const localityCache = new Map<string, string>();
@@ -275,6 +276,9 @@ export const UserPublicProfile: React.FC = () => {
   const [selectedGalleryIndex, setSelectedGalleryIndex] = useState<number | null>(null);
   const [galleryDeleting, setGalleryDeleting] = useState(false);
   const [galleryDeleteError, setGalleryDeleteError] = useState('');
+  const [likesOpen, setLikesOpen] = useState(false);
+  const [likeLoading, setLikeLoading] = useState(false);
+  const [likeError, setLikeError] = useState('');
   const galleryTouchStartX = React.useRef<number | null>(null);
   const [dogonSelectedRoom, setDogonSelectedRoom] = useState<'ham'|'11m'>(()=>localStorage.getItem('community_chat_active_room')==='11m'?'11m':'ham');
   const [isDogonOwner, setIsDogonOwner] = useState(false);
@@ -285,6 +289,8 @@ export const UserPublicProfile: React.FC = () => {
       setMapOpen(false);
       setAutoShare(false);
       setOverview(null);
+      setLikesOpen(false);
+      setLikeError('');
       setSelectedGalleryIndex(null);
       setActiveType(is11MeterStationIdentifier(callsign) ? '11m' : 'ham');
       setProfile({ callsign, photo: '', qraOperator: '', grid: '', location: '', elevation: null, loading: true });
@@ -317,7 +323,9 @@ export const UserPublicProfile: React.FC = () => {
       const overviewPromise = (async (): Promise<PublicProfileOverview | null> => {
         try {
           // Se respeta la caché pública de 60 s configurada por el servidor.
-          const response = await fetch('/api/directory?action=public-profile&callsign=' + encodeURIComponent(callsign));
+          const viewerToken = String(localStorage.getItem('community_chat_identity_token') || '').trim();
+          const query = 'callsign=' + encodeURIComponent(callsign) + (viewerToken ? '&token=' + encodeURIComponent(viewerToken) : '');
+          const response = await fetch('/api/directory?action=public-profile&' + query, { cache: 'no-store' });
           if (response.ok) return await response.json() as PublicProfileOverview;
         } catch {
           // La ficha básica sigue disponible si falla la consulta de estadísticas.
@@ -449,13 +457,45 @@ export const UserPublicProfile: React.FC = () => {
     } finally { setGalleryDeleting(false); }
   };
 
+  const submitProfileLike = async () => {
+    if (overview?.viewerLiked || likeLoading) return;
+    const token = String(localStorage.getItem('community_chat_identity_token') || '').trim();
+    if (!token) { setLikeError('Validá tu indicativo para dar Me gusta.'); return; }
+    setLikeLoading(true);
+    setLikeError('');
+    try {
+      const response = await fetch('/api/directory', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'profile-like', token, callsign: displayCallsign }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || 'No se pudo guardar el Me gusta.');
+      setOverview(current => current ? { ...current, likes: result.likes || current.likes || [], likesCount: Number(result.count ?? 0), viewerLiked: Boolean(result.viewerLiked) } : current);
+    } catch (error) {
+      setLikeError(error instanceof Error ? error.message : 'No se pudo guardar el Me gusta.');
+    } finally { setLikeLoading(false); }
+  };
   const flag = flagForCallsign(displayCallsign, undefined, is11m);
   const country = countryForCallsign(displayCallsign, undefined, is11m) || 'País no identificado';
   return <div className='fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/80 p-4' role='dialog' aria-modal='true' aria-labelledby='public-profile-title' onMouseDown={(event) => { if (event.target === event.currentTarget) setProfile(null); }}>
     <section className='w-full max-w-xl max-h-[95dvh] overflow-y-auto rounded-2xl border border-sky-400/50 bg-slate-900 p-5 text-white shadow-2xl'>
       <div className='flex items-center justify-between gap-3'><h3 id='public-profile-title' className='text-lg font-black'>Perfil del usuario</h3><button type='button' onClick={() => setProfile(null)} className='rounded-lg p-2 text-slate-300 hover:bg-slate-800' aria-label='Cerrar perfil'><X className='h-5 w-5' /></button></div>
       <div className='mt-4 flex flex-col items-center gap-2'><div className='h-24 w-24 overflow-hidden rounded-full border-2 border-sky-300 bg-slate-800'>{profile.photo ? <img src={profile.photo} alt={'Foto de '+profile.callsign} className='h-full w-full object-cover' /> : <div className='flex h-full items-center justify-center text-5xl leading-none' role='img' aria-label={'Bandera de ' + country}>{flag}</div>}</div>
-        <h4 className='font-mono text-xl font-black tracking-wider'>{displayCallsign}</h4><p className='text-sm text-slate-300'>{flag} {country} · {is11m ? '11 metros' : 'Radioaficionado'}</p>
+        <div className='flex w-full flex-wrap items-center justify-center gap-3'>
+          <h4 className='font-mono text-xl font-black tracking-wider'>{displayCallsign}</h4>
+          <div className='flex items-center gap-1.5'>
+            <button type='button' onClick={() => void submitProfileLike()} disabled={Boolean(overview?.viewerLiked) || likeLoading} aria-label={overview?.viewerLiked ? 'Me gusta registrado permanentemente' : 'Dar Me gusta'} title={overview?.viewerLiked ? 'Ya diste Me gusta a este perfil' : 'Dar Me gusta'} className='inline-flex items-center justify-center rounded-lg px-1.5 py-1 text-xl disabled:cursor-default disabled:opacity-100'>
+              <Heart className='h-5 w-5 fill-rose-500 text-rose-500' />
+            </button>
+            <button type='button' onClick={() => setLikesOpen(open => !open)} aria-expanded={likesOpen} className='text-sm font-semibold text-white hover:text-rose-200'>Me gusta <span className='ml-1 tabular-nums'>{overview?.likesCount ?? overview?.likes?.length ?? 0}</span></button>
+          </div>
+        </div>
+        {likesOpen && <div className='w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-left'>
+          <p className='mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400'>Dieron Me gusta</p>
+          {(overview?.likes || []).length ? <div className='max-h-36 overflow-y-auto'>{(overview?.likes || []).map(item => <button type='button' key={item.callsign} onClick={() => openUserProfile(item.callsign)} className='block w-full rounded-md px-2 py-1.5 text-left font-mono text-sm font-bold text-sky-200 hover:bg-slate-800 hover:text-white'>{item.callsign}</button>)}</div> : <p className='text-xs text-slate-400'>Todavía no hay Me gusta.</p>}
+        </div>}
+        {likeError && <p role='alert' className='w-full text-center text-xs text-rose-300'>{likeError}</p>}
+        <p className='text-sm text-slate-300'>{flag} {country} · {is11m ? '11 metros' : 'Radioaficionado'}</p>
         {isDogonOwner && <div className='mt-2 w-full max-w-xs rounded-xl border border-amber-400/50 bg-slate-950 p-2 text-center'>
           <p className='mb-2 text-[11px] font-bold uppercase tracking-wide text-amber-200'>Seleccionar sala y chat</p>
           <div className='grid grid-cols-2 gap-2'>
