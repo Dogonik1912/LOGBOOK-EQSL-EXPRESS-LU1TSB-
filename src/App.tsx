@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { QSO, DEFAULT_CALLSIGN } from './types';
-import { normalizeAdifModeSelection } from './services/adif';
+import { normalizeAdifModeSelection, bandForFrequency } from './services/adif';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
@@ -639,6 +639,58 @@ function MainApp() {
       setIsEQSLCardModalOpen(true);
     }
   };
+
+  useEffect(() => {
+    const saveSatelliteQso = (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      const callsign = String(detail.callsign || '').trim().toUpperCase();
+      const stationCallsign = String(getUserCallsign() || DEFAULT_CALLSIGN).trim().toUpperCase();
+      const validHamCall = (value: string) => /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:[/][A-Z0-9]{1,5})?$/.test(value);
+      const frequencyMHz = Number(String(detail.frequencyMHz || '').replace(',', '.'));
+      const mode = String(detail.mode || '').trim().toUpperCase();
+      const band = bandForFrequency(frequencyMHz);
+      if (!validHamCall(callsign)) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { source: 'satellite', callsign, error: 'Ingresá un indicativo válido del corresponsal.' } }));
+        return;
+      }
+      if (!validHamCall(stationCallsign)) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { source: 'satellite', callsign, error: 'No se encontró tu indicativo de radioaficionado para guardar el contacto.' } }));
+        return;
+      }
+      if (!Number.isFinite(frequencyMHz) || frequencyMHz <= 0 || !band || !mode) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { source: 'satellite', callsign, error: 'Faltan frecuencia de transmisión, banda o modo válidos.' } }));
+        return;
+      }
+      const now = getUtcNow();
+      const satelliteName = String(detail.satelliteName || 'Satélite').trim();
+      const downlinkMHz = Number(detail.downlinkMHz);
+      const qso: QSO = {
+        id: 'lb-satellite-' + now.getTime() + '-' + Math.random().toString(36).slice(2, 8),
+        callsign,
+        stationCallsign,
+        date: now.toISOString().slice(0, 10),
+        time: now.toISOString().slice(11, 16),
+        band,
+        frequency: frequencyMHz.toFixed(5).replace(/0+$/, '').replace(/\\.$/, ''),
+        mode,
+        rstSent: '59',
+        rstRcvd: '59',
+        email: '',
+        notes: [
+          'QSO vía satélite: ' + satelliteName,
+          detail.norad ? 'NORAD ' + detail.norad : '',
+          Number.isFinite(downlinkMHz) && downlinkMHz > 0 ? 'Downlink ' + downlinkMHz.toFixed(5) + ' MHz' : '',
+          String(detail.notes || '')
+        ].filter(Boolean).join(' · '),
+        qslSent: false,
+        qslRcvd: false,
+      };
+      handleAddQSO(qso, false, false);
+      window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { source: 'satellite', callsign } }));
+    };
+    window.addEventListener('logbook-save-satellite-qso', saveSatelliteQso);
+    return () => window.removeEventListener('logbook-save-satellite-qso', saveSatelliteQso);
+  }, [handleAddQSO]);
 
   useEffect(() => {
     const saveRoomQso = (event: Event) => {
