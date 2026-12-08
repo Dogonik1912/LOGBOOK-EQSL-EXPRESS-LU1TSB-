@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, CalendarClock, Crosshair, MapPin, Radio, RefreshCw, Satellite, Share2, X } from 'lucide-react';
 import { json2satrec, propagate, gstime, eciToEcf, ecfToLookAngles, eciToGeodetic } from 'satellite.js';
 import { InfoHelpButton } from './InfoHelpButton';
+import { SatelliteGlobe } from './SatelliteGlobe';
 
 type OrbitalItem = { name: string; norad: number; omm: Record<string, any> };
 type Look = { azimuth: number; elevation: number; range: number };
@@ -68,34 +69,6 @@ function satelliteState(item: OrbitalItem, date: Date): SatelliteState | null {
     };
   } catch { return null; }
 }
-function mapPoint(lat: number, lon: number) {
-  return { x: ((lon + 180) / 360) * 960, y: ((90 - lat) / 180) * 480 };
-}
-function satelliteTrackPath(item: OrbitalItem, from: number): string {
-  try {
-    const record = json2satrec(item.omm as any);
-    const segments: string[] = [];
-    let segment: string[] = [];
-    let previousLon: number | null = null;
-    for (let offset = 0; offset <= 100 * 60_000; offset += 120_000) {
-      const date = new Date(from + offset);
-      const result = propagate(record, date);
-      if (!result?.position) continue;
-      const geo = eciToGeodetic(result.position, gstime(date));
-      const lat = geo.latitude * 180 / Math.PI;
-      const lon = geo.longitude * 180 / Math.PI;
-      if (previousLon !== null && Math.abs(lon - previousLon) > 180) {
-        if (segment.length > 1) segments.push(segment.join(' '));
-        segment = [];
-      }
-      const point = mapPoint(lat, lon);
-      segment.push((segment.length ? 'L' : 'M') + point.x.toFixed(1) + ',' + point.y.toFixed(1));
-      previousLon = lon;
-    }
-    if (segment.length > 1) segments.push(segment.join(' '));
-    return segments.join(' ');
-  } catch { return ''; }
-}
 function fmtTime(ms: number) { return new Date(ms).toLocaleString(undefined, { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function freq(value?: number | null) { if (!value) return '—'; return value >= 1_000_000 ? (value / 1_000_000).toFixed(5) + ' MHz' : value >= 1000 ? (value / 1000).toFixed(2) + ' kHz' : value + ' Hz'; }
 
@@ -120,7 +93,6 @@ export function SatelliteCenter() {
   const [contactDownlink, setContactDownlink] = useState('');
   const [contactMode, setContactMode] = useState('FM');
   const [saveStatus, setSaveStatus] = useState('');
-  const [imageryMode, setImageryMode] = useState<'live' | 'blue'>('live');
 
   const loadCatalog = useCallback(async (force = false) => {
     setLoading(true); setError('');
@@ -188,9 +160,6 @@ export function SatelliteCenter() {
   const currentLook = useMemo(() => activeItem && observer ? lookAt(activeItem, new Date(now), observer) : null, [activeItem, observer, now]);
   const passes = useMemo(() => activeItem && observer ? predictPasses(activeItem, observer, now) : [], [activeItem, observer, now - now % 60000]);
   const currentGeo = useMemo(() => activeItem ? satelliteState(activeItem, new Date(now)) : null, [activeItem, now]);
-  const trackPath = useMemo(() => activeItem ? satelliteTrackPath(activeItem, now) : '', [activeItem, now - now % 60000]);
-  const satelliteMapPoint = currentGeo ? mapPoint(currentGeo.lat, currentGeo.lon) : null;
-  const observerMapPoint = observer ? mapPoint(observer.lat, observer.lon) : null;
 
   const selectTransponderForQso = (tx: Tx) => {
     if (tx.uplink_low && tx.uplink_low > 0) setContactFrequency((tx.uplink_low / 1_000_000).toFixed(5));
@@ -281,51 +250,7 @@ export function SatelliteCenter() {
                 {[['AZIMUT',currentLook.azimuth.toFixed(1)+'°'],['ELEVACIÓN',currentLook.elevation.toFixed(1)+'°'],['DISTANCIA',(currentLook.range).toFixed(0)+' km'],['VISIBILIDAD',currentLook.elevation > 0 ? 'SOBRE HORIZONTE' : 'BAJO HORIZONTE']].map(([label,value]) => <div key={label} className="rounded-lg bg-slate-800 p-3"><p className="text-[10px] font-bold text-slate-400">{label}</p><p className="mt-1 text-base font-black text-cyan-100">{value}</p></div>)}
               </div> : <p className="text-sm text-amber-200">No se pudo calcular la posición para este instante.</p> : <p className="text-sm text-amber-200">Configurá tu ubicación para calcular la posición y las pasadas.</p>}
             </div>
-            <div className="overflow-hidden rounded-xl border border-cyan-300/30 bg-[#061426] p-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div><h3 className="font-black text-cyan-100">MAPA ORBITAL EN TIEMPO REAL</h3><p className="text-[10px] text-slate-400">Posición calculada SGP4 · trayectoria prevista para los próximos 100 minutos</p></div>
-                <span className="rounded-full border border-emerald-400/40 bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> ACTUALIZACIÓN EN VIVO</span>
-              </div>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setImageryMode('live')} aria-pressed={imageryMode === 'live'} className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold ${imageryMode === 'live' ? 'border-cyan-300 bg-cyan-800 text-white' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>TIERRA · IMÁGENES RECIENTES</button>
-                  <button type="button" onClick={() => setImageryMode('blue')} aria-pressed={imageryMode === 'blue'} className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold ${imageryMode === 'blue' ? 'border-cyan-300 bg-cyan-800 text-white' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>PLANETA · MOSAICO NASA</button>
-                </div>
-                <span className="text-[10px] text-slate-400">{imageryMode === 'live' ? 'MODIS Terra · color real · ' + new Date(now - 2 * 86400000).toISOString().slice(0,10) : 'NASA Blue Marble · imagen de referencia'}</span>
-              </div>
-              <div className="relative aspect-[2/1] overflow-hidden rounded-xl border border-slate-700 bg-[#071d35]" role="img" aria-label={`Imagen terrestre NASA con posición y trayectoria orbital de ${activeItem.name}`}>
-                <div className="absolute inset-0 grid grid-cols-8 grid-rows-4">
-                  {Array.from({length:32},(_,index) => {
-                    const row = Math.floor(index / 8), col = index % 8;
-                    const date = new Date(now - 2 * 86400000).toISOString().slice(0,10);
-                    const liveUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/250m/2/${row}/${col}.jpg`;
-                    const blueUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/2/${row}/${col}.jpeg`;
-                    return <img key={index} src={imageryMode === 'live' ? liveUrl : blueUrl} alt="" loading="lazy" className="h-full w-full min-w-0 object-cover" onError={event => {
-                      const image = event.currentTarget;
-                      if (image.dataset.fallback === '1') return;
-                      image.dataset.fallback = '1';
-                      image.src = imageryMode === 'live' ? blueUrl : 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/2/' + row + '/' + col + '.jpeg';
-                    }}/>;
-                  })}
-                </div>
-                <svg viewBox="0 0 960 480" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
-                  {trackPath && <path d={trackPath} fill="none" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity=".98"/>}
-                  {observerMapPoint && <g transform={`translate(${observerMapPoint.x},${observerMapPoint.y})`}><circle r="11" fill="#22d3ee" fillOpacity=".22" stroke="#a5f3fc" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/><circle r="3.5" fill="#fff"/></g>}
-                  {satelliteMapPoint && <g transform={`translate(${satelliteMapPoint.x},${satelliteMapPoint.y})`}><circle r="21" fill="#34d399" fillOpacity=".25"/><circle r="9" fill="#34d399" stroke="#fff" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/><path d="M-25 0H-12 M12 0H25 M0 -25V-12 M0 12V25" stroke="#fff" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></g>}
-                </svg>
-                <div className="absolute bottom-2 left-2 rounded-lg border border-white/20 bg-slate-950/80 px-2 py-1 text-[9px] font-semibold text-white">NASA GIBS · MODIS / Blue Marble</div>
-                <div className="absolute right-2 top-2 rounded-lg border border-yellow-200/40 bg-slate-950/80 px-2 py-1 text-[9px] font-bold text-yellow-200">TRAYECTORIA SGP4</div>
-              </div>
-              {currentGeo ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
-                  ['LATITUD',currentGeo.lat.toFixed(2)+'°'],
-                  ['LONGITUD',currentGeo.lon.toFixed(2)+'°'],
-                  ['ALTITUD',currentGeo.altitude.toFixed(1)+' km'],
-                  ['VELOCIDAD',currentGeo.speed.toFixed(2)+' km/s · '+(currentGeo.speed*3600).toFixed(0)+' km/h']
-                ].map(([label,value]) => <div key={label} className="rounded-lg bg-slate-800 p-3"><p className="text-[10px] font-bold text-slate-400">{label}</p><p className="mt-1 text-sm font-black text-cyan-100">{value}</p></div>)}
-              </div> : <p className="mt-2 text-xs text-amber-200">Esperando elementos orbitales válidos para calcular la posición.</p>}
-              <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-300"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400"/> Satélite seleccionado</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400"/> Trayectoria prevista</span>{observerMapPoint && <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-300"/> Tu ubicación de observación</span>}</div>
-            </div>
+            <SatelliteGlobe item={activeItem} now={now} observer={observer} currentGeo={currentGeo} />
             <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
               <div className="mb-3 flex items-center gap-2"><CalendarClock size={17} className="text-cyan-300"/><h3 className="font-black text-cyan-100">PRÓXIMAS PASADAS · 24 HORAS</h3></div>
               {!observer ? <p className="text-xs text-slate-400">Falta la ubicación del observador.</p> : passes.length ? <div className="space-y-2">{passes.map((pass,index) => <div key={pass.aos} className="grid gap-1 rounded-lg border border-slate-700 bg-slate-800/70 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
