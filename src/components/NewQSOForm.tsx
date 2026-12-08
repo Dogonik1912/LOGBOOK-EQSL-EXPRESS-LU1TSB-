@@ -5,7 +5,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { QSO, HAM_BANDS, HAM_MODES } from '../types';
-import { normalizeAdifModeSelection, bandForFrequency } from '../services/adif';
+import { normalizeAdifModeSelection, bandForFrequency, adifModeOptionLabel } from '../services/adif';
 import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences';
 import { supabase } from '../services/supabaseClient';
 import { getUtcNow } from '../services/utcClock';
