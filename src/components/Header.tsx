@@ -50,7 +50,9 @@ export const Header: React.FC<HeaderProps> = ({
 
     const handleUpdateFound = () => {
       if (!registration?.installing) return;
-      setAppUpdateState('checking');
+      // La descarga en segundo plano no debe dejar una ruedita amarilla girando.
+      // Rojo indica que hay una versión pendiente; el botón solo gira durante la consulta manual.
+      setAppUpdateState('pending');
       registration.installing.addEventListener('statechange', () => {
         if (registration?.waiting || registration?.installing?.state === 'installed') {
           if (activateWhenInstalledRef.current && registration.waiting) {
@@ -897,13 +899,33 @@ export const Header: React.FC<HeaderProps> = ({
 
     setAppUpdateBusy(true);
     setAppUpdateState('checking');
+    let updateTimeout = 0;
+    let checkTimeout = 0;
+    let updatePromise: Promise<void> | null = null;
     try {
-      // Compare the versioned JS/CSS assets in the live HTML with those
-      // currently loaded. This detects app releases even when sw.js itself
-      // has not changed between deployments.
+      // Primero aprovechamos una versión que ya terminó de descargarse:
+      // no hace falta consultar HTML ni esperar otra comprobación.
+      const registration = 'serviceWorker' in navigator
+        ? await navigator.serviceWorker.getRegistration()
+        : null;
+      if (registration) {
+        updateRegistrationRef.current = registration;
+        if (registration.waiting) {
+          reloadAfterControllerChangeRef.current = true;
+          registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
+          return;
+        }
+        // Inicia la comprobación del worker en paralelo con la del HTML.
+        // Nunca esperamos más de 2,5 s a este chequeo secundario.
+        updatePromise = registration.update().catch(() => undefined);
+      }
+
+      const controller = new AbortController();
+      checkTimeout = window.setTimeout(() => controller.abort(), 3500);
       const response = await fetch(`/index.html?lb_update_check=${Date.now()}`, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache' },
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error(`update-check-http-${response.status}`);
       const latestHtml = await response.text();
@@ -926,36 +948,26 @@ export const Header: React.FC<HeaderProps> = ({
         return;
       }
 
-      if ('serviceWorker' in navigator) {
-        const registration = updateRegistrationRef.current || await navigator.serviceWorker.ready;
-        updateRegistrationRef.current = registration;
-        const activateWaitingWorker = () => {
-          if (!registration.waiting) return false;
-          reloadAfterControllerChangeRef.current = true;
-          registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
-          return true;
-        };
+      if (updatePromise) {
+        await Promise.race([
+          updatePromise,
+          new Promise<void>((resolve) => {
+            updateTimeout = window.setTimeout(resolve, 2500);
+          }),
+        ]);
+      }
 
-        if (activateWaitingWorker()) return;
-
-        let timeoutId = 0;
-        try {
-          await Promise.race([
-            registration.update(),
-            new Promise<never>((_, reject) => {
-              timeoutId = window.setTimeout(() => reject(new Error('update-timeout')), 10000);
-            })
-          ]);
-        } finally {
-          if (timeoutId) window.clearTimeout(timeoutId);
-        }
-
-        if (activateWaitingWorker()) return;
-        if (registration.installing) {
-          activateWhenInstalledRef.current = true;
-          setAppUpdateState('pending');
-          return;
-        }
+      if (registration?.waiting) {
+        reloadAfterControllerChangeRef.current = true;
+        registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
+        return;
+      }
+      if (registration?.installing) {
+        // El usuario ya pidió actualizar: cuando termine de instalarse,
+        // el listener de updatefound la activará sin otra pulsación.
+        activateWhenInstalledRef.current = true;
+        setAppUpdateState('pending');
+        return;
       }
 
       setAppUpdateState('current');
@@ -963,6 +975,8 @@ export const Header: React.FC<HeaderProps> = ({
       console.warn('No se pudo comprobar la actualización de LogBook:', error);
       setAppUpdateState(navigator.onLine ? 'error' : 'offline');
     } finally {
+      if (checkTimeout) window.clearTimeout(checkTimeout);
+      if (updateTimeout) window.clearTimeout(updateTimeout);
       setAppUpdateBusy(false);
     }
   };
