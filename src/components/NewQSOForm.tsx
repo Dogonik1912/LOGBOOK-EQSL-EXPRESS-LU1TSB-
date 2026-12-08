@@ -82,7 +82,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const getLastQSOData = () => {
     const stored = localStorage.getItem('last_qso');
     const timeMode = 'UTC';
-    const now = timeMode === 'LOCAL' ? getNowLocal() : getNowUTC();
+    const now = getNowUTC();
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
