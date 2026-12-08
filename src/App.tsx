@@ -807,6 +807,7 @@ function MainApp() {
       band: qso.band,
       frequency: qso.frequency,
       mode: qso.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : qso.mode,
+      submode: qso.submode,
       rst: qso.rstRcvd || '59',
       email: qso.email,
       whatsapp: qso.whatsapp,
