@@ -4,7 +4,7 @@
  * eQSL artwork is rendered to canvas/images and is intentionally not translated.
  */
 export const APP_LANGUAGES = [
-  'es','en','pt','pt-br','fr','de','it','nl','pl','ru','uk','zh','ja','ko','ar','hi',
+  'es','en','en-us','pt','pt-br','fr','de','it','nl','pl','ru','uk','zh','ja','ko','ar','hi',
   'tr','sv','no','da','fi','cs','el','ro','hu','id','th',
 ] as const;
 export type AppLanguage = typeof APP_LANGUAGES[number];
@@ -12,7 +12,7 @@ export type AppLanguage = typeof APP_LANGUAGES[number];
 const COUNTRY_LANGUAGE: Record<string, AppLanguage> = {
   AR:'es', BO:'es', CL:'es', CO:'es', CR:'es', CU:'es', DO:'es', EC:'es', ES:'es',
   GT:'es', HN:'es', MX:'es', NI:'es', PA:'es', PE:'es', PR:'es', PY:'es', SV:'es',
-  UY:'es', VE:'es', US:'en', CA:'en', GB:'en', AU:'en', NZ:'en', IE:'en', IT:'it',
+  UY:'es', VE:'es', US:'en-us', CA:'en', GB:'en', AU:'en', NZ:'en', IE:'en', IT:'it',
   BR:'pt-br', PT:'pt', FR:'fr', BE:'fr', DE:'de', AT:'de', CH:'de', NL:'nl', PL:'pl',
   RU:'ru', UA:'uk', CN:'zh', TW:'zh', JP:'ja', KR:'ko', IN:'hi', TR:'tr', SE:'sv',
   NO:'no', DK:'da', FI:'fi', CZ:'cs', GR:'el', RO:'ro', HU:'hu', ID:'id', TH:'th',
@@ -28,6 +28,7 @@ const PHONE_LANGUAGE: Array<[string, AppLanguage]> = [
 export function normalizeLanguage(value?: string | null): AppLanguage | null {
   const raw = String(value || '').toLowerCase().replace('_', '-');
   if (raw === 'pt-br') return 'pt-br';
+  if (raw === 'en-us') return 'en-us';
   const code = raw.split(/[-_]/)[0];
   return (APP_LANGUAGES as readonly string[]).includes(code) ? code as AppLanguage : null;
 }
@@ -439,6 +440,7 @@ export function getLocalizedShareText(language: AppLanguage): string {
   const messages: Record<AppLanguage, string> = {
     es: '📡 LOGBOOK eQSL EXPRESS – Todo para la radioafición en un solo lugar.\n\nRegistrá tus contactos en el Libro de Guardia, enviá y recibí eQSL fácilmente y conectate con radioaficionados de todo el mundo.\n\nEntre sus principales herramientas encontrarás:\n- 📖 Libro de Guardia digital.\n- 💌 Envío y recepción de tarjetas eQSL.\n- 🌍 Chat internacional con traducción automática a 27 idiomas.\n- 🎙️ Sala de comunicación por voz, estilo DMR.\n- 📻 Bridge de integración FT8 – JTDX – LOGBOOK eQSL EXPRESS.\n- 🌐 Informes de propagación mundial.\n- 🛠️ Muchas otras herramientas útiles para la actividad radial.\n\nLOGBOOK eQSL EXPRESS: conectividad, comunicación y herramientas para disfrutar más de la radioafición.',
     en: 'Share LogBook eQSL EXPRESS: log your radio contacts and send eQSL cards easily.',
+    'en-us': 'Share LogBook eQSL EXPRESS: log your radio contacts and send eQSL cards easily.',
     pt: 'Partilhe o LogBook eQSL EXPRESS: registe os seus contactos de rádio e envie eQSL facilmente.',
     'pt-br': 'Compartilhe o LogBook eQSL EXPRESS: registre seus contatos de rádio e envie cartões eQSL com facilidade.',
     fr: 'Partagez LogBook eQSL EXPRESS : enregistrez vos contacts radio et envoyez des eQSL facilement.',
@@ -472,6 +474,7 @@ export function getLocalizedEQSLNotification(language: AppLanguage, kind: 'recei
   const messages: Record<AppLanguage, { received: string; reply: string; view: string }> = {
     es:{received:'📻 ¡Has recibido una eQSL!',reply:'📻 ¡Han respondido a tu eQSL!',view:'Ver y descargar la tarjeta'},
     en:{received:'📻 You received an eQSL!',reply:'📻 Someone replied to your eQSL!',view:'View and download the card'},
+    'en-us':{received:'📻 You received an eQSL!',reply:'📻 You received a reply to your eQSL!',view:'View and download your card'},
     pt:{received:'📻 Recebeu uma eQSL!',reply:'📻 Recebeu uma resposta à sua eQSL!',view:'Ver e descarregar o cartão'},
     'pt-br':{received:'📻 Você recebeu uma eQSL!',reply:'📻 Responderam à sua eQSL!',view:'Ver e baixar o cartão'},
     fr:{received:'📻 Vous avez reçu une eQSL !',reply:'📻 Une réponse à votre eQSL est arrivée !',view:'Voir et télécharger la carte'},
@@ -509,6 +512,7 @@ export function getLocalizedWelcome(language: AppLanguage) {
   const messages: Record<AppLanguage, { title: string; body: string; close: string }> = {
     es: { title: '¡Bienvenido a LogBook eQSL EXPRESS!', body: 'Aquí encontrarás las herramientas para hacer radio de forma más fácil.', close: 'CERRAR Y ENTRAR A LA APP' },
     en: { title: 'Welcome to LogBook eQSL EXPRESS!', body: 'Here you will find tools to make radio communication easier.', close: 'CLOSE AND ENTER THE APP' },
+    'en-us': { title: 'Welcome to LogBook eQSL EXPRESS!', body: 'Here you will find tools to make amateur radio easier.', close: 'CLOSE AND OPEN THE APP' },
     pt: { title: 'Bem-vindo ao LogBook eQSL EXPRESS!', body: 'Aqui encontrará ferramentas para tornar a atividade de rádio mais fácil.', close: 'FECHAR E ENTRAR NO APP' },
     'pt-br': { title: 'Bem-vindo ao LogBook eQSL EXPRESS!', body: 'Aqui você encontrará ferramentas para facilitar suas comunicações de rádio.', close: 'FECHAR E ENTRAR NO APP' },
     fr: { title: 'Bienvenue sur LogBook eQSL EXPRESS !', body: 'Vous trouverez ici des outils pour faciliter vos communications radio.', close: 'FERMER ET ENTRER DANS L’APPLICATION' },

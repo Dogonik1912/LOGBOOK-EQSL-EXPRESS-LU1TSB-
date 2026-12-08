@@ -2,7 +2,7 @@ import React from 'react';
 import { APP_LANGUAGES, type AppLanguage, type ShareLanguageChoice } from '../services/appLanguage';
 
 const LANGUAGE_NAMES: Record<AppLanguage, string> = {
-  es: 'Español', en: 'English', pt: 'Português', 'pt-br': 'Português (Brasil)',
+  es: 'Español', en: 'English (United Kingdom)', 'en-us': 'English (U.S.A.)', pt: 'Português', 'pt-br': 'Português (Brasil)',
   fr: 'Français', de: 'Deutsch', it: 'Italiano', nl: 'Nederlands', pl: 'Polski',
   ru: 'Русский', uk: 'Українська', zh: '中文', ja: '日本語', ko: '한국어',
   ar: 'العربية', hi: 'हिन्दी', tr: 'Türkçe', sv: 'Svenska', no: 'Norsk',
