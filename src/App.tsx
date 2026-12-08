@@ -969,7 +969,8 @@ function MainApp() {
             onSendEQSLEmail={(qso) => {
               setActiveEQSLOrigin('archivo');
               setActiveEQSLDeliveryMethod('email');
-              setActiveEQSLQSO(qso);
+              setActiveEQSLQSO({ ...qso });
+              setIsEQSLCardModalOpen(true);
             }}
           /></DeferredMount>
         </NewQSOForm></DeferredMount>
