@@ -1623,7 +1623,7 @@ export const LBComunica: React.FC = () => {
         setParticipants(roomParticipants);
         const profileCallsigns = roomParticipants.map(p=>p.callsign).filter(Boolean);
         if (supabase && profileCallsigns.length) {
-          void supabase.rpc('community_profile_qra_status', { p_callsigns: profileCallsigns }).then(({ data, error }) => {
+          void Promise.resolve(supabase.rpc('community_profile_qra_status', { p_callsigns: profileCallsigns })).then(({ data, error }) => {
             if (!mounted || error || !Array.isArray(data)) return;
             const names = new Map<string,string>();
             data.forEach((row:any) => {
