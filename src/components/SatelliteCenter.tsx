@@ -71,6 +71,11 @@ export function SatelliteCenter() {
   const [now, setNow] = useState(Date.now());
   const [search, setSearch] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [contactCallsign, setContactCallsign] = useState('');
+  const [contactFrequency, setContactFrequency] = useState('');
+  const [contactDownlink, setContactDownlink] = useState('');
+  const [contactMode, setContactMode] = useState('FM');
+  const [saveStatus, setSaveStatus] = useState('');
 
   const loadCatalog = useCallback(async (force = false) => {
     setLoading(true); setError('');
@@ -86,6 +91,15 @@ export function SatelliteCenter() {
 
   useEffect(() => { if (open && !items.length) void loadCatalog(); }, [open, items.length, loadCatalog]);
   useEffect(() => { if (!open) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [open]);
+  useEffect(() => {
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent).detail || {};
+      if (detail.source !== 'satellite') return;
+      setSaveStatus(detail.error ? 'No se guardó: ' + detail.error : 'QSO guardado correctamente en Archivo de log.');
+    };
+    window.addEventListener('logbook-qso-saved', onSaved);
+    return () => window.removeEventListener('logbook-qso-saved', onSaved);
+  }, []);
 
   const saveGrid = (value: string) => {
     const coords = maidenheadToLatLon(value);
@@ -128,6 +142,26 @@ export function SatelliteCenter() {
   const activeItem = items.find(item => item.norad === selected) || null;
   const currentLook = useMemo(() => activeItem && observer ? lookAt(activeItem, new Date(now), observer) : null, [activeItem, observer, now]);
   const passes = useMemo(() => activeItem && observer ? predictPasses(activeItem, observer, now) : [], [activeItem, observer, now - now % 60000]);
+
+  const selectTransponderForQso = (tx: Tx) => {
+    if (tx.uplink_low && tx.uplink_low > 0) setContactFrequency((tx.uplink_low / 1_000_000).toFixed(5));
+    if (tx.downlink_low && tx.downlink_low > 0) setContactDownlink((tx.downlink_low / 1_000_000).toFixed(5));
+    const rawMode = String(tx.mode || '').toUpperCase();
+    const supported = ['FM', 'SSB', 'USB', 'LSB', 'CW', 'FT8', 'AM', 'RTTY', 'DIGITALVOICE', 'PSK31'];
+    setContactMode(supported.includes(rawMode) ? rawMode : 'FM');
+    setSaveStatus('Transpondedor seleccionado. Completá el indicativo y guardá el QSO.');
+  };
+  const saveSatelliteQso = () => {
+    if (!contactCallsign.trim() || !contactFrequency.trim() || !contactMode.trim()) {
+      setSaveStatus('Completá indicativo, frecuencia de transmisión y modo.'); return;
+    }
+    setSaveStatus('Guardando QSO…');
+    window.dispatchEvent(new CustomEvent('logbook-save-satellite-qso', { detail: {
+      callsign: contactCallsign.trim().toUpperCase(), frequencyMHz: contactFrequency,
+      downlinkMHz: contactDownlink, mode: contactMode, satelliteName: activeItem?.name || 'Satélite',
+      norad: activeItem?.norad, notes: 'Registro creado desde SATELITAL en LogBook eQSL EXPRESS'
+    }}));
+  };
 
   const share = async (channel: string) => {
     const url = window.location.origin + '/#satelital';
@@ -211,8 +245,21 @@ export function SatelliteCenter() {
               {transmitters.length ? <div className="space-y-2">{transmitters.map((tx,index) => <div key={index} className="rounded-lg border border-slate-700 bg-slate-800/70 p-3">
                 <p className="mb-2 text-xs font-bold text-white">{tx.description || 'Transpondedor / transmisor'} <span className="ml-1 text-[10px] text-slate-400">{tx.alive === false ? '· estado no activo' : '· estado publicado activo'}</span></p>
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><p className="text-[10px] text-slate-400">UPLINK</p><p className="font-mono text-cyan-200">{freq(tx.uplink_low)}{tx.uplink_high && tx.uplink_high !== tx.uplink_low ? ' – '+freq(tx.uplink_high) : ''}</p></div><div><p className="text-[10px] text-slate-400">DOWNLINK</p><p className="font-mono text-emerald-200">{freq(tx.downlink_low)}{tx.downlink_high && tx.downlink_high !== tx.downlink_low ? ' – '+freq(tx.downlink_high) : ''}</p></div><div><p className="text-[10px] text-slate-400">MODO</p><p className="font-bold">{tx.mode || '—'}</p></div><div><p className="text-[10px] text-slate-400">BAUD</p><p className="font-bold">{tx.baud || '—'}</p></div></div>
+                {tx.uplink_low ? <button type="button" onClick={() => selectTransponderForQso(tx)} className="mt-2 rounded-lg border border-cyan-300/40 bg-cyan-900/70 px-3 py-1.5 text-[10px] font-bold text-cyan-100 hover:bg-cyan-800">USAR ESTE TRANSPONDEDOR PARA EL QSO</button> : null}
               </div>)}</div> : <p className="text-xs text-slate-400">{detailLoading ? 'Consultando SatNOGS…' : 'No hay transmisores publicados para este satélite en SatNOGS.'}</p>}
               <p className="mt-3 text-[10px] text-slate-500">Frecuencias: SatNOGS DB (CC BY-SA 4.0). La disponibilidad operativa puede cambiar; confirmar antes de transmitir.</p>
+              <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/30 p-3">
+                <div className="mb-2 flex items-center gap-2"><Radio size={16} className="text-emerald-300"/><h3 className="font-black text-emerald-100">REGISTRAR QSO SATELITAL</h3></div>
+                <p className="mb-3 text-xs text-slate-300">Ingresá el indicativo del corresponsal. Si elegiste un transpondedor, la frecuencia y el modo ya estarán preparados. Un toque guarda el contacto directamente en tu Archivo de log.</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="text-[10px] font-bold text-slate-300">INDICATIVO DEL CORRESPONSAL<input value={contactCallsign} onChange={event => setContactCallsign(event.target.value.toUpperCase())} placeholder="Ej. LU2ABC" maxLength={16} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">FRECUENCIA DE TRANSMISIÓN (MHz)<input value={contactFrequency} onChange={event => setContactFrequency(event.target.value)} inputMode="decimal" placeholder="Ej. 145.90000" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">FRECUENCIA DOWNLINK (MHz)<input value={contactDownlink} onChange={event => setContactDownlink(event.target.value)} inputMode="decimal" placeholder="Opcional" className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono text-white"/></label>
+                  <label className="text-[10px] font-bold text-slate-300">MODO<select value={contactMode} onChange={event => setContactMode(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white">{['FM','SSB','USB','LSB','CW','FT8','AM','RTTY','DIGITALVOICE','PSK31'].map(mode => <option key={mode} value={mode}>{mode}</option>)}</select></label>
+                </div>
+                <button type="button" onClick={saveSatelliteQso} disabled={!contactCallsign.trim() || !contactFrequency.trim()} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><Radio size={17}/> GUARDAR QSO EN ARCHIVO DE LOG</button>
+                {saveStatus && <p role="status" className="mt-2 text-xs font-semibold text-emerald-200">{saveStatus}</p>}
+              </div>
             </div>
           </>}
         </section>
