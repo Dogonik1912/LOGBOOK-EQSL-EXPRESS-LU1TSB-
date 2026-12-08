@@ -878,7 +878,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const validFrequency = mode === 'DMR' ? normalizedFrequency.length > 0 : normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 100000;
     const is11mFrequency = Number.isFinite(numericFrequency) && numericFrequency >= 26.965 && numericFrequency <= 27.999;
     const validBandFrequency = mode === 'DMR' ? true : band === '11 metros' ? is11mFrequency : !is11mFrequency;
-    const validMode = HAM_MODES.includes(mode);
+    const normalizedMode = String(mode || '').trim().toUpperCase();
+    const validMode = HAM_MODES.includes(normalizedMode);
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
       band === '11 metros' && !cleanCBStationCallsign && !getSavedCbStationCallsign() ? 'tu señal distintiva de 11 metros' : '',
@@ -1006,7 +1007,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       time: qsoUtc.time,
       band,
       frequency: normalizedFrequency,
-      mode,
+      mode: normalizedMode,
       rstSent: rstSent.trim() || '59',
       rstRcvd: rstRcvd.trim() || '59',
       exchangeSent: String(progressiveSentValue || '').trim(),
@@ -1082,7 +1083,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       time: qsoUtc.time,
       band,
       frequency,
-      mode,
+      mode: normalizedMode,
     };
     localStorage.setItem('last_qso', JSON.stringify(lastQSOToPersist));
 
