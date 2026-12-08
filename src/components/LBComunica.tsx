@@ -1883,7 +1883,7 @@ export const LBComunica: React.FC = () => {
       setParticipants(current=>current.map(participant=>participant.callsign.toUpperCase()===callsign?{...participant,operatorName:name}:participant));
       const activeChannel = channelRef.current;
       if (activeChannel) {
-        void activeChannel.send({type:'broadcast',event:'operator-name-updated',payload:{room,callsign,name}}).catch(()=>{});
+        void Promise.resolve(activeChannel.send({type:'broadcast',event:'operator-name-updated',payload:{room,callsign,name}})).catch(()=>{});
       }
     };
     window.addEventListener('community-profile-name-updated', onOperatorNameUpdated);
