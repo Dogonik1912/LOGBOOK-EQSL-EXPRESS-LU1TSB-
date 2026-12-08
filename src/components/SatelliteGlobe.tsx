@@ -112,8 +112,10 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     setStatus('Cargando motor geoespacial 3D…');
     loadCesium().then(C => {
       if (cancelled || !hostRef.current) return;
+      const isMobileDevice = window.innerWidth <= 768 || (navigator.maxTouchPoints || 0) > 1;
+      const imageryMaximumLevel = isMobileDevice ? 17 : 19;
       viewer = new C.Viewer(hostRef.current, {
-        imageryProvider: new C.UrlTemplateImageryProvider({ url: MAP_STYLES[mapStyle].url, maximumLevel: 19, credit: new C.Credit(MAP_STYLES[mapStyle].credit, true) }),
+        imageryProvider: new C.UrlTemplateImageryProvider({ url: MAP_STYLES[mapStyle].url, maximumLevel: imageryMaximumLevel, credit: new C.Credit(MAP_STYLES[mapStyle].credit, true) }),
         terrainProvider: new C.EllipsoidTerrainProvider(),
         animation: false,
         timeline: false,
@@ -134,7 +136,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       baseLayerRef.current = viewer.imageryLayers.get(0);
       labelsLayerRef.current = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
         url: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-        maximumLevel: 19,
+        maximumLevel: isMobileDevice ? 17 : 19,
         credit: new C.Credit('Boundaries and place names © Esri, HERE, Garmin, OpenStreetMap contributors', true)
       }), 1);
       labelsLayerRef.current.alpha = 0.96;
@@ -143,13 +145,16 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       viewer.scene.globe.showGroundAtmosphere = true;
       viewer.scene.globe.baseColor = C.Color.fromCssColorString('#071a2b');
       // Prioriza una respuesta inmediata al gesto táctil y conserva caché para el zoom.
-      viewer.scene.globe.maximumScreenSpaceError = 4.5;
-      viewer.scene.globe.loadingDescendantLimit = 4;
-      viewer.scene.globe.tileCacheSize = 192;
+      viewer.scene.globe.maximumScreenSpaceError = isMobileDevice ? 5.5 : 4.5;
+      viewer.scene.globe.loadingDescendantLimit = 2;
+      viewer.scene.globe.tileCacheSize = isMobileDevice ? 256 : 192;
+      viewer.scene.globe.preloadAncestors = true;
+      viewer.scene.globe.preloadSiblings = false;
       viewer.scene.skyAtmosphere.show = true;
       viewer.scene.fog.enabled = true;
       viewer.scene.backgroundColor = C.Color.fromCssColorString('#020817');
-      viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1);
+      // Reduce la carga de GPU en móviles; el mapa conserva su tamaño visual y la órbita.
+      viewer.resolutionScale = isMobileDevice ? 0.72 : 0.9;
       const cameraControls = viewer.scene.screenSpaceCameraController;
       cameraControls.minimumZoomDistance = 800;
       cameraControls.maximumZoomDistance = 45_000_000;
@@ -169,14 +174,14 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         if (!viewer || viewer.isDestroyed()) return;
         const height = viewer.camera.positionCartographic.height;
         // Tras detener el gesto, recupera detalle progresivamente según la escala.
-        viewer.scene.globe.maximumScreenSpaceError = height < 2_000_000 ? 2.4 : height < 8_000_000 ? 3.2 : 4.5;
+        viewer.scene.globe.maximumScreenSpaceError = height < 2_000_000 ? (isMobileDevice ? 3.2 : 2.4) : height < 8_000_000 ? 4 : 5.5;
         if (labelsLayerRef.current) labelsLayerRef.current.show = height < 12_000_000;
         viewer.scene.requestRender();
       };
       const prioritizeGestureResponse = () => {
         if (!viewer || viewer.isDestroyed()) return;
         // Durante el pellizco se dibujan primero teselas más amplias; luego se refinan.
-        viewer.scene.globe.maximumScreenSpaceError = 7;
+        viewer.scene.globe.maximumScreenSpaceError = isMobileDevice ? 10 : 7;
         viewer.scene.requestRender();
       };
       viewer.camera.moveStart.addEventListener(prioritizeGestureResponse);
@@ -247,7 +252,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     const previous = baseLayerRef.current;
     if (previous) viewer.imageryLayers.remove(previous, false);
     const style = MAP_STYLES[mapStyle];
-    baseLayerRef.current = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({ url: style.url, maximumLevel: 19, credit: new C.Credit(style.credit, true) }), 0);
+    baseLayerRef.current = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({ url: style.url, maximumLevel: (window.innerWidth <= 768 || (navigator.maxTouchPoints || 0) > 1) ? 17 : 19, credit: new C.Credit(style.credit, true) }), 0);
     if (labelsLayerRef.current) viewer.imageryLayers.raiseToTop(labelsLayerRef.current);
     viewer.scene.requestRender();
   }, [ready, mapStyle]);
