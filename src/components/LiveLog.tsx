@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { QSO } from '../types';
+import { displayAdifMode, exportAdifFile, parseAdifRecords, qsoToAdifRecord } from '../services/adif';
 import { getFirma, getUserCallsign } from '../services/qrzService';
 import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { resolveShareLanguage, translateShareText } from '../services/appLanguage';
@@ -93,7 +94,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const [selectedLLOTAId, setSelectedLLOTAId] = useState('');
   const selectedLLOTALog = llotaLogs.find(log => log.id === selectedLLOTAId);
   const [importCabrilloInputKey, setImportCabrilloInputKey] = useState(0);
-  const displayMode = (mode?: string) => String(mode || '').trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : (mode || '');
+  const displayMode = (mode?: string, submode?: string) => displayAdifMode(String(mode || ''), String(submode || ''));
   const isCitizenBand = (q: QSO) => /^(11 metros|11m|27 ?mhz)$/i.test(String(q.band || '').trim()) || (() => { const f = Number(String(q.frequency || '').replace(',', '.')); return Number.isFinite(f) && f >= 26.965 && f <= 27.999; })();
   const hamQSOs = qsos.filter((q) => !q.llotaActivityId && !q.contestLogId && !q.contestLogName && !isCitizenBand(q));
   const cbQSOs = qsos.filter((q) => !q.llotaActivityId && !q.contestLogId && !q.contestLogName && isCitizenBand(q));
@@ -149,7 +150,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const term = searchTerm.trim().toLowerCase();
     return (!term || [q.callsign, getQsoContactName(q), q.date, q.time, q.band, q.frequency, q.mode, q.country, q.grid, ...Object.values(q.contestData || {})].some((v) => String(v || '').toLowerCase().includes(term))) &&
       (filterBand === 'ALL' || q.band === filterBand) &&
-      (filterMode === 'ALL' || displayMode(q.mode) === filterMode);
+      (filterMode === 'ALL' || displayMode(q.mode, q.submode) === filterMode);
   });
   const selectedVisibleCount = visibleQSOs.filter((q) => selectedQsoIds.includes(q.id)).length;
   const toggleSelectAllVisible = () => {
@@ -293,131 +294,36 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     // Abrir el correo no confirma que el usuario haya enviado el mensaje.
   };
 
-  // Exportar a ADIF estándar para LoTW / eQSL.cc
+  // Exportar ADIF 3.1.8: los QSO de 11 metros se mantienen fuera del estándar amateur.
   const handleExportADIF = () => {
-    const myCallsign = getUserCallsign();
-    let adif = `ADIF Export from LogBook eQSL Express\n`;
-    adif += `Generated: ${new Date().toISOString()}\n`;
-    adif += `<PROGRAMID:20>LogBook eQSL Express\n`;
-    adif += `<EOH>\n\n`;
-
-    exportQSOs.forEach((q) => {
-      const qDate = q.date.replace(/-/g, '');
-      const qTime = q.time.replace(/:/g, '') + '00';
-      adif += `<CALL:${q.callsign.length}>${q.callsign}`;
-      adif += `<QSO_DATE:${qDate.length}>${qDate}`;
-      adif += `<TIME_ON:${qTime.length}>${qTime}`;
-      adif += `<BAND:${q.band.length}>${q.band}`;
-      adif += `<FREQ:${q.frequency.length}>${q.frequency}`;
-      const exportedMode = displayMode(q.mode);
-      adif += `<MODE:${exportedMode.length}>${exportedMode}`;
-      const rstSent = q.rstSent || '59';
-      const rstRcvd = q.rstRcvd || '59';
-      adif += `<RST_SENT:${rstSent.length}>${rstSent}`;
-      adif += `<RST_RCVD:${rstRcvd.length}>${rstRcvd}`;
-      const operatorCall = String(q.contestData?.__operatorCallsign || '').trim();
-      const operatorName = String(q.contestData?.__operatorName || '').trim();
-      const station = String(q.stationCallsign || myCallsign).trim();
-      if (station) adif += `<STATION_CALLSIGN:${station.length}>${station}`;
-      if (operatorCall) adif += `<OPERATOR:${operatorCall.length}>${operatorCall}`;
-      if (operatorName) adif += `<APP_LOGBOOK_OPERATOR_NAME:${operatorName.length}>${operatorName}`;
-      const stationData = q.contestStationData || {};
-      const adifStationFields: Array<[string,string]> = [
-        ['MY_CITY', String(stationData.location || '')], ['MY_GRIDSQUARE', String(stationData.grid || '')],
-        ['MY_CQ_ZONE', String(stationData.cqZone || '')], ['MY_ITU_ZONE', String(stationData.ituZone || '')],
-        ['TX_PWR', String(stationData.power || '')],
-      ];
-      adifStationFields.forEach(([tag,value]) => { if(value) adif += `<${tag}:${value.length}>${value}`; });
-      Object.entries(q.contestData || {}).forEach(([key,value]) => {
-        if (key.startsWith('__')) return;
-        const tag = `APP_LOGBOOK_${key.replace(/[^A-Z0-9_]/gi,'_').toUpperCase()}`;
-        const clean = String(value || '');
-        if (clean) adif += `<${tag}:${clean.length}>${clean}`;
-      });
-      if (q.exchangeSent) adif += `<STX_STRING:${q.exchangeSent.length}>${q.exchangeSent}`;
-      if (q.exchangeReceived) adif += `<SRX_STRING:${q.exchangeReceived.length}>${q.exchangeReceived}`;
-      if (q.email) adif += `<EMAIL:${q.email.length}>${q.email}`;
-      const contactName = getQsoContactName(q, selectedContestLog);
-      if (contactName) adif += `<NAME:${contactName.length}>${contactName}`;
-      if (q.country) adif += `<COUNTRY:${q.country.length}>${q.country}`;
-      if (q.grid) adif += `<GRIDSQUARE:${q.grid.length}>${q.grid}`;
-      if (q.notes) adif += `<COMMENT:${q.notes.length}>${q.notes}`;
-      if (q.llotaReference) {
-        adif += `<STATION_CALLSIGN:${myCallsign.length}>${myCallsign}`;
-        adif += `<MY_SIG:5>LLOTA<MY_SIG_INFO:${q.llotaReference.length}>${q.llotaReference}`;
-        const place = String(q.llotaReferenceName || '').trim();
-        if (place) adif += `<MY_CITY:${place.length}>${place}`;
-      }
-      if (!q.contestData?.__operatorCallsign) adif += `<OPERATOR:${myCallsign.length}>${myCallsign}`;
-      adif += `<EOR>\n`;
-    });
-
-    const blob = new Blob([adif], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${(selectedLLOTALog ? `${selectedLLOTALog.name}_${selectedLLOTALog.reference}_${selectedLLOTALog.finishedAt.slice(0,10)}` : selectedContestLog?.name || 'LogBook').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${myCallsign}.adi`;
-    link.click();
-    URL.revokeObjectURL(url);
+    if (activeLog === 'cb' || exportQSOs.some((q) => /11\\s*metros|11m/i.test(String(q.band || '')))) {
+      window.alert('La banda de 11 metros es CB y no pertenece a las bandas de radioafición definidas por ADIF/QRZ. Exportá desde Radioafición para generar un archivo compatible.');
+      return;
+    }
+    try {
+      const adif = exportAdifFile(exportQSOs, getUserCallsign());
+      const blob = new Blob([adif], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `LogBook_ADIF_3.1.8_${getUserCallsign() || 'STATION'}.adi`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'No se pudo generar el archivo ADIF.');
+    }
   };
 
   const exportSingleQsoADIF = (q: QSO): string => {
-    const myCallsign = String(q.stationCallsign || getUserCallsign() || '').trim().toUpperCase();
-    const date = String(q.date || '').replace(/-/g, '');
-    const time = String(q.time || '').replace(/:/g, '');
-    if (!/^[0-9]{8}$/.test(date) || !/^[0-9]{4,6}$/.test(time) || !String(q.callsign || '').trim() || !String(q.band || '').trim() || !String(q.mode || '').trim()) {
-      throw new Error('Este QSO necesita indicativo, fecha UTC, hora UTC, banda y modo válidos para generar ADIF.');
-    }
-    const fields: Array<[string, string]> = [];
-    const add = (name: string, value: unknown) => {
-      const clean = String(value ?? '').trim();
-      if (clean) fields.push([name, clean]);
-    };
-    const rawBand = String(q.band || '').trim();
-    const band = /11\s*metros|11m/i.test(rawBand) ? '11M' : rawBand.replace(/\s+/g, '').toUpperCase();
-    const rawMode = String(q.mode || '').trim().toUpperCase();
-    const digitalModes = new Set(['FT8','FT4','JT65','JT9','JS8','MSK144','Q65','MFSK']);
-    const mode = digitalModes.has(rawMode) ? (rawMode === 'MFSK' ? 'MFSK' : 'MFSK') : rawMode;
-    const submode = digitalModes.has(rawMode) && rawMode !== 'MFSK' ? rawMode : '';
-    add('CALL', String(q.callsign).toUpperCase());
-    add('QSO_DATE', date);
-    add('TIME_ON', time.length === 4 ? time + '00' : time);
-    add('BAND', band);
-    add('FREQ', String(q.frequency || '').replace(',', '.'));
-    add('MODE', mode);
-    add('SUBMODE', submode);
-    add('STATION_CALLSIGN', myCallsign);
-    add('OPERATOR', String(q.contestData?.__operatorCallsign || myCallsign).toUpperCase());
-    add('RST_SENT', q.rstSent);
-    add('RST_RCVD', q.rstRcvd);
-    add('NAME', getQsoContactName(q, selectedContestLog));
-    add('COUNTRY', q.country);
-    add('GRIDSQUARE', q.grid);
-    add('COMMENT', q.notes);
-    add('EMAIL', q.email);
-    add('STX_STRING', q.exchangeSent);
-    add('SRX_STRING', q.exchangeReceived);
-    add('QSL_SENT', q.qslSent ? 'Y' : 'N');
-    add('QSL_RCVD', q.qslRcvd ? 'Y' : 'N');
-    if (q.llotaReference) {
-      add('MY_SIG', 'LLOTA');
-      add('MY_SIG_INFO', q.llotaReference);
-    }
-    const stationData = q.contestStationData || {};
-    add('MY_CITY', stationData.location);
-    add('MY_GRIDSQUARE', stationData.grid);
-    add('MY_CQ_ZONE', stationData.cqZone);
-    add('MY_ITU_ZONE', stationData.ituZone);
-    add('TX_PWR', stationData.power);
-    const encode = (name: string, value: string) => `<${name}:${value.length}>${value}`;
+    const record = qsoToAdifRecord(q, String(q.stationCallsign || getUserCallsign() || '').trim().toUpperCase());
     return [
-      'LogBook eQSL Express · ADIF 3 compatible',
-      `<ADIF_VER:5>3.1.4`,
-      `<PROGRAMID:20>LogBook eQSL Express`,
+      'LogBook eQSL Express · ADIF 3.1.8',
+      '<ADIF_VER:5>3.1.8',
+      '<PROGRAMID:20>LogBook eQSL Express',
       '<EOH>',
-      fields.map(([name,value]) => encode(name,value)).join('') + '<EOR>',
-      ''
-    ].join('\r\n');
+      record,
+      '',
+    ].join('\\r\\n');
   };
 
   const chooseAdifPlatform = (platform: 'qrz' | 'eqsl' | 'clublog' | 'hamqth' | 'hrdlog') => {
@@ -579,68 +485,22 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     setImportCabrilloInputKey((k) => k + 1);
   };
 
-  // Importar archivo ADIF
+  // Importar ADIF con lectura por longitud de campo y soporte MODE + SUBMODE.
   const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (!content) return;
-
-      const records = content.split(/<EOR>/i);
-      const parsed: QSO[] = [];
-
-      records.forEach((rec) => {
-        if (!rec.trim()) return;
-
-        const getField = (name: string): string => {
-          const match = rec.match(new RegExp(`<${name}:(\\d+)(?::[^>]*)?>([^<]*)`, 'i'));
-          return match ? match[2].trim() : '';
-        };
-
-        const call = getField('CALL');
-        if (!call) return;
-        const llotaReference = (getField('MY_SIG').toUpperCase() === 'LLOTA' ? getField('MY_SIG_INFO') : (getField('MY_LLOTA_REF') || (getField('SIG').toUpperCase() === 'LLOTA' ? getField('SIG_INFO') : ''))).toUpperCase();
-
-        const rawDate = getField('QSO_DATE');
-        const formattedDate = rawDate.length === 8 
-          ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
-          : new Date().toISOString().slice(0, 10);
-
-        const rawTime = getField('TIME_ON');
-        const formattedTime = rawTime.length >= 4
-          ? `${rawTime.slice(0, 2)}:${rawTime.slice(2, 4)}`
-          : '12:00';
-
-        parsed.push({
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          callsign: call.toUpperCase(),
-          date: formattedDate,
-          time: formattedTime,
-          band: getField('BAND') || '40m',
-          frequency: getField('FREQ') || '7.120',
-          mode: getField('MODE') || 'SSB',
-          rstSent: getField('RST_SENT') || '59',
-          rstRcvd: getField('RST_RCVD') || '59',
-          exchangeSent: getField('STX_STRING') || '',
-          exchangeReceived: getField('SRX_STRING') || '',
-          email: getField('EMAIL') || '',
-          name: getField('NAME') || '',
-          country: getField('COUNTRY') || '',
-          grid: getField('GRIDSQUARE') || '',
-          notes: getField('COMMENT') || '',
-          ...(llotaReference ? { llotaReference } : {}),
-          qslSent: false,
-          qslRcvd: false,
-        });
-      });
-
-      if (parsed.length > 0) {
+      const content = String(event.target?.result || '');
+      const parsed = parseAdifRecords(content);
+      if (parsed.length) {
         onImportADIF(parsed);
+        window.alert(`Importación ADIF completada: ${parsed.length} QSO preparados para incorporar al Archivo de log.`);
+      } else {
+        window.alert('No se encontraron QSO ADIF válidos. Comprobá que el archivo contenga CALL, QSO_DATE, TIME_ON, BAND/FREQ y MODE.');
       }
     };
+    reader.onerror = () => window.alert('No se pudo leer el archivo ADIF.');
     reader.readAsText(file);
     e.target.value = '';
   };
