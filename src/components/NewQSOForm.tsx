@@ -845,8 +845,8 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   };
 
   const requiredInputClass = (value: string, valid = Boolean(value.trim())) => valid ? 'border-emerald-500 bg-emerald-950/20' : 'border-rose-500 bg-rose-950/20';
-  const validDateForDisplay = /^\\d{4}-\\d{2}-\\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
-  const validTimeForDisplay = /^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(time);
+  const validDateForDisplay = /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
+  const validTimeForDisplay = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
   const validFrequencyForDisplay = (() => {
     const normalized = frequency.trim().replace(',', '.');
     const numeric = Number(normalized);
@@ -1137,7 +1137,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const handleLLOTAReferenceInput = (value: string) => {
     const normalized = value.trim().toUpperCase().replace(/\\s+/g, '');
     setLLOTAsearch(value.toUpperCase());
-    if (!/^LL[A-Z]{2}-\\d{4,5}$/.test(normalized)) return;
+    if (!/^LL[A-Z]{2}-\d{4,5}$/.test(normalized)) return;
     const official = llotaReferences.find((item) => item.code.trim().toUpperCase() === normalized);
     if (!official) return;
     setSelectedLLOTAReference({
