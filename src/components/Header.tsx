@@ -73,9 +73,9 @@ export const Header: React.FC<HeaderProps> = ({
         return;
       }
       if (hadController) {
-        // Cuando el nuevo worker toma el control, recargar directamente para
-        // abrir la versión recién instalada sin un segundo botón de Aplicar.
-        window.location.reload();
+        // Una toma de control espontánea nunca debe recargar una sesión activa.
+        // La actualización queda pendiente para la próxima entrada del usuario.
+        setAppUpdateState('pending');
         return;
       }
       hadController = true;
