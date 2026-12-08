@@ -917,7 +917,7 @@ export const Header: React.FC<HeaderProps> = ({
         }
         // Inicia la comprobación del worker en paralelo con la del HTML.
         // Nunca esperamos más de 2,5 s a este chequeo secundario.
-        updatePromise = registration.update().catch(() => undefined);
+        updatePromise = registration.update().then(() => undefined, () => undefined);
       }
 
       const controller = new AbortController();
