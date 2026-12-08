@@ -11,6 +11,44 @@ type ProfileContact = { stationType: 'ham' | '11m'; remoteCallsign: string; coun
 type ProfileGalleryItem = { sourceShareId: string; senderCallsign: string; stationType: 'ham' | '11m'; receivedAt: string; card: { from?: string; to?: string; date?: string; band?: string; mode?: string; frequency?: string; imageDataUrl?: string } };
 
 const displayEqslMode = (mode?: string) => String(mode || '').trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : (mode || '');
+
+// Corrige los píxeles del campo MODE original en tarjetas históricas.
+// No agrega etiquetas ni elementos superpuestos: sustituye el valor dentro
+// de la misma celda blanca de la franja técnica de la eQSL.
+const EqslModeImage: React.FC<{ src: string; mode?: string; alt: string; className: string }> = ({ src, mode, alt, className }) => {
+  const [correctedSrc, setCorrectedSrc] = useState(src);
+  useEffect(() => {
+    let active = true;
+    setCorrectedSrc(src);
+    if (String(mode || '').trim().toUpperCase() !== 'VOI' || !src) return () => { active = false; };
+    const image = new Image();
+    image.onload = () => {
+      if (!active) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth || 1200;
+      canvas.height = image.naturalHeight || 750;
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const scale = canvas.width / 1200;
+      const footerY = canvas.height - 150 * scale;
+      const cellLeft = 3 * (canvas.width / 5);
+      const cellWidth = canvas.width / 5;
+      context.fillStyle = '#ffffff';
+      context.fillRect(cellLeft + 15 * scale, footerY + 83 * scale, cellWidth - 30 * scale, 36 * scale);
+      context.fillStyle = '#111111';
+      context.font = `bold ${17 * scale}px monospace`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('DIGITALVOICE', cellLeft + cellWidth / 2, footerY + 101 * scale, cellWidth - 24 * scale);
+      try { if (active) setCorrectedSrc(canvas.toDataURL('image/jpeg', 0.92)); } catch { /* Mantener la imagen original si el formato no permite editarla. */ }
+    };
+    image.onerror = () => { if (active) setCorrectedSrc(src); };
+    image.src = src;
+    return () => { active = false; };
+  }, [src, mode]);
+  return <img src={correctedSrc} alt={alt} className={className} />;
+};
 type ProfileLike = { callsign: string; createdAt?: string };
 type PublicProfileOverview = { identities: ProfileIdentity[]; contacts: ProfileContact[]; gallery: ProfileGalleryItem[]; likes?: ProfileLike[]; likesCount?: number; viewerLiked?: boolean };
 
@@ -550,7 +588,7 @@ export const UserPublicProfile: React.FC = () => {
         {activeGallery.length ? <div className='mt-3 grid grid-cols-2 gap-2'>
           {activeGallery.map((item, index) => <button type='button' key={item.receivedAt + ':' + item.senderCallsign + ':' + (item.card.date || '') + ':' + index} onClick={() => setSelectedGalleryIndex(index)} className='min-w-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-900 p-2 text-left transition hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-400'>
             <strong className='block truncate text-center font-mono text-sm'>{item.senderCallsign}</strong>
-            {item.card.imageDataUrl ? <div className='relative mt-2'><img src={item.card.imageDataUrl} alt={'eQSL recibida de ' + item.senderCallsign} loading='lazy' className='h-28 w-full rounded bg-white object-contain' /><span className='absolute bottom-1 left-1/2 -translate-x-1/2 rounded bg-slate-950/90 px-2 py-0.5 text-[9px] font-black text-emerald-300'>MODO: {displayEqslMode(item.card.mode)}</span></div> : <div className='mt-2 flex h-28 flex-col items-center justify-center rounded bg-slate-800 text-center text-xs text-slate-300'><span>{item.card.date || ''}</span><span>{item.card.band || ''} · {displayEqslMode(item.card.mode)}</span></div>}
+            {item.card.imageDataUrl ? <div className='mt-2'><EqslModeImage src={item.card.imageDataUrl} mode={item.card.mode} alt={'eQSL recibida de ' + item.senderCallsign} className='h-28 w-full rounded bg-white object-contain' /></div> : <div className='mt-2 flex h-28 flex-col items-center justify-center rounded bg-slate-800 text-center text-xs text-slate-300'><span>{item.card.date || ''}</span><span>{item.card.band || ''} · {displayEqslMode(item.card.mode)}</span></div>}
             <p className='mt-1 text-center text-[10px] text-slate-400'>{item.card.date || ''} · {item.card.band || ''}</p>
           </button>)}
         </div> : <p className='mt-3 text-xs text-slate-400'>Todavía no hay eQSL recibidas en esta modalidad.</p>}
@@ -570,7 +608,7 @@ export const UserPublicProfile: React.FC = () => {
       <section className='flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-sky-400/50 bg-slate-900 text-white shadow-2xl'>
         <header className='flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3'><div className='min-w-0'><h4 className='font-black'>eQSL recibida de {selectedGalleryItem.senderCallsign}</h4><p className='text-xs text-slate-400'>{selectedGalleryIndex + 1} de {activeGallery.length}</p></div><button type='button' onClick={() => setSelectedGalleryIndex(null)} className='rounded-lg p-2 text-slate-200 hover:bg-slate-800' aria-label='Cerrar visor'><X className='h-5 w-5' /></button></header>
         <div className='flex min-h-0 flex-1 items-center justify-center bg-slate-950 p-2 sm:p-4'>
-          {selectedGalleryItem.card.imageDataUrl ? <div className='relative max-h-[72dvh] max-w-full'><img src={selectedGalleryItem.card.imageDataUrl} alt={'eQSL recibida de ' + selectedGalleryItem.senderCallsign} className='max-h-[72dvh] max-w-full rounded-lg object-contain' /><span className='absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-slate-950/95 px-3 py-1 text-xs font-black text-emerald-300 shadow'>MODO: {displayEqslMode(selectedGalleryItem.card.mode)}</span></div> : <div className='w-full rounded-xl bg-slate-800 p-8 text-center'><p className='text-lg font-bold'>{selectedGalleryItem.card.from || selectedGalleryItem.senderCallsign} → {selectedGalleryItem.card.to || displayCallsign}</p><p className='mt-3'>{selectedGalleryItem.card.date || ''}</p><p className='text-sm text-slate-300'>{selectedGalleryItem.card.band || ''} · {displayEqslMode(selectedGalleryItem.card.mode)} · {selectedGalleryItem.card.frequency || ''}</p></div>}
+          {selectedGalleryItem.card.imageDataUrl ? <div className='max-h-[72dvh] max-w-full'><EqslModeImage src={selectedGalleryItem.card.imageDataUrl} mode={selectedGalleryItem.card.mode} alt={'eQSL recibida de ' + selectedGalleryItem.senderCallsign} className='max-h-[72dvh] max-w-full rounded-lg object-contain' /></div> : <div className='w-full rounded-xl bg-slate-800 p-8 text-center'><p className='text-lg font-bold'>{selectedGalleryItem.card.from || selectedGalleryItem.senderCallsign} → {selectedGalleryItem.card.to || displayCallsign}</p><p className='mt-3'>{selectedGalleryItem.card.date || ''}</p><p className='text-sm text-slate-300'>{selectedGalleryItem.card.band || ''} · {displayEqslMode(selectedGalleryItem.card.mode)} · {selectedGalleryItem.card.frequency || ''}</p></div>}
         </div>
         <footer className='flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 p-3'><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index - 1 + activeGallery.length) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>← Anterior</button><div className='min-w-0 text-center text-xs text-slate-300'>{selectedGalleryItem.card.date || ''} · {selectedGalleryItem.card.band || ''} · {displayEqslMode(selectedGalleryItem.card.mode)}</div><button type='button' onClick={() => setSelectedGalleryIndex(index => index === null ? null : (index + 1) % activeGallery.length)} className='rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold hover:bg-slate-600'>Siguiente →</button></footer>
         {canManageGallery && <div className='border-t border-slate-700 p-3'><button type='button' disabled={galleryDeleting} onClick={() => void deleteSelectedGalleryItem()} className='mx-auto flex items-center justify-center gap-2 rounded-lg border border-rose-500/60 bg-rose-950/50 px-4 py-2.5 text-sm font-bold text-rose-200 hover:bg-rose-900 disabled:opacity-50'><Trash2 className='h-4 w-4' />{galleryDeleting ? 'Borrando…' : 'Borrar solo de la galería'}</button>{galleryDeleteError && <p role='alert' className='mt-2 text-center text-xs text-rose-300'>{galleryDeleteError}</p>}</div>}
