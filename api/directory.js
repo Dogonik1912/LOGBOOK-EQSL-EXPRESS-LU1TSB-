@@ -64,8 +64,60 @@ function profileQsoKey(owner, remote, date, time, band, frequency, mode) {
   return [sorted[0], sorted[1], date, time, String(band || '').trim().toLowerCase(), normalized, String(mode || '').trim().toUpperCase()].join('|');
 }
 
+async function resolveProfileKey(admin, callsign) {
+  const normalized = clean(callsign, 40).toUpperCase();
+  const { data: identity, error: identityError } = await admin
+    .from('community_account_identities').select('account_id').eq('callsign', normalized).maybeSingle();
+  if (identityError) throw identityError;
+  if (!identity?.account_id) return normalized;
+  const { data: account, error: accountError } = await admin
+    .from('community_accounts').select('root_callsign').eq('account_id', identity.account_id).maybeSingle();
+  if (accountError) throw accountError;
+  return String(account?.root_callsign || normalized).trim().toUpperCase();
+}
+
+async function handleProfileLike(req, res) {
+  try {
+    const admin = config();
+    const token = clean(req.body?.token, 64);
+    const target = clean(req.body?.callsign, 40).toUpperCase();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
+      return json(res, 401, { error: 'Validá tu indicativo para dar Me gusta.' });
+    }
+    if (!/^[A-Z0-9][A-Z0-9/]{1,39}$/.test(target)) return json(res, 400, { error: 'Perfil no válido.' });
+    const { data: liker, error: likerError } = await admin.rpc('resolve_community_callsign', { p_token: token });
+    const likerCall = String(liker || '').trim().toUpperCase();
+    if (likerError || !likerCall) return json(res, 401, { error: 'No se pudo verificar tu identidad.' });
+    const { data: targetDetails, error: targetError } = await admin.rpc('community_public_profile_details', { p_callsigns: [target] });
+    if (targetError || !Array.isArray(targetDetails) || !targetDetails.some(item => String(item?.callsign || '').trim().toUpperCase() === target)) {
+      return json(res, 404, { error: 'No se encontró el perfil público.' });
+    }
+    const profileKey = await resolveProfileKey(admin, target);
+    const likerKey = await resolveProfileKey(admin, likerCall);
+    const { error: insertError } = await admin.from('community_profile_likes').upsert({
+      profile_callsign: profileKey,
+      liker_callsign: likerKey,
+    }, { onConflict: 'profile_callsign,liker_callsign', ignoreDuplicates: true });
+    if (insertError) throw insertError;
+    const { data: rows, error: listError } = await admin.from('community_profile_likes')
+      .select('liker_callsign,created_at').eq('profile_callsign', profileKey)
+      .order('created_at', { ascending: true }).limit(5000);
+    if (listError) throw listError;
+    const likes = Array.isArray(rows) ? rows : [];
+    return json(res, 200, {
+      ok: true,
+      count: likes.length,
+      viewerLiked: likes.some(item => item.liker_callsign === likerKey),
+      likes: likes.map(item => ({ callsign: item.liker_callsign, createdAt: item.created_at })),
+    });
+  } catch (error) {
+    console.error('[public-profile-likes] add failed:', error?.message || error);
+    return json(res, 503, { error: 'No se pudo guardar el Me gusta. Intentá nuevamente.' });
+  }
+}
+
 async function handlePublicProfile(req, res) {
-  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
   const requested = clean(req.query?.callsign, 40).toUpperCase();
   if (!/^[A-Z0-9][A-Z0-9/]{1,39}$/.test(requested)) return json(res, 400, { error: 'Señal distintiva inválida.' });
   try {
@@ -82,6 +134,23 @@ async function handlePublicProfile(req, res) {
     } else if (identity?.identity_type) identities = [{ callsign: requested, identity_type: identity.identity_type }];
     const aliases = identities.map(item => item.callsign);
     const typeByCall = new Map(identities.map(item => [item.callsign, item.identity_type]));
+    const profileKey = await resolveProfileKey(admin, requested);
+    const { data: likeRows, error: likesError } = await admin.from('community_profile_likes')
+      .select('liker_callsign,created_at').eq('profile_callsign', profileKey)
+      .order('created_at', { ascending: true }).limit(5000);
+    if (likesError) throw likesError;
+    const likes = (Array.isArray(likeRows) ? likeRows : []).map(item => ({
+      callsign: item.liker_callsign, createdAt: item.created_at,
+    }));
+    const viewerToken = clean(req.query?.token, 64);
+    let viewerLiked = false;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(viewerToken)) {
+      const { data: viewer, error: viewerError } = await admin.rpc('resolve_community_callsign', { p_token: viewerToken });
+      if (!viewerError && viewer) {
+        const viewerKey = await resolveProfileKey(admin, viewer);
+        viewerLiked = likes.some(item => item.callsign === viewerKey);
+      }
+    }
     // Recuperar tarjetas históricas del buzón y archivarlas de forma idempotente.
     const inboxCfg = { admin, storage: admin.storage.from('eqsl-private') };
     for (const alias of aliases) {
@@ -135,7 +204,7 @@ async function handlePublicProfile(req, res) {
     };
     for (const spot of spotsOwnResult.data || []) addSpot(spot, spot.station_callsign, spot.callsign);
     for (const spot of spotsRemoteResult.data || []) addSpot(spot, spot.callsign, spot.station_callsign);
-    return json(res, 200, { identities, contacts: Array.from(contacts.values()), gallery: galleryRows.map(item => ({
+    return json(res, 200, { identities, contacts: Array.from(contacts.values()), likes, likesCount: likes.length, viewerLiked, gallery: galleryRows.map(item => ({
       sourceShareId: item.source_share_id, senderCallsign: item.sender_callsign, stationType: item.station_type, receivedAt: item.received_at, card: item.card,
     })) });
   } catch (error) {
@@ -153,6 +222,7 @@ export default async function handler(req, res) {
   const action = req.method === 'POST' ? String(req.body?.action || '') : String(req.query?.action || '');
   if (req.method === 'GET' && action === 'public-profile') return handlePublicProfile(req, res);
   if (req.method === 'POST' && action === 'profile-contacts') return handleProfileContacts(req, res);
+  if (req.method === 'POST' && action === 'profile-like') return handleProfileLike(req, res);
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET, POST');
     return json(res, 405, { error: 'Método no permitido' });
