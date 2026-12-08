@@ -24,8 +24,8 @@ function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: num
   try {
     const record = satrec || json2satrec(item.omm as any);
     const result = propagate(record, date);
+    if (!result?.position) return null;
     const position = result.position;
-    if (!position) return null;
     const ecf = eciToEcf(position, gstime(date));
     const look = ecfToLookAngles({ latitude: observer.lat * Math.PI / 180, longitude: observer.lon * Math.PI / 180, height: observer.alt }, ecf);
     return { azimuth: look.azimuth * 180 / Math.PI, elevation: look.elevation * 180 / Math.PI, range: look.rangeSat };
