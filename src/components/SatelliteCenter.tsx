@@ -225,7 +225,8 @@ export function SatelliteCenter() {
       if (missing.length) {
         const { data } = await client.from('live_spot_grid_locators').select('callsign,grid_locator').in('callsign', missing);
         const locators = new Map((data || []).map((row: any) => [String(row.callsign).toUpperCase(), String(row.grid_locator || '').toUpperCase()]));
-        rows.forEach(row => { if (!row.gridLocator) row.gridLocator = locators.get(row.callsign) || manualStationLocators[row.callsign] || ''; });
+        let savedManual: Record<string, string> = {}; try { savedManual = JSON.parse(localStorage.getItem('logbook_satellite_manual_station_locators') || '{}'); } catch { /* almacenamiento local no disponible */ }
+        rows.forEach(row => { if (!row.gridLocator) row.gridLocator = locators.get(row.callsign) || savedManual[row.callsign] || ''; });
       }
       if (active) setParticipatingStations(rows.filter(row => row.callsign !== callsign));
     };
@@ -252,7 +253,7 @@ export function SatelliteCenter() {
       setParticipatingStations([]);
       void client.removeChannel(channel).catch(error => console.warn('[LogBook SATELITAL] No se pudo cerrar presencia:', error));
     };
-  }, [open, selected, grid, manualStationLocators]);
+  }, [open, selected, grid]);
 
   useEffect(() => {
     if (!open || selected === null) return;
