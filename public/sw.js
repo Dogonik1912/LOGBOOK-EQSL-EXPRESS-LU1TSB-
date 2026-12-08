@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lb-eqsl-express-shell-v17';
+const CACHE_NAME = 'lb-eqsl-express-shell-v18';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/logbook-header.svg'];
 
 self.addEventListener('message', (event) => {
@@ -93,7 +93,9 @@ self.addEventListener('fetch', (event) => {
     });
     event.waitUntil(refresh.then(() => undefined).catch(() => undefined));
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });
+      // Los assets versionados deben coincidir exactamente: nunca reutilizar un JS/CSS
+      // con otra query, porque puede pertenecer a una versión distinta de la aplicación.
+      const cached = await cache.match(request);
       if (cached) return cached;
       try { return await refresh; }
       catch { return new Response('', { status: 504, statusText: 'Offline asset unavailable' }); }
