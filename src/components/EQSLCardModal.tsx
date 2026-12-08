@@ -782,11 +782,16 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     if (!isQsoValidForEQSL()) return;
     const targetEmail = String(qso.email || '').trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) return;
+
+    // Reservar la ventana durante el gesto del usuario evita que el navegador
+    // bloquee el mailto después de las operaciones asíncronas.
+    const mailWindow = window.open('about:blank', '_blank');
     trackEQSLActivity();
     let receivedCardLink = '';
     try {
       receivedCardLink = await getReceivedCardUrl();
     } catch (error) {
+      if (mailWindow && !mailWindow.closed) mailWindow.close();
       window.alert(error instanceof Error ? error.message : 'No se pudo crear el enlace corto. Intentá nuevamente.');
       return;
     }
@@ -794,9 +799,12 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     const body = encodeURIComponent(
       `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${getShareInvitation()[1]} ${receivedCardLink}`
     );
+    const mailto = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
     requestChatInvitation('send');
-    window.open(`mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`, '_blank');
-    onMarkSent?.({ ...qso, qslSent: true });
+    if (mailWindow && !mailWindow.closed) mailWindow.location.href = mailto;
+    else window.location.href = mailto;
+    // Abrir el borrador no demuestra que el usuario haya pulsado Enviar:
+    // el QSO permanece pendiente hasta que se confirme manualmente.
     returnToHome();
   };
 
