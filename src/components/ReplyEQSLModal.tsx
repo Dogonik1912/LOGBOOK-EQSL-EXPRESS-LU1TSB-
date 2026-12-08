@@ -563,7 +563,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
     const newQSO: QSO = {
       id: `${getUtcNow().getTime()}-${Math.random().toString(36).slice(2, 6)}`,
       callsign: normalizedCall,
-      stationCallsign: /11\\s*metros|11m|27\\s*mhz|banda ciudadana|\\bcb\\b/i.test(String(band)) ? (localStorage.getItem('cb_station_callsign') || normalizedMyCall) : normalizedMyCall,
+      stationCallsign: /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(band)) ? (localStorage.getItem('cb_station_callsign') || normalizedMyCall) : normalizedMyCall,
       date,
       time,
       band,
