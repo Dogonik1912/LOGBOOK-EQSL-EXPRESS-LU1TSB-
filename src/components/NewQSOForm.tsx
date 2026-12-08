@@ -5,7 +5,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { QSO, HAM_BANDS, HAM_MODES } from '../types';
-import { normalizeAdifModeSelection, bandForFrequency, adifModeOptionLabel } from '../services/adif';
+import { normalizeAdifModeSelection, bandForFrequency } from '../services/adif';
 import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences';
 import { supabase } from '../services/supabaseClient';
 import { getUtcNow } from '../services/utcClock';
@@ -50,6 +50,17 @@ interface ContestConfig {
   activeOperatorId: string;
 }
 
+
+const ADIF_MODE_PRIMARY_OPTIONS = HAM_MODES.filter((option) => !normalizeAdifModeSelection(option).submode);
+const ADIF_MODE_SUBMODE_GROUPS = [...new Set(HAM_MODES.map((option) => normalizeAdifModeSelection(option).mode).filter(Boolean))]
+  .map((parent) => ({
+    parent,
+    options: HAM_MODES.filter((option) => {
+      const normalized = normalizeAdifModeSelection(option);
+      return Boolean(normalized.submode) && normalized.mode === parent;
+    }),
+  }))
+  .filter((group) => group.options.length > 0);
 
 interface NewQSOFormProps {
   onAddQSO: (qso: QSO, openEQSL?: boolean, publishSpot?: boolean, allowDuplicate?: boolean) => void;
@@ -1414,10 +1425,13 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               onChange={(e) => { handleModeChange(e.target.value); setValidationError(''); }}
               className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, normalizeAdifModeSelection(mode).valid)}`}
             >
-              {HAM_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {adifModeOptionLabel(m)}
-                </option>
+              <optgroup label="Modos principales ADIF">
+                {ADIF_MODE_PRIMARY_OPTIONS.map((m) => <option key={m} value={m}>{m}</option>)}
+              </optgroup>
+              {ADIF_MODE_SUBMODE_GROUPS.map((group) => (
+                <optgroup key={group.parent} label={`Submodos de ${group.parent}`}>
+                  {group.options.map((m) => <option key={m} value={m}>{m}</option>)}
+                </optgroup>
               ))}
             </select>
           </div>
