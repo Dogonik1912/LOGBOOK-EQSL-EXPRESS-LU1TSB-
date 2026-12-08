@@ -225,7 +225,7 @@ function MainApp() {
     const saved = localStorage.getItem('logbook_qsos');
     if (saved) {
       try {
-        return (JSON.parse(saved) as QSO[]).filter((q) => !['qso-1', 'qso-2', 'qso-3'].includes(q.id)).map((q) => q.mode?.trim().toUpperCase() === 'VOI' ? { ...q, mode: 'DIGITAL VOICE' } : q);
+        return (JSON.parse(saved) as QSO[]).filter((q) => !['qso-1', 'qso-2', 'qso-3'].includes(q.id)).map((q) => q.mode?.trim().toUpperCase() === 'VOI' ? { ...q, mode: 'DIGITALVOICE' } : q);
       } catch (e) {
         console.error('Error reading logbook_qsos', e);
       }
@@ -249,7 +249,7 @@ function MainApp() {
     if (!localLogIsValid) {
       void loadQsoBackup().then((backup) => {
         if (!active || !backup) return;
-        const safeBackup = backup.filter((q) => q && typeof q.id === 'string' && typeof q.callsign === 'string').map((q) => q.mode?.trim().toUpperCase() === 'VOI' ? { ...q, mode: 'DIGITAL VOICE' } : q);
+        const safeBackup = backup.filter((q) => q && typeof q.id === 'string' && typeof q.callsign === 'string').map((q) => q.mode?.trim().toUpperCase() === 'VOI' ? { ...q, mode: 'DIGITALVOICE' } : q);
         setQsos(safeBackup);
         try { localStorage.setItem('logbook_qsos', JSON.stringify(safeBackup)); } catch { /* IndexedDB conserva la copia. */ }
       }).catch((error) => console.warn('No se pudo recuperar el respaldo local de QSO:', error));
@@ -653,7 +653,7 @@ function MainApp() {
         time: now.toISOString().slice(11, 16),
         band: '70cm',
         frequency: '432.200',
-        mode: 'DIGITAL VOICE',
+        mode: 'DIGITALVOICE',
         rstSent: '59',
         rstRcvd: '59',
         email: '',
