@@ -26,7 +26,7 @@ export default async function handler(req: Req, res: Res) {
     }
     if (action === 'detail') {
       const norad = Number(req.query?.norad);
-      if (!Number.isInteger(norad) || norad < 1 || norad > 99999) return res.status(400).json({ error: 'Identificador NORAD no válido.' });
+      if (!Number.isInteger(norad) || norad < 1 || norad > 999999999) return res.status(400).json({ error: 'Identificador NORAD no válido.' });
       const [satellites, transmitters] = await Promise.all([
         readJson('https://db.satnogs.org/api/satellites/?norad_cat_id=' + norad + '&format=json'),
         readJson('https://db.satnogs.org/api/transmitters/?satellite__norad_cat_id=' + norad + '&format=json'),
