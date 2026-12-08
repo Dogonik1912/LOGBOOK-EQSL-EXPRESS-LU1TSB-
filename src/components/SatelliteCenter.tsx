@@ -107,6 +107,7 @@ export function SatelliteCenter() {
   const [selected, setSelected] = useState<number | null>(null);
   const [transmitters, setTransmitters] = useState<Tx[]>([]);
   const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
+  const [manualStationLocators, setManualStationLocators] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('logbook_satellite_manual_station_locators') || '{}'); } catch { return {}; } });
   const [grid, setGrid] = useState(() => (localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').toUpperCase());
   const [manualGrid, setManualGrid] = useState(grid);
   const [observer, setObserver] = useState<{ lat: number; lon: number; alt: number } | null>(null);
@@ -224,7 +225,7 @@ export function SatelliteCenter() {
       if (missing.length) {
         const { data } = await client.from('live_spot_grid_locators').select('callsign,grid_locator').in('callsign', missing);
         const locators = new Map((data || []).map((row: any) => [String(row.callsign).toUpperCase(), String(row.grid_locator || '').toUpperCase()]));
-        rows.forEach(row => { if (!row.gridLocator) row.gridLocator = locators.get(row.callsign) || ''; });
+        rows.forEach(row => { if (!row.gridLocator) row.gridLocator = locators.get(row.callsign) || manualStationLocators[row.callsign] || ''; });
       }
       if (active) setParticipatingStations(rows.filter(row => row.callsign !== callsign));
     };
@@ -251,7 +252,7 @@ export function SatelliteCenter() {
       setParticipatingStations([]);
       void client.removeChannel(channel).catch(error => console.warn('[LogBook SATELITAL] No se pudo cerrar presencia:', error));
     };
-  }, [open, selected, grid]);
+  }, [open, selected, grid, manualStationLocators]);
 
   useEffect(() => {
     if (!open || selected === null) return;
@@ -361,6 +362,28 @@ export function SatelliteCenter() {
               </div> : <p className="text-sm text-amber-200">No se pudo calcular la posición para este instante.</p> : <p className="text-sm text-amber-200">Configurá tu ubicación para calcular la posición y las pasadas.</p>}
             </div>
             <SatelliteGlobe item={activeItem} now={now} observer={observer} currentGeo={currentGeo} stations={participatingStations} />
+            <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="font-black text-cyan-100">ESTACIONES TRABAJANDO ESTE SATÉLITE</h3>
+                <span className="rounded-full bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200">{participatingStations.length} EN LÍNEA</span>
+              </div>
+              {participatingStations.length ? <div className="space-y-2">
+                {participatingStations.map(station => <div key={station.callsign + ':' + (station.identityToken || '')} className="grid gap-2 rounded-lg border border-slate-700 bg-slate-800/70 p-2 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+                  <div><p className="text-sm font-black text-white">{station.callsign}</p><p className="text-[10px] text-slate-400">{station.gridLocator ? 'Locator ' + station.gridLocator : 'Sin Grid Locator registrado'}</p></div>
+                  {!station.gridLocator && <input aria-label={'Grid Locator de ' + station.callsign} value={manualStationLocators[station.callsign] || ''} onChange={event => setManualStationLocators(current => ({ ...current, [station.callsign]: event.target.value.toUpperCase() }))} placeholder="Ingresar locator" maxLength={10} className="rounded-lg border border-slate-600 bg-slate-950 px-2 py-2 text-xs font-mono text-white"/>}
+                  {!station.gridLocator && <button type="button" onClick={() => {
+                    const locator = String(manualStationLocators[station.callsign] || '').trim().toUpperCase();
+                    if (!maidenheadToLatLon(locator)) { setLocationStatus('Locator de ' + station.callsign + ' no válido.'); return; }
+                    const next = { ...manualStationLocators, [station.callsign]: locator };
+                    setManualStationLocators(next);
+                    try { localStorage.setItem('logbook_satellite_manual_station_locators', JSON.stringify(next)); } catch { /* almacenamiento local no disponible */ }
+                    setParticipatingStations(current => current.map(entry => entry.callsign === station.callsign ? { ...entry, gridLocator: locator } : entry));
+                    setLocationStatus('Locator ' + locator + ' aplicado a ' + station.callsign + ' en este dispositivo.');
+                  }} className="rounded-lg border border-cyan-300/40 bg-cyan-900/70 px-3 py-2 text-[10px] font-bold text-cyan-100">APLICAR</button>}
+                </div>)}
+              </div> : <p className="text-xs text-slate-400">Cuando otra estación abra SATELITAL y seleccione este mismo satélite, aparecerá aquí automáticamente.</p>}
+              <p className="mt-2 text-[10px] text-slate-500">Los marcadores naranjas del globo corresponden a estaciones conectadas. Si falta el locator de una estación, podés introducirlo manualmente en este dispositivo.</p>
+            </div>
             <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
               <div className="mb-3 flex items-center gap-2"><CalendarClock size={17} className="text-cyan-300"/><h3 className="font-black text-cyan-100">PRÓXIMAS PASADAS · 24 HORAS</h3></div>
               {!observer ? <p className="text-xs text-slate-400">Falta la ubicación del observador.</p> : passes.length ? <div className="space-y-2">{passes.map((pass,index) => <div key={pass.aos} className="grid gap-1 rounded-lg border border-slate-700 bg-slate-800/70 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
