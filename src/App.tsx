@@ -60,6 +60,7 @@ const ReceivedEQSLPage = lazyNamedComponent(() => import('./components/ReceivedE
 const EQSLMailbox = lazyNamedComponent(() => import('./components/EQSLMailbox'), 'EQSLMailbox', './components/EQSLMailbox');
 const CommunityChat = lazyNamedComponent(() => import('./components/CommunityChat'), 'CommunityChat', './components/CommunityChat');
 const LBComunica = lazyNamedComponent(() => import('./components/LBComunica'), 'LBComunica', './components/LBComunica');
+const SatelliteCenter = lazyNamedComponent(() => import('./components/SatelliteCenter'), 'SatelliteCenter', './components/SatelliteCenter');
 const MorseDecoder = lazyNamedComponent(() => import('./components/MorseDecoder'), 'MorseDecoder', './components/MorseDecoder');
 const SDRSmart = lazyNamedComponent(() => import('./components/SDRSmart'), 'SDRSmart', './components/SDRSmart');
 const PrivateMessages = lazyNamedComponent(() => import('./components/PrivateMessages'), 'PrivateMessages', './components/PrivateMessages');
@@ -988,6 +989,8 @@ function MainApp() {
         <DeferredMount><EventsAndContests /></DeferredMount>
 
         <DeferredMount><DistanceCalculator /></DeferredMount>
+
+        <DeferredMount activateOnHash="satelital"><SatelliteCenter /></DeferredMount>
 
         <DeferredMount><MorseDecoder /></DeferredMount>
 
