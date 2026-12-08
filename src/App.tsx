@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { QSO, DEFAULT_CALLSIGN } from './types';
+import { normalizeAdifModeSelection } from './services/adif';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { EQSLViewErrorBoundary } from './components/EQSLViewErrorBoundary';
@@ -581,7 +582,8 @@ function MainApp() {
       item.time,
       String(item.band || '').trim().toUpperCase(),
       String(item.frequency || '').trim().replace(',', '.'),
-      String(item.mode || '').trim().toUpperCase(),
+      String(normalizeAdifModeSelection(item.mode, item.submode || '').mode || item.mode || '').trim().toUpperCase(),
+      String(normalizeAdifModeSelection(item.mode, item.submode || '').submode || '').trim().toUpperCase(),
     ].join('|');
     const makeQsoBaseKey = (item: QSO) => [
       String(item.callsign || '').trim().toUpperCase(),
@@ -589,7 +591,8 @@ function MainApp() {
       item.time,
       String(item.band || '').trim().toUpperCase(),
       String(item.frequency || '').trim().replace(',', '.'),
-      String(item.mode || '').trim().toUpperCase(),
+      String(normalizeAdifModeSelection(item.mode, item.submode || '').mode || item.mode || '').trim().toUpperCase(),
+      String(normalizeAdifModeSelection(item.mode, item.submode || '').submode || '').trim().toUpperCase(),
     ].join('|');
     const key = makeQsoKey(qso);
     const existing = qsos.find((item) => {
@@ -761,14 +764,19 @@ function MainApp() {
   };
 
   const handleImportADIF = (importedQsos: QSO[]) => {
-    // Evitar duplicados tanto frente al log actual como dentro del propio archivo ADIF.
-    const makeQsoKey = (q: QSO) => [
-      q.callsign.trim().toUpperCase(),
-      q.date,
-      q.time,
-      String(q.frequency || '').trim().replace(',', '.'),
-      q.mode.trim().toUpperCase(),
-    ].join('|');
+    // La identidad del modo ADIF incluye MODE y SUBMODE; no fusionar FT4 con FT8,
+    // ni DMR con voz digital genérica, aunque compartan MODE principal.
+    const makeQsoKey = (q: QSO) => {
+      const modeInfo = normalizeAdifModeSelection(q.mode, q.submode || '');
+      return [
+        q.callsign.trim().toUpperCase(), q.date, q.time,
+        String(q.band || '').trim().toUpperCase(),
+        String(q.frequency || '').trim().replace(',', '.'),
+        (modeInfo.mode || q.mode).trim().toUpperCase(),
+        modeInfo.submode.trim().toUpperCase(),
+        String(q.stationCallsign || '').trim().toUpperCase(),
+      ].join('|');
+    };
     const existingKeys = new Set(qsos.filter((q) => !q.contestLogId && !q.contestLogName && !q.llotaActivityId).map(makeQsoKey));
     const uniqueImported = importedQsos.filter((q) => {
       const key = makeQsoKey(q);
@@ -914,7 +922,7 @@ function MainApp() {
           onFinishContest={handleFinishContest}
           contestLogs={contestLogs}
           onFinishLLOTA={handleFinishLLOTA}
-          hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode)}
+          hasDuplicateQSO={(candidate) => qsos.some(q => q.llotaActivityId === candidate.llotaActivityId && q.callsign.trim().toUpperCase() === candidate.callsign.trim().toUpperCase() && q.date === candidate.date && q.time === candidate.time && q.frequency === candidate.frequency && q.mode === candidate.mode && String(q.submode || '') === String(candidate.submode || ''))}
           contestQsos={qsos}
           allQsos={qsos}
         >
