@@ -22,28 +22,46 @@ import { fetchContestArchives, saveContestArchives, deleteContestArchive, type C
 
 
 
-const Ft8BridgePanel = React.lazy(() => import('./components/Ft8BridgePanel').then((m) => ({ default: m.Ft8BridgePanel })));
-const Ft8BridgeOnboardingPage = React.lazy(() => import('./components/Ft8BridgeOnboardingPage').then((m) => ({ default: m.Ft8BridgeOnboardingPage })));
-const NewQSOForm = React.lazy(() => import('./components/NewQSOForm').then((m) => ({ default: m.NewQSOForm })));
-const LiveLog = React.lazy(() => import('./components/LiveLog').then((m) => ({ default: m.LiveLog })));
-const UserSettingsModal = React.lazy(() => import('./components/UserSettingsModal').then((m) => ({ default: m.UserSettingsModal })));
-const EQSLCardModal = React.lazy(() => import('./components/EQSLCardModal').then((m) => ({ default: m.EQSLCardModal })));
-const ReplyEQSLModal = React.lazy(() => import('./components/ReplyEQSLModal').then((m) => ({ default: m.ReplyEQSLModal })));
-const ReceivedEQSLPage = React.lazy(() => import('./components/ReceivedEQSLPage').then((m) => ({ default: m.ReceivedEQSLPage })));
-const EQSLMailbox = React.lazy(() => import('./components/EQSLMailbox').then((m) => ({ default: m.EQSLMailbox })));
-const CommunityChat = React.lazy(() => import('./components/CommunityChat').then((m) => ({ default: m.CommunityChat })));
-const LBComunica = React.lazy(() => import('./components/LBComunica').then((m) => ({ default: m.LBComunica })));
-const MorseDecoder = React.lazy(() => import('./components/MorseDecoder').then((m) => ({ default: m.MorseDecoder })));
-const SDRSmart = React.lazy(() => import('./components/SDRSmart').then((m) => ({ default: m.SDRSmart })));
-const PrivateMessages = React.lazy(() => import('./components/PrivateMessages').then((m) => ({ default: m.PrivateMessages })));
-const LiveSpots = React.lazy(() => import('./components/LiveSpots').then((m) => ({ default: m.LiveSpots })));
-const DistanceCalculator = React.lazy(() => import('./components/DistanceCalculator').then((m) => ({ default: m.DistanceCalculator })));
-const EventsAndContests = React.lazy(() => import('./components/EventsAndContests').then((m) => ({ default: m.EventsAndContests })));
-const PropagationReport = React.lazy(() => import('./components/PropagationReport').then((m) => ({ default: m.PropagationReport })));
-const PatentGenerator = React.lazy(() => import('./components/PatentGenerator').then((m) => ({ default: m.PatentGenerator })));
-const UserDirectory = React.lazy(() => import('./components/UserDirectory').then((m) => ({ default: m.UserDirectory })));
-const PatentDownloadedPage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentDownloadedPage })));
-const PatentSharePage = React.lazy(() => import('./components/PatentSharePage').then((m) => ({ default: m.PatentSharePage })));
+
+// Normaliza y valida los módulos cargados de forma diferida antes de entregarlos a React.lazy.
+// Evita que una exportación ausente termine en el error opaco "reading 'default'".
+function lazyNamedComponent(loader: () => Promise<unknown>, exportName: string, modulePath: string) {
+  return React.lazy(async () => {
+    const loaded = await loader();
+    if (!loaded || (typeof loaded !== 'object' && typeof loaded !== 'function')) {
+      throw new Error(`El módulo ${modulePath} no devolvió un objeto de exportaciones válido.`);
+    }
+    const exports = loaded as Record<string, unknown>;
+    const component = exports[exportName] ?? exports.default;
+    if (typeof component !== 'function' && (typeof component !== 'object' || component === null)) {
+      throw new Error(`No se encontró un componente React válido: exportación "${exportName}" en ${modulePath}.`);
+    }
+    return { default: component as React.ComponentType<any> };
+  });
+}
+
+const Ft8BridgePanel = lazyNamedComponent(() => import('./components/Ft8BridgePanel'), 'Ft8BridgePanel', './components/Ft8BridgePanel');
+const Ft8BridgeOnboardingPage = lazyNamedComponent(() => import('./components/Ft8BridgeOnboardingPage'), 'Ft8BridgeOnboardingPage', './components/Ft8BridgeOnboardingPage');
+const NewQSOForm = lazyNamedComponent(() => import('./components/NewQSOForm'), 'NewQSOForm', './components/NewQSOForm');
+const LiveLog = lazyNamedComponent(() => import('./components/LiveLog'), 'LiveLog', './components/LiveLog');
+const UserSettingsModal = lazyNamedComponent(() => import('./components/UserSettingsModal'), 'UserSettingsModal', './components/UserSettingsModal');
+const EQSLCardModal = lazyNamedComponent(() => import('./components/EQSLCardModal'), 'EQSLCardModal', './components/EQSLCardModal');
+const ReplyEQSLModal = lazyNamedComponent(() => import('./components/ReplyEQSLModal'), 'ReplyEQSLModal', './components/ReplyEQSLModal');
+const ReceivedEQSLPage = lazyNamedComponent(() => import('./components/ReceivedEQSLPage'), 'ReceivedEQSLPage', './components/ReceivedEQSLPage');
+const EQSLMailbox = lazyNamedComponent(() => import('./components/EQSLMailbox'), 'EQSLMailbox', './components/EQSLMailbox');
+const CommunityChat = lazyNamedComponent(() => import('./components/CommunityChat'), 'CommunityChat', './components/CommunityChat');
+const LBComunica = lazyNamedComponent(() => import('./components/LBComunica'), 'LBComunica', './components/LBComunica');
+const MorseDecoder = lazyNamedComponent(() => import('./components/MorseDecoder'), 'MorseDecoder', './components/MorseDecoder');
+const SDRSmart = lazyNamedComponent(() => import('./components/SDRSmart'), 'SDRSmart', './components/SDRSmart');
+const PrivateMessages = lazyNamedComponent(() => import('./components/PrivateMessages'), 'PrivateMessages', './components/PrivateMessages');
+const LiveSpots = lazyNamedComponent(() => import('./components/LiveSpots'), 'LiveSpots', './components/LiveSpots');
+const DistanceCalculator = lazyNamedComponent(() => import('./components/DistanceCalculator'), 'DistanceCalculator', './components/DistanceCalculator');
+const EventsAndContests = lazyNamedComponent(() => import('./components/EventsAndContests'), 'EventsAndContests', './components/EventsAndContests');
+const PropagationReport = lazyNamedComponent(() => import('./components/PropagationReport'), 'PropagationReport', './components/PropagationReport');
+const PatentGenerator = lazyNamedComponent(() => import('./components/PatentGenerator'), 'PatentGenerator', './components/PatentGenerator');
+const UserDirectory = lazyNamedComponent(() => import('./components/UserDirectory'), 'UserDirectory', './components/UserDirectory');
+const PatentDownloadedPage = lazyNamedComponent(() => import('./components/PatentSharePage'), 'PatentDownloadedPage', './components/PatentSharePage');
+const PatentSharePage = lazyNamedComponent(() => import('./components/PatentSharePage'), 'PatentSharePage', './components/PatentSharePage');
 
 function DeferredMount({ children, activateOnHash }: { children: React.ReactNode; activateOnHash?: string }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
