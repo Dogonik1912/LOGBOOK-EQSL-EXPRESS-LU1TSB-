@@ -32,9 +32,24 @@ const SUBMODE_PARENT: Record<string,string> = {
   LSB:'SSB', USB:'SSB', PCW:'CW',
   C4FM:'DIGITALVOICE', DMR:'DIGITALVOICE', DSTAR:'DIGITALVOICE', 'D-STAR':'DIGITALVOICE',
   M17:'DIGITALVOICE', FREEDV:'DIGITALVOICE', 'FREE DV':'DIGITALVOICE',
+  FREEDATA:'DYNAMIC', 'VARA HF':'DYNAMIC', 'VARA SATELLITE':'DYNAMIC', 'VARA FM 1200':'DYNAMIC', 'VARA FM 9600':'DYNAMIC',
+  CHIP64:'CHIP', CHIP128:'CHIP', 'DOM-M':'DOMINO', DOM4:'DOMINO', DOM5:'DOMINO', DOM8:'DOMINO', DOM11:'DOMINO', DOM16:'DOMINO', DOM22:'DOMINO', DOM44:'DOMINO', DOM88:'DOMINO', DOMINOEX:'DOMINO', DOMINOF:'DOMINO',
+  SCAMP_FAST:'FSK', SCAMP_SLOW:'FSK', SCAMP_VSLOW:'FSK', FMHELL:'HELL', FSKH105:'HELL', FSKH245:'HELL', FSKHELL:'HELL', HELL80:'HELL', HELLX5:'HELL', HELLX9:'HELL', HFSK:'HELL', PSKHELL:'HELL', SLOWHELL:'HELL',
+  'ISCAT-A':'ISCAT', 'ISCAT-B':'ISCAT', MFSK4:'MFSK', MFSK8:'MFSK', MFSK11:'MFSK', MFSK16:'MFSK', MFSK22:'MFSK', MFSK31:'MFSK', MFSK32:'MFSK', MFSK64:'MFSK', MFSK64L:'MFSK', MFSK128:'MFSK', MFSK128L:'MFSK', JTTY:'MFSK',
+  SCAMP_OO:'MTONE', SCAMP_OO_SLW:'MTONE', RIBBIT_PIX:'OFDM', RIBBIT_SMS:'OFDM',
+  'OLIVIA 4/125':'OLIVIA', 'OLIVIA 4/250':'OLIVIA', 'OLIVIA 8/250':'OLIVIA', 'OLIVIA 8/500':'OLIVIA', 'OLIVIA 16/500':'OLIVIA', 'OLIVIA 16/1000':'OLIVIA', 'OLIVIA 32/1000':'OLIVIA',
+  'OPERA-BEACON':'OPERA', 'OPERA-QSO':'OPERA', PAC2:'PAC', PAC3:'PAC', PAC4:'PAC', PAX2:'PAX',
+  '8PSK125':'PSK', '8PSK125F':'PSK', '8PSK125FL':'PSK', '8PSK250':'PSK', '8PSK250F':'PSK', '8PSK250FL':'PSK', '8PSK500':'PSK', '8PSK500F':'PSK', '8PSK1000':'PSK', '8PSK1000F':'PSK', '8PSK1200F':'PSK',
+  FSK31:'PSK', PSK10:'PSK', PSK63F:'PSK', PSK63RC4:'PSK', PSK63RC5:'PSK', PSK63RC10:'PSK', PSK63RC20:'PSK', PSK63RC32:'PSK', PSK125:'PSK', PSK125C12:'PSK', PSK125R:'PSK', PSK125RC10:'PSK', PSK125RC12:'PSK', PSK125RC16:'PSK', PSK125RC4:'PSK', PSK125RC5:'PSK', PSK250:'PSK', PSK250C6:'PSK', PSK250R:'PSK', PSK250RC2:'PSK', PSK250RC3:'PSK', PSK250RC5:'PSK', PSK250RC6:'PSK', PSK250RC7:'PSK', PSK500:'PSK', PSK500C2:'PSK', PSK500C4:'PSK', PSK500R:'PSK', PSK500RC2:'PSK', PSK500RC3:'PSK', PSK500RC4:'PSK', PSK800C2:'PSK', PSK800RC2:'PSK', PSK1000:'PSK', PSK1000C2:'PSK', PSK1000R:'PSK', PSK1000RC2:'PSK', PSKAM10:'PSK', PSKAM31:'PSK', PSKAM50:'PSK', PSKFEC31:'PSK', QPSK31:'PSK', QPSK63:'PSK', QPSK125:'PSK', QPSK250:'PSK', QPSK500:'PSK', SIM31:'PSK',
+  QRA64A:'QRA64', QRA64B:'QRA64', QRA64C:'QRA64', QRA64D:'QRA64', QRA64E:'QRA64', 'ROS-EME':'ROS', 'ROS-HF':'ROS', 'ROS-MF':'ROS', ASCI:'RTTY',
+  'THOR-M':'THOR', THOR4:'THOR', THOR5:'THOR', THOR8:'THOR', THOR11:'THOR', THOR16:'THOR', THOR22:'THOR', THOR25X4:'THOR', THOR50X1:'THOR', THOR50X2:'THOR', THOR100:'THOR',
+  THRBX:'THRB', THRBX1:'THRB', THRBX2:'THRB', THRBX4:'THRB', THROB1:'THRB', THROB2:'THRB', THROB4:'THRB', AMTORFEC:'TOR', GTOR:'TOR', NAVTEX:'TOR', SITORB:'TOR',
+  JT4A:'JT4', JT4B:'JT4', JT4C:'JT4', JT4D:'JT4', JT4E:'JT4', JT4F:'JT4', JT4G:'JT4',
+  'JT9-5':'JT9', 'JT9-10':'JT9', 'JT9-30':'JT9', JT9A:'JT9', JT9B:'JT9', JT9C:'JT9', JT9D:'JT9', JT9E:'JT9', 'JT9E FAST':'JT9', JT9F:'JT9', 'JT9F FAST':'JT9', JT9G:'JT9', 'JT9G FAST':'JT9', JT9H:'JT9', 'JT9H FAST':'JT9',
+  JT65B2:'JT65', JT65C2:'JT65',
   FT4:'MFSK', JS8:'MFSK', FST4:'MFSK', FST4W:'MFSK', FT2:'MFSK', Q65:'MFSK',
   PSK31:'PSK', PSK63:'PSK', JT65A:'JT65', JT65B:'JT65', JT65C:'JT65',
-  'JT9-1':'JT9', 'JT9-2':'JT9', MSK144:'MSK144',
+  'JT9-1':'JT9', 'JT9-2':'JT9',
 };
 const CANONICAL_SUBMODE: Record<string,string> = { 'D-STAR':'DSTAR', 'FREE DV':'FREEDV' };
 
@@ -111,6 +126,7 @@ export function parseAdifRecords(source: string): QSO[] {
       exchangeSent: fields.STX_STRING || '', exchangeReceived: fields.SRX_STRING || '',
       stationCallsign: fields.STATION_CALLSIGN || fields.MY_CALLSIGN || '',
       qslSent: /^Y$/i.test(fields.QSL_SENT || ''), qslRcvd: /^Y$/i.test(fields.QSL_RCVD || ''),
+      adifExtraFields: Object.fromEntries(Object.entries(fields).filter(([key]) => !['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','RST_SENT','RST_RCVD','EMAIL','NAME','COUNTRY','GRIDSQUARE','COMMENT','NOTES','STX_STRING','SRX_STRING','STATION_CALLSIGN','MY_CALLSIGN','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO'].includes(key))),
       ...(fields.MY_SIG?.toUpperCase() === 'LLOTA' && fields.MY_SIG_INFO ? { llotaReference: fields.MY_SIG_INFO } : {}),
     });
   }
@@ -129,7 +145,7 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
   const modeInfo = normalizeAdifModeSelection(qso.mode, qso.submode || '');
   if (!modeInfo.valid) throw new Error(`Modo ADIF no reconocido: ${qso.mode}`);
   const derivedBand = Number.isFinite(numericFrequency) ? bandForFrequency(numericFrequency) : '';
-  if (derivedBand && derivedBand !== band) throw new Error(`La frecuencia ${frequency} MHz no corresponde a la banda ${band} (corresponde a ${derivedBand}).`);
+  if (frequency && (!Number.isFinite(numericFrequency) || numericFrequency <= 0 || !derivedBand)) throw new Error(`La frecuencia ${frequency} MHz no pertenece a una banda ADIF reconocida.`);\n  if (derivedBand && derivedBand !== band) throw new Error(`La frecuencia ${frequency} MHz no corresponde a la banda ${band} (corresponde a ${derivedBand}).`);
   const fields: string[] = [
     adifField('CALL', String(qso.callsign).toUpperCase()),
     adifField('QSO_DATE', String(qso.date).replace(/-/g,'')),
@@ -148,7 +164,7 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
     adifField('QSL_SENT', qso.qslSent ? 'Y' : 'N'), adifField('QSL_RCVD', qso.qslRcvd ? 'Y' : 'N'),
     adifField('MY_SIG', qso.llotaReference ? 'LLOTA' : ''),
     adifField('MY_SIG_INFO', qso.llotaReference),
-  ].filter(Boolean);
+  ].filter(Boolean);\n  const reserved = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','STATION_CALLSIGN','OPERATOR','RST_SENT','RST_RCVD','NAME','COUNTRY','GRIDSQUARE','COMMENT','EMAIL','STX_STRING','SRX_STRING','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);\n  for (const [rawName, rawValue] of Object.entries(qso.adifExtraFields || {})) {\n    const name = rawName.toUpperCase();\n    if (/^[A-Z][A-Z0-9_]*$/.test(name) && !reserved.has(name)) fields.push(adifField(name, rawValue));\n  }
   return fields.join('') + '<EOR>';
 }
 
