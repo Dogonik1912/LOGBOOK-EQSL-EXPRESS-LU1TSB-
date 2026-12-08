@@ -39,6 +39,7 @@ const detectCountryFromCallsign = (raw: string): string | null => {
 const patentShareMessages: Record<AppLanguage, string> = {
  es:'Te comparto esta patente de radio. Pulsa el enlace para verla y descargarla:\n',
  en:'I am sharing this radio station plate with you. Open the link to view and download it:\n',
+ 'en-us':'I am sharing this radio station plate with you. Open the link to view and download it:\n',
  pt:'Partilho consigo esta patente de rádio. Abra o link para ver e descarregar:\n',
  'pt-br':'Estou compartilhando esta patente de rádio com você. Abra o link para visualizar e baixar:\n',
  fr:'Je vous partage cette plaque de radio. Ouvrez le lien pour la voir et la télécharger :\n',
@@ -72,6 +73,7 @@ const buildPatentShareText=(language:AppLanguage,patentUrl:string)=>{
  const after={
   es:'\n\nDespués de descargarla, podés instalar LogBook eQSL EXPRESS y validar tu SD para acceder a todas las funciones.',
   en:'\n\nAfter downloading it, you can install LogBook eQSL EXPRESS and verify your callsign to access all features.',
+  'en-us':'\n\nAfter downloading it, you can install LogBook eQSL EXPRESS and verify your callsign to access all features.',
   pt:'\n\nDepois de a descarregar, pode instalar o LogBook eQSL EXPRESS e validar o seu indicativo para aceder a todas as funcionalidades.',
   'pt-br':'\n\nDepois de baixar, você pode instalar o LogBook eQSL EXPRESS e validar sua SD para acessar todos os recursos.',
   fr:'\n\nAprès le téléchargement, vous pouvez installer LogBook eQSL EXPRESS et valider votre indicatif pour accéder à toutes les fonctionnalités.',
