@@ -595,6 +595,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             />
           </div>
 
+{activeLog === 'ham' && <>
           {/* Filtro Banda */}
           <select
             value={filterBand}
@@ -627,6 +628,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               {contestLogsForActive.map((log) => <option key={log.id} value={log.id}>{log.name} · {log.finishedAt.slice(0, 10)} · {log.qsos?.length || 0} QSO</option>)}
             </select>
           </div>
+          </>}
         </div>
       </div>
 
@@ -783,6 +785,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           <button type="button" onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))} disabled={currentPage >= totalPages} className="rounded-lg border border-slate-700 px-2.5 py-1.5 font-bold disabled:opacity-35">Siguiente ›</button>
         </div>
       </div>
+      {activeLog === 'ham' && (
       <section className="mt-5 space-y-3 border-t border-slate-800 pt-4" aria-label="Herramientas de importación y exportación">
         <h3 className="text-sm font-extrabold tracking-wide text-slate-200">ARCHIVOS Y HERRAMIENTAS DEL LOG</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -838,6 +841,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
         </div>
         <p className="mb-3 rounded-lg border border-cyan-500/20 bg-cyan-950/20 px-3 py-2 text-[11px] leading-5 text-cyan-100"><strong>QRZ.com ↔ LOGBOOK:</strong> para enviar contactos a QRZ, exportá aquí el archivo ADIF y cargalo en QRZ Logbook → Import/Export Tools → Import from ADI File. Para traer contactos desde QRZ, exportá allí el archivo ADI (la exportación de QRZ requiere suscripción) y usá <strong>Importar ADIF</strong> aquí. La fecha y hora se intercambian en UTC; los duplicados se detectan al importar. <a href="https://docs.qrz.com/logbook/adif-import/" target="_blank" rel="noopener noreferrer" className="font-bold underline">Guía oficial de QRZ</a>.</p>\n\n
       </section>
+      )}
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2 border-t border-slate-800 pt-4" aria-label={`Contadores de ${activeLog === 'ham' ? 'radioafición' : '11 metros'}`}>
         <div className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-3">
           <div className="text-xs text-slate-400">QSO cargados</div>
