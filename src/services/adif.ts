@@ -145,7 +145,8 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
   const modeInfo = normalizeAdifModeSelection(qso.mode, qso.submode || '');
   if (!modeInfo.valid) throw new Error(`Modo ADIF no reconocido: ${qso.mode}`);
   const derivedBand = Number.isFinite(numericFrequency) ? bandForFrequency(numericFrequency) : '';
-  if (frequency && (!Number.isFinite(numericFrequency) || numericFrequency <= 0 || !derivedBand)) throw new Error(`La frecuencia ${frequency} MHz no pertenece a una banda ADIF reconocida.`);\n  if (derivedBand && derivedBand !== band) throw new Error(`La frecuencia ${frequency} MHz no corresponde a la banda ${band} (corresponde a ${derivedBand}).`);
+  if (frequency && (!Number.isFinite(numericFrequency) || numericFrequency <= 0 || !derivedBand)) throw new Error(`La frecuencia ${frequency} MHz no pertenece a una banda ADIF reconocida.`);
+  if (derivedBand && derivedBand !== band) throw new Error(`La frecuencia ${frequency} MHz no corresponde a la banda ${band} (corresponde a ${derivedBand}).`);
   const fields: string[] = [
     adifField('CALL', String(qso.callsign).toUpperCase()),
     adifField('QSO_DATE', String(qso.date).replace(/-/g,'')),
@@ -164,7 +165,12 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
     adifField('QSL_SENT', qso.qslSent ? 'Y' : 'N'), adifField('QSL_RCVD', qso.qslRcvd ? 'Y' : 'N'),
     adifField('MY_SIG', qso.llotaReference ? 'LLOTA' : ''),
     adifField('MY_SIG_INFO', qso.llotaReference),
-  ].filter(Boolean);\n  const reserved = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','STATION_CALLSIGN','OPERATOR','RST_SENT','RST_RCVD','NAME','COUNTRY','GRIDSQUARE','COMMENT','EMAIL','STX_STRING','SRX_STRING','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);\n  for (const [rawName, rawValue] of Object.entries(qso.adifExtraFields || {})) {\n    const name = rawName.toUpperCase();\n    if (/^[A-Z][A-Z0-9_]*$/.test(name) && !reserved.has(name)) fields.push(adifField(name, rawValue));\n  }
+  ].filter(Boolean);
+  const reserved = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','STATION_CALLSIGN','OPERATOR','RST_SENT','RST_RCVD','NAME','COUNTRY','GRIDSQUARE','COMMENT','EMAIL','STX_STRING','SRX_STRING','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
+  for (const [rawName, rawValue] of Object.entries(qso.adifExtraFields || {})) {
+    const name = rawName.toUpperCase();
+    if (/^[A-Z][A-Z0-9_]*$/.test(name) && !reserved.has(name)) fields.push(adifField(name, rawValue));
+  }
   return fields.join('') + '<EOR>';
 }
 
