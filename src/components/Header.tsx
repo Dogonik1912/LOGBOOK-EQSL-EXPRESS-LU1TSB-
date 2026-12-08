@@ -28,8 +28,6 @@ export const Header: React.FC<HeaderProps> = ({
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateState>(() => typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'checking');
   const [appUpdateBusy, setAppUpdateBusy] = useState(false);
   const updateRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
-  const reloadAfterControllerChangeRef = useRef(false);
-  const activateWhenInstalledRef = useRef(false);
   const [compassHeading, setCompassHeading] = useState<number | null>(null);
   const [compassOpen, setCompassOpen] = useState(false);
   const isFixedDevice = typeof navigator !== 'undefined' && !/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
@@ -55,29 +53,15 @@ export const Header: React.FC<HeaderProps> = ({
       setAppUpdateState('pending');
       registration.installing.addEventListener('statechange', () => {
         if (registration?.waiting || registration?.installing?.state === 'installed') {
-          if (activateWhenInstalledRef.current && registration.waiting) {
-            reloadAfterControllerChangeRef.current = true;
-            registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
-            activateWhenInstalledRef.current = false;
-            setAppUpdateState('checking');
-          } else {
-            setAppUpdateState('pending');
-          }
+          // La versión nueva queda descargada, pero espera a que se cierre esta sesión.
+          setAppUpdateState('pending');
         }
       });
     };
     const handleControllerChange = () => {
-      if (reloadAfterControllerChangeRef.current) {
-        reloadAfterControllerChangeRef.current = false;
-        window.location.reload();
-        return;
-      }
-      if (hadController) {
-        // Una toma de control espontánea nunca debe recargar una sesión activa.
-        // La actualización queda pendiente para la próxima entrada del usuario.
-        setAppUpdateState('pending');
-        return;
-      }
+      // No recargar esta página por cambios del service worker.
+      // La versión nueva se utilizará en la próxima entrada a la aplicación.
+      if (hadController) setAppUpdateState('pending');
       hadController = true;
     };
     const handleOffline = () => setAppUpdateState('offline');
@@ -911,8 +895,7 @@ export const Header: React.FC<HeaderProps> = ({
       if (registration) {
         updateRegistrationRef.current = registration;
         if (registration.waiting) {
-          reloadAfterControllerChangeRef.current = true;
-          registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
+          setAppUpdateState('pending');
           return;
         }
         // Inicia la comprobación del worker en paralelo con la del HTML.
@@ -944,7 +927,7 @@ export const Header: React.FC<HeaderProps> = ({
       const currentSignature = getAssetSignature(document);
 
       if (latestSignature && currentSignature && latestSignature !== currentSignature) {
-        window.location.reload();
+        setAppUpdateState('pending');
         return;
       }
 
@@ -957,15 +940,8 @@ export const Header: React.FC<HeaderProps> = ({
         ]);
       }
 
-      if (registration?.waiting) {
-        reloadAfterControllerChangeRef.current = true;
-        registration.waiting.postMessage({ type: 'LOGBOOK_ACTIVATE_UPDATE' });
-        return;
-      }
-      if (registration?.installing) {
-        // El usuario ya pidió actualizar: cuando termine de instalarse,
-        // el listener de updatefound la activará sin otra pulsación.
-        activateWhenInstalledRef.current = true;
+      if (registration?.waiting || registration?.installing) {
+        // La actualización se completa en segundo plano y se aplica al volver a entrar.
         setAppUpdateState('pending');
         return;
       }
