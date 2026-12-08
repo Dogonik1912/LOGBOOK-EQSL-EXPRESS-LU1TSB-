@@ -208,10 +208,39 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       // Menos inercia evita que el pellizco parezca quedarse retrasado.
       cameraControls.inertiaZoom = 0.12;
       cameraControls.zoomFactor = 5.0;
-      viewer.camera.setView({
-        destination: C.Cartesian3.fromDegrees(observer?.lon ?? 0, observer?.lat ?? 0, 19_000_000),
-        orientation: { heading: C.Math.toRadians(-12), pitch: C.Math.toRadians(-68), roll: 0 }
-      });
+      let restoredView = false;
+      try {
+        const savedView = JSON.parse(localStorage.getItem('logbook_satellite_globe_camera_v1') || 'null');
+        if (savedView && Number.isFinite(savedView.longitude) && Number.isFinite(savedView.latitude) && Number.isFinite(savedView.height) && savedView.height > 0) {
+          viewer.camera.setView({
+            destination: C.Cartesian3.fromRadians(savedView.longitude, savedView.latitude, savedView.height),
+            orientation: {
+              heading: Number.isFinite(savedView.heading) ? savedView.heading : C.Math.toRadians(-12),
+              pitch: Number.isFinite(savedView.pitch) ? savedView.pitch : C.Math.toRadians(-68),
+              roll: Number.isFinite(savedView.roll) ? savedView.roll : 0
+            }
+          });
+          restoredView = true;
+        }
+      } catch { /* usa la vista inicial si la preferencia guardada no es válida */ }
+      if (!restoredView) {
+        viewer.camera.setView({
+          destination: C.Cartesian3.fromDegrees(observer?.lon ?? 0, observer?.lat ?? 0, 19_000_000),
+          orientation: { heading: C.Math.toRadians(-12), pitch: C.Math.toRadians(-68), roll: 0 }
+        });
+      }
+      const persistCameraView = () => {
+        if (!viewer || viewer.isDestroyed()) return;
+        const position = viewer.camera.positionCartographic;
+        if (!position || !Number.isFinite(position.height)) return;
+        try {
+          localStorage.setItem('logbook_satellite_globe_camera_v1', JSON.stringify({
+            longitude: position.longitude, latitude: position.latitude, height: position.height,
+            heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: viewer.camera.roll
+          }));
+        } catch { /* el globo sigue funcionando sin persistencia local */ }
+      };
+      viewer.camera.moveEnd.addEventListener(persistCameraView);
       const updateMapDetail = () => {
         if (!viewer || viewer.isDestroyed()) return;
         const height = viewer.camera.positionCartographic.height;
