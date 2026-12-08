@@ -60,6 +60,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [editingQso, setEditingQso] = useState<QSO | null>(null);
   const [deliveryPickerQso, setDeliveryPickerQso] = useState<QSO | null>(null);
+  const [exportPickerQso, setExportPickerQso] = useState<QSO | null>(null);
   const [deliveryEmail, setDeliveryEmail] = useState('');
   const [showMailFields, setShowMailFields] = useState(false);
   const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); setShowMailFields(false); };
@@ -354,6 +355,93 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     link.download = `${(selectedLLOTALog ? `${selectedLLOTALog.name}_${selectedLLOTALog.reference}_${selectedLLOTALog.finishedAt.slice(0,10)}` : selectedContestLog?.name || 'LogBook').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${myCallsign}.adi`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const exportSingleQsoADIF = (q: QSO): string => {
+    const myCallsign = String(q.stationCallsign || getUserCallsign() || '').trim().toUpperCase();
+    const date = String(q.date || '').replace(/-/g, '');
+    const time = String(q.time || '').replace(/:/g, '');
+    if (!/^[0-9]{8}$/.test(date) || !/^[0-9]{4,6}$/.test(time) || !String(q.callsign || '').trim() || !String(q.band || '').trim() || !String(q.mode || '').trim()) {
+      throw new Error('Este QSO necesita indicativo, fecha UTC, hora UTC, banda y modo válidos para generar ADIF.');
+    }
+    const fields: Array<[string, string]> = [];
+    const add = (name: string, value: unknown) => {
+      const clean = String(value ?? '').trim();
+      if (clean) fields.push([name, clean]);
+    };
+    const rawBand = String(q.band || '').trim();
+    const band = /11\s*metros|11m/i.test(rawBand) ? '11M' : rawBand.replace(/\s+/g, '').toUpperCase();
+    const rawMode = String(q.mode || '').trim().toUpperCase();
+    const digitalModes = new Set(['FT8','FT4','JT65','JT9','JS8','MSK144','Q65','MFSK']);
+    const mode = digitalModes.has(rawMode) ? (rawMode === 'MFSK' ? 'MFSK' : 'MFSK') : rawMode;
+    const submode = digitalModes.has(rawMode) && rawMode !== 'MFSK' ? rawMode : '';
+    add('CALL', String(q.callsign).toUpperCase());
+    add('QSO_DATE', date);
+    add('TIME_ON', time.length === 4 ? time + '00' : time);
+    add('BAND', band);
+    add('FREQ', String(q.frequency || '').replace(',', '.'));
+    add('MODE', mode);
+    add('SUBMODE', submode);
+    add('STATION_CALLSIGN', myCallsign);
+    add('OPERATOR', String(q.contestData?.__operatorCallsign || myCallsign).toUpperCase());
+    add('RST_SENT', q.rstSent);
+    add('RST_RCVD', q.rstRcvd);
+    add('NAME', getQsoContactName(q, selectedContestLog));
+    add('COUNTRY', q.country);
+    add('GRIDSQUARE', q.grid);
+    add('COMMENT', q.notes);
+    add('EMAIL', q.email);
+    add('STX_STRING', q.exchangeSent);
+    add('SRX_STRING', q.exchangeReceived);
+    add('QSL_SENT', q.qslSent ? 'Y' : 'N');
+    add('QSL_RCVD', q.qslRcvd ? 'Y' : 'N');
+    if (q.llotaReference) {
+      add('MY_SIG', 'LLOTA');
+      add('MY_SIG_INFO', q.llotaReference);
+    }
+    const stationData = q.contestStationData || {};
+    add('MY_CITY', stationData.location);
+    add('MY_GRIDSQUARE', stationData.grid);
+    add('MY_CQ_ZONE', stationData.cqZone);
+    add('MY_ITU_ZONE', stationData.ituZone);
+    add('TX_PWR', stationData.power);
+    const encode = (name: string, value: string) => `<${name}:${value.length}>${value}`;
+    return [
+      'LogBook eQSL Express · ADIF 3 compatible',
+      `<ADIF_VER:5>3.1.4`,
+      `<PROGRAMID:20>LogBook eQSL Express`,
+      '<EOH>',
+      fields.map(([name,value]) => encode(name,value)).join('') + '<EOR>',
+      ''
+    ].join('\r\n');
+  };
+
+  const chooseAdifPlatform = (platform: 'qrz' | 'eqsl' | 'lotw' | 'clublog' | 'hamqth') => {
+    if (!exportPickerQso) return;
+    const qso = exportPickerQso;
+    const platforms = {
+      qrz: 'https://logbook.qrz.com/logbook',
+      eqsl: 'https://www.eqsl.cc/qslcard/ImportADIF.cfm',
+      lotw: 'https://lotw.arrl.org/lotwuser/Upload',
+      clublog: 'https://clublog.org/upload.php',
+      hamqth: 'https://www.hamqth.com/prg_log_upload.php',
+    };
+    let adif = '';
+    try { adif = exportSingleQsoADIF(qso); }
+    catch (error) { window.alert(error instanceof Error ? error.message : 'No se pudo generar el archivo ADIF.'); return; }
+    const fileName = `LogBook_${String(qso.stationCallsign || getUserCallsign() || 'STATION').replace(/[^A-Z0-9_-]/gi,'_')}_${String(qso.callsign || 'QSO').replace(/[^A-Z0-9_-]/gi,'_')}_${String(qso.date || '').replace(/-/g,'')}.adi`;
+    const blob = new Blob([adif], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    const destination = window.open(platforms[platform], '_blank', 'noopener,noreferrer');
+    if (!destination) window.location.assign(platforms[platform]);
+    setExportPickerQso(null);
   };
 
   // Exportar Cabrillo para concursos. El formato es genérico; algunos concursos exigen categorías/cabeceras específicas.
@@ -839,6 +927,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                         <button type="button" onClick={() => openDeliveryPicker(q)} className="inline-flex items-center gap-1 rounded-lg bg-sky-700 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-sky-600" title="Elegir la vía para compartir esta eQSL">
                           <Share2 className="h-3.5 w-3.5" /> SELECCIONAR MEDIO
                         </button>
+                        <button type="button" onClick={() => setExportPickerQso(q)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1.5 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20" title="Exportar únicamente este QSO en ADIF y elegir plataforma"><Download className="h-3.5 w-3.5" /> EXPORTAR ADIF</button>
                         <button type="button" onClick={() => onOpenEQSL(q, q.eqslDeliveryMethod)} className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-extrabold text-slate-950 hover:bg-amber-400" title="Elegir el diseño de eQSL y enviarlo por la vía seleccionada">
                           <FileText className="h-3.5 w-3.5" /> EMITIR eQSL
                         </button>
@@ -890,6 +979,26 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-700 p-3"><button type="button" onClick={() => setEditingQso(null)} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold text-slate-200">Cancelar</button><button type="submit" className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-emerald-500">Guardar cambios</button></div>
           </form>
+        </div>
+      )}
+      {exportPickerQso && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Exportar QSO a plataforma ADIF">
+          <div className="w-full max-w-md rounded-2xl border border-emerald-500/40 bg-slate-900 p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div><h3 className="text-base font-extrabold text-white">EXPORTAR ADIF · {exportPickerQso.callsign}</h3><p className="mt-1 text-xs text-slate-400">{exportPickerQso.date} · {exportPickerQso.time} UTC · {exportPickerQso.band} · {exportPickerQso.mode}</p></div>
+              <button type="button" onClick={() => setExportPickerQso(null)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar">✕</button>
+            </div>
+            <p className="mb-3 text-xs leading-relaxed text-slate-300">Se descargará un archivo ADIF con este único QSO y se abrirá la plataforma elegida. Si la plataforma requiere iniciar sesión, entra con tu cuenta y selecciona el archivo descargado.</p>
+            <div className="grid grid-cols-1 gap-2">
+              <button type="button" onClick={() => chooseAdifPlatform('qrz')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">QRZ.com <span className="block text-xs font-normal text-slate-400">Logbook → Settings → Import ADIF</span></button>
+              <button type="button" onClick={() => chooseAdifPlatform('eqsl')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">eQSL.cc <span className="block text-xs font-normal text-slate-400">Importación de archivo ADIF (requiere iniciar sesión)</span></button>
+              <button type="button" onClick={() => chooseAdifPlatform('lotw')} className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-3 text-left text-sm font-bold text-amber-200 hover:bg-amber-500/20">Logbook of The World (LoTW) <span className="block text-xs font-normal text-amber-100/80">Requiere firmar primero el ADIF con TQSL; LoTW no recibe un .adi sin firmar</span></button>
+              <button type="button" onClick={() => chooseAdifPlatform('clublog')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">Club Log <span className="block text-xs font-normal text-slate-400">Upload ADIF</span></button>
+              <button type="button" onClick={() => chooseAdifPlatform('hamqth')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-left text-sm font-bold text-white hover:bg-slate-700">HamQTH <span className="block text-xs font-normal text-slate-400">Importación de log ADIF</span></button>
+            </div>
+            {/11\s*metros|11m/i.test(String(exportPickerQso.band || '')) && <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">Este contacto es de 11 metros. Las plataformas de radioafición pueden rechazar bandas o indicativos no admitidos; LogBook conservará el QSO original.</p>}
+            <button type="button" onClick={() => setExportPickerQso(null)} className="mt-3 w-full rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300">Cancelar</button>
+          </div>
         </div>
       )}
       {deliveryPickerQso && (
