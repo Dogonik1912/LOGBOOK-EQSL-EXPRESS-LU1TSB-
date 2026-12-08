@@ -90,33 +90,26 @@ export function adifField(name: string, value: unknown): string {
 }
 
 export function parseAdifRecords(source: string): QSO[] {
-  const body = String(source || '').replace(/^.*?<EOH>/is, '');
-  const chunks = body.split(/<EOR\s*>/i);
+  const input = String(source || '');
+  const tag = /<([A-Z0-9_]+)(?::(\\d+)(?::[^>]*)?)?>/ig;
   const parsed: QSO[] = [];
-  for (const chunk of chunks) {
-    const fields: Record<string,string> = {};
-    const tag = /<([A-Z0-9_]+):(\d+)(?::[^>]*)?>/ig;
-    let match: RegExpExecArray | null;
-    while ((match = tag.exec(chunk))) {
-      const length = Number(match[2]);
-      if (!Number.isSafeInteger(length) || length < 0) continue;
-      const valueStart = tag.lastIndex;
-      fields[match[1].toUpperCase()] = chunk.slice(valueStart, valueStart + length).trim();
-      tag.lastIndex = valueStart + length;
-    }
+  let inBody = false;
+  let fields: Record<string,string> = {};
+  const commitRecord = () => {
     const call = String(fields.CALL || '').trim().toUpperCase();
     const rawDate = String(fields.QSO_DATE || '').trim();
     const rawTime = String(fields.TIME_ON || '').trim();
-    if (!call || !/^\d{8}$/.test(rawDate) || !/^\d{4}(?:\d{2})?$/.test(rawTime)) continue;
+    if (!call || !/^\\d{8}$/.test(rawDate) || !/^\\d{4}(?:\\d{2})?$/.test(rawTime)) return;
     const date = `${rawDate.slice(0,4)}-${rawDate.slice(4,6)}-${rawDate.slice(6,8)}`;
-    const d = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0,10) !== date) continue;
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10) !== date) return;
     const time = `${rawTime.slice(0,2)}:${rawTime.slice(2,4)}`;
     const frequency = String(fields.FREQ || '').replace(',', '.');
     const numericFrequency = Number(frequency);
     const band = String(fields.BAND || (Number.isFinite(numericFrequency) ? bandForFrequency(numericFrequency) : '')).toLowerCase();
     const modeInfo = normalizeAdifModeSelection(fields.MODE || '', fields.SUBMODE || '');
-    if (!band || !modeInfo.valid) continue;
+    if (!band || !modeInfo.valid) return;
+    const knownFields = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','RST_SENT','RST_RCVD','EMAIL','NAME','COUNTRY','GRIDSQUARE','COMMENT','NOTES','STX_STRING','SRX_STRING','STATION_CALLSIGN','MY_CALLSIGN','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
     parsed.push({
       id: `adif-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,
       callsign: call, date, time, band, frequency: frequency || '',
@@ -127,9 +120,22 @@ export function parseAdifRecords(source: string): QSO[] {
       exchangeSent: fields.STX_STRING || '', exchangeReceived: fields.SRX_STRING || '',
       stationCallsign: fields.STATION_CALLSIGN || fields.MY_CALLSIGN || '',
       qslSent: /^Y$/i.test(fields.QSL_SENT || ''), qslRcvd: /^Y$/i.test(fields.QSL_RCVD || ''),
-      adifExtraFields: Object.fromEntries(Object.entries(fields).filter(([key]) => !['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','RST_SENT','RST_RCVD','EMAIL','NAME','COUNTRY','GRIDSQUARE','COMMENT','NOTES','STX_STRING','SRX_STRING','STATION_CALLSIGN','MY_CALLSIGN','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO'].includes(key))),
+      adifExtraFields: Object.fromEntries(Object.entries(fields).filter(([key]) => !knownFields.has(key))),
       ...(fields.MY_SIG?.toUpperCase() === 'LLOTA' && fields.MY_SIG_INFO ? { llotaReference: fields.MY_SIG_INFO } : {}),
     });
+  };
+  let match: RegExpExecArray | null;
+  while ((match = tag.exec(input))) {
+    const name = match[1].toUpperCase();
+    if (name === 'EOH') { inBody = true; fields = {}; continue; }
+    if (!inBody) continue;
+    if (name === 'EOR') { commitRecord(); fields = {}; continue; }
+    if (match[2] === undefined) continue;
+    const length = Number(match[2]);
+    if (!Number.isSafeInteger(length) || length < 0) continue;
+    const valueStart = tag.lastIndex;
+    fields[name] = input.slice(valueStart, valueStart + length).trim();
+    tag.lastIndex = valueStart + length;
   }
   return parsed;
 }
