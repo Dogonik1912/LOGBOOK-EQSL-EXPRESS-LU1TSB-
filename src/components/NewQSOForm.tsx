@@ -702,9 +702,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
   // Las señales RST se precargan siempre como 59, independientemente del modo.
   const handleModeChange = (newMode: string) => {
-    setMode(newMode);
-    setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, mode: newMode } }));
-    if (contestMode) localStorage.setItem('logbook_contest_mode', newMode);
+    const canonicalMode = HAM_MODES.find((availableMode) => availableMode.trim().toUpperCase() === newMode.trim().toUpperCase()) || newMode.trim();
+    setMode(canonicalMode);
+    setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, mode: canonicalMode } }));
+    if (contestMode) localStorage.setItem('logbook_contest_mode', canonicalMode);
     if (!rstSent.trim()) setRstSent('59');
     if (!rstRcvd.trim()) setRstRcvd('59');
   };
@@ -878,8 +879,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const validFrequency = mode === 'DMR' ? normalizedFrequency.length > 0 : normalizedFrequency !== '' && Number.isFinite(numericFrequency) && numericFrequency > 0 && numericFrequency <= 100000;
     const is11mFrequency = Number.isFinite(numericFrequency) && numericFrequency >= 26.965 && numericFrequency <= 27.999;
     const validBandFrequency = mode === 'DMR' ? true : band === '11 metros' ? is11mFrequency : !is11mFrequency;
-    const normalizedMode = String(mode || '').trim().toUpperCase();
-    const validMode = HAM_MODES.includes(normalizedMode);
+    // Resolver el valor canónico desde el mismo catálogo que alimenta el selector.
+    // Esto acepta todos los modos visibles, incluidos los que tienen mayúsculas mixtas (p. ej. FreeDV).
+    const normalizedMode = HAM_MODES.find((availableMode) => availableMode.trim().toUpperCase() === String(mode || '').trim().toUpperCase()) || '';
+    const validMode = Boolean(normalizedMode);
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
       band === '11 metros' && !cleanCBStationCallsign && !getSavedCbStationCallsign() ? 'tu señal distintiva de 11 metros' : '',
@@ -1407,7 +1410,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={mode}
               onChange={(e) => { handleModeChange(e.target.value); setValidationError(''); }}
-              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, HAM_MODES.includes(mode))}`}
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, HAM_MODES.some((availableMode) => availableMode.trim().toUpperCase() === String(mode || '').trim().toUpperCase()))}`}
             >
               {HAM_MODES.map((m) => (
                 <option key={m} value={m}>
