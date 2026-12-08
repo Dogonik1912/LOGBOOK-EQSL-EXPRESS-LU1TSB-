@@ -556,7 +556,7 @@ function MainApp() {
   const handleImportBridgeQsos = useCallback((incoming: QSO[]) => {
     const defaultStation = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
     const keyOf = (q: QSO) => [
-      String(q.callsign || '').trim().toUpperCase(), q.date, q.time,
+      String(q.callsign || '').trim().toUpperCase(), q.date, q.adifTimeOn || q.time,
       String(q.band || '').trim().toUpperCase(),
       String(q.frequency || '').trim().replace(',', '.'),
       String(normalizeAdifModeSelection(q.mode, q.submode || '').mode || q.mode || '').trim().toUpperCase(),
@@ -580,7 +580,7 @@ function MainApp() {
       String(item.callsign || '').trim().toUpperCase(),
       String(item.stationCallsign || '').trim().toUpperCase(),
       item.date,
-      item.time,
+      item.adifTimeOn || item.time,
       String(item.band || '').trim().toUpperCase(),
       String(item.frequency || '').trim().replace(',', '.'),
       String(normalizeAdifModeSelection(item.mode, item.submode || '').mode || item.mode || '').trim().toUpperCase(),
@@ -770,7 +770,7 @@ function MainApp() {
     const makeQsoKey = (q: QSO) => {
       const modeInfo = normalizeAdifModeSelection(q.mode, q.submode || '');
       return [
-        q.callsign.trim().toUpperCase(), q.date, q.time,
+        q.callsign.trim().toUpperCase(), q.date, q.adifTimeOn || q.time,
         String(q.band || '').trim().toUpperCase(),
         String(q.frequency || '').trim().replace(',', '.'),
         (modeInfo.mode || q.mode).trim().toUpperCase(),
