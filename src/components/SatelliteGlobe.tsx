@@ -5,6 +5,12 @@ type OrbitalItem = { name: string; norad: number; omm: Record<string, any> };
 type Geo = { lat: number; lon: number; altitude: number };
 type Observer = { lat: number; lon: number; alt: number } | null;
 type Station = { callsign: string; gridLocator: string; norad: number };
+type MapStyle = 'satellite' | 'relief' | 'streets';
+const MAP_STYLES: Record<MapStyle, { label: string; url: string; credit: string }> = {
+  satellite: { label: 'SATELITAL', url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', credit: 'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community' },
+  relief: { label: 'RELIEVE', url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', credit: 'Map data © Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community' },
+  streets: { label: 'CALLES', url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', credit: 'Map data © Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community' }
+};
 
 declare global {
   interface Window {
@@ -48,18 +54,18 @@ function loadCesium(): Promise<any> {
 function orbitPositions(C: any, item: OrbitalItem, epoch: number) {
   const record = json2satrec(item.omm as any);
   const positions: any[] = [];
-  for (let offset = 0; offset <= 100 * 60_000; offset += 60_000) {
+  const groundPositions: any[] = [];
+  for (let offset = 0; offset <= 100 * 60_000; offset += 30_000) {
     const date = new Date(epoch + offset);
     const result = propagate(record, date);
     if (!result?.position) continue;
     const geo = eciToGeodetic(result.position, gstime(date));
-    positions.push(C.Cartesian3.fromDegrees(
-      geo.longitude * 180 / Math.PI,
-      geo.latitude * 180 / Math.PI,
-      Math.max(0, geo.height) * 1000
-    ));
+    const longitude = geo.longitude * 180 / Math.PI;
+    const latitude = geo.latitude * 180 / Math.PI;
+    positions.push(C.Cartesian3.fromDegrees(longitude, latitude, Math.max(0, geo.height) * 1000));
+    groundPositions.push(C.Cartesian3.fromDegrees(longitude, latitude, 1800));
   }
-  return positions;
+  return { positions, groundPositions };
 }
 
 export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] }: {
@@ -73,11 +79,15 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
   const viewerRef = useRef<any>(null);
   const satelliteEntityRef = useRef<any>(null);
   const trackEntityRef = useRef<any>(null);
+  const groundTrackEntityRef = useRef<any>(null);
+  const baseLayerRef = useRef<any>(null);
+  const labelsLayerRef = useRef<any>(null);
   const observerEntityRef = useRef<any>(null);
   const stationEntitiesRef = useRef<Record<string, any>>({});
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
   const [failed, setFailed] = useState(false);
+  const [mapStyle, setMapStyle] = useState<MapStyle>('satellite');
   const orbitEpoch = Math.floor(now / 60_000) * 60_000;
 
   useEffect(() => {
@@ -87,10 +97,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     loadCesium().then(C => {
       if (cancelled || !hostRef.current) return;
       viewer = new C.Viewer(hostRef.current, {
-        imageryProvider: new C.UrlTemplateImageryProvider({
-          url: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          credit: new C.Credit('Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community', true)
-        }),
+        imageryProvider: new C.UrlTemplateImageryProvider({ url: MAP_STYLES.satellite.url, maximumLevel: 19, credit: new C.Credit(MAP_STYLES.satellite.credit, true) }),
         terrainProvider: new C.EllipsoidTerrainProvider(),
         animation: false,
         timeline: false,
@@ -107,17 +114,35 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         requestRenderMode: false
       });
       viewerRef.current = viewer;
+      baseLayerRef.current = viewer.imageryLayers.get(0);
+      labelsLayerRef.current = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
+        url: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        maximumLevel: 19,
+        credit: new C.Credit('Boundaries and place names © Esri, HERE, Garmin, OpenStreetMap contributors', true)
+      }), 1);
+      labelsLayerRef.current.alpha = 0.96;
       viewer.scene.globe.enableLighting = true;
       viewer.scene.globe.showGroundAtmosphere = true;
+      viewer.scene.globe.baseColor = C.Color.fromCssColorString('#071a2b');
+      viewer.scene.globe.maximumScreenSpaceError = 1.25;
+      viewer.scene.globe.tileCacheSize = 256;
       viewer.scene.skyAtmosphere.show = true;
       viewer.scene.fog.enabled = true;
       viewer.scene.backgroundColor = C.Color.fromCssColorString('#020817');
       viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
-      viewer.scene.screenSpaceCameraController.minimumZoomDistance = 1_000;
-      viewer.scene.screenSpaceCameraController.maximumZoomDistance = 45_000_000;
+      const cameraControls = viewer.scene.screenSpaceCameraController;
+      cameraControls.minimumZoomDistance = 800;
+      cameraControls.maximumZoomDistance = 45_000_000;
+      cameraControls.enableRotate = true;
+      cameraControls.enableTilt = true;
+      cameraControls.enableZoom = true;
+      cameraControls.inertiaSpin = 0.86;
+      cameraControls.inertiaTranslate = 0.84;
+      cameraControls.inertiaZoom = 0.78;
+      cameraControls.zoomFactor = 2.0;
       viewer.camera.setView({
-        destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 20_500_000),
-        orientation: { heading: 0, pitch: -C.Math.PI_OVER_TWO, roll: 0 }
+        destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 19_000_000),
+        orientation: { heading: C.Math.toRadians(-12), pitch: C.Math.toRadians(-68), roll: 0 }
       });
       satelliteEntityRef.current = viewer.entities.add({
         name: item.name,
@@ -125,9 +150,13 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         point: { pixelSize: 15, color: C.Color.fromCssColorString('#42f5c5'), outlineColor: C.Color.WHITE, outlineWidth: 2, scaleByDistance: new C.NearFarScalar(1e6, 1.4, 2e7, 0.8) },
         label: { text: item.name, font: 'bold 13px sans-serif', fillColor: C.Color.WHITE, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -25), scaleByDistance: new C.NearFarScalar(1e6, 1, 2e7, 0.55) }
       });
+      groundTrackEntityRef.current = viewer.entities.add({
+        name: 'Proyección terrestre de la trayectoria',
+        polyline: { positions: [], width: 2, material: new C.PolylineDashMaterialProperty({ color: C.Color.fromCssColorString('#45d9ff').withAlpha(0.72), dashLength: 14 }), arcType: C.ArcType.NONE }
+      });
       trackEntityRef.current = viewer.entities.add({
-        name: 'Trayectoria orbital prevista',
-        polyline: { positions: [], width: 5, material: new C.PolylineGlowMaterialProperty({ glowPower: 0.22, color: C.Color.fromCssColorString('#ffd43b') }), arcType: C.ArcType.NONE }
+        name: 'Trayectoria orbital prevista · 100 minutos',
+        polyline: { positions: [], width: 6, material: new C.PolylineGlowMaterialProperty({ glowPower: 0.28, color: C.Color.fromCssColorString('#ffd43b') }), arcType: C.ArcType.NONE }
       });
       if (observer) {
         observerEntityRef.current = viewer.entities.add({
@@ -164,9 +193,23 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       viewerRef.current = null;
       satelliteEntityRef.current = null;
       trackEntityRef.current = null;
+      groundTrackEntityRef.current = null;
+      baseLayerRef.current = null;
+      labelsLayerRef.current = null;
       observerEntityRef.current = null;
     };
   }, [item.norad]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const C = window.Cesium;
+    if (!ready || !viewer || !C) return;
+    const previous = baseLayerRef.current;
+    if (previous) viewer.imageryLayers.remove(previous, false);
+    const style = MAP_STYLES[mapStyle];
+    baseLayerRef.current = viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({ url: style.url, maximumLevel: 19, credit: new C.Credit(style.credit, true) }), 0);
+    if (labelsLayerRef.current) viewer.imageryLayers.raiseToTop(labelsLayerRef.current);
+  }, [ready, mapStyle]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -181,8 +224,9 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     if (!ready || !viewer || !C) return;
     try {
       const positions = orbitPositions(C, item, orbitEpoch);
-      trackEntityRef.current.polyline.positions = positions;
-      setStatus('Seguimiento orbital SGP4 · imágenes Esri World Imagery · ' + positions.length + ' puntos de trayectoria');
+      trackEntityRef.current.polyline.positions = positions.positions;
+      groundTrackEntityRef.current.polyline.positions = positions.groundPositions;
+      setStatus('Órbita SGP4 completa de 100 min · ' + positions.positions.length + ' puntos · mapa con nombres y límites geográficos');
     } catch {
       setStatus('Globo 3D activo · esperando elementos orbitales válidos.');
     }
@@ -260,8 +304,9 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
     const C = window.Cesium;
     if (!viewer || !C) return;
     viewer.camera.flyTo({
-      destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 20_500_000),
-      duration: 1.4
+      destination: C.Cartesian3.fromDegrees(observer?.lon ?? -62, observer?.lat ?? -20, 3_200_000),
+      orientation: { heading: 0, pitch: C.Math.toRadians(-58), roll: 0 },
+      duration: 1.6
     });
   };
 
@@ -271,7 +316,10 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       <span className="rounded-full border border-emerald-400/40 bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> 3D ACTIVO</span>
     </div>
     <div className="relative overflow-hidden rounded-xl border border-slate-700 bg-[#020817]">
-      <div ref={hostRef} className="h-[340px] w-full sm:h-[510px]" aria-label={'Globo terrestre tridimensional con la trayectoria orbital de ' + item.name}/>
+      <div ref={hostRef} className="h-[420px] w-full sm:h-[620px]" aria-label={'Globo terrestre tridimensional con la trayectoria orbital de ' + item.name}/>
+      <div className="absolute left-3 top-3 flex max-w-[calc(100%-5.5rem)] flex-wrap gap-1 rounded-xl border border-white/15 bg-slate-950/85 p-1.5 shadow-xl backdrop-blur">
+        {(['satellite', 'relief', 'streets'] as MapStyle[]).map(style => <button key={style} type="button" onClick={() => setMapStyle(style)} aria-pressed={mapStyle === style} className={'rounded-lg px-2.5 py-2 text-[9px] font-black tracking-wide transition sm:text-[10px] ' + (mapStyle === style ? 'bg-cyan-300 text-slate-950 shadow' : 'text-slate-200 hover:bg-white/15')}>{MAP_STYLES[style].label}</button>)}
+      </div>
       <div className="absolute right-3 top-3 flex flex-col gap-1.5">
         <button type="button" onClick={() => zoom(0.55)} aria-label="Acercar globo" className="h-9 w-9 rounded-lg border border-white/25 bg-slate-950/85 text-lg font-black text-white shadow-lg hover:bg-cyan-800">+</button>
         <button type="button" onClick={() => zoom(1.8)} aria-label="Alejar globo" className="h-9 w-9 rounded-lg border border-white/25 bg-slate-950/85 text-lg font-black text-white shadow-lg hover:bg-cyan-800">−</button>
@@ -281,10 +329,10 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
       {failed && <div className="absolute inset-x-3 bottom-3 rounded-lg border border-amber-300/40 bg-slate-950/95 p-3 text-xs text-amber-100">{status}</div>}
     </div>
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
-      <span>Arrastrá para girar · rueda o controles para acercar · incliná para explorar el horizonte</span>
+      <span>Arrastrá con un dedo para girar · pellizcá para zoom · incliná el globo y explorá los continentes</span>
       <span>Imágenes: © Esri, Maxar, Earthstar Geographics y comunidad GIS</span>
     </div>
-    <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-300"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400"/> Satélite seleccionado</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400"/> Trayectoria prevista 100 min</span>{observer && <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-300"/> Tu estación</span>}</div>
+    <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-300"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400"/> Satélite seleccionado</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400"/> Órbita prevista 100 min</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-400"/> Proyección terrestre</span>{observer && <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-cyan-300"/> Tu estación</span>}</div>
     <p className="mt-2 text-[10px] text-slate-500">{status} · La nitidez máxima depende de la cobertura disponible para cada región y nivel de zoom.</p>
   </div>;
 }
