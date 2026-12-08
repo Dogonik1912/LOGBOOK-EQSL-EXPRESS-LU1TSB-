@@ -73,6 +73,7 @@ interface ReplyEQSLModalProps {
     band?: string;
     frequency?: string;
     mode?: string;
+    submode?: string;
     rst?: string;
     rstSent?: string;
     rstRcvd?: string;
@@ -568,6 +569,7 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
       band,
       frequency: frequency.trim().replace(',', '.'),
       mode: mode.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : mode,
+      ...(initialData?.submode ? { submode: initialData.submode } : {}),
       rstSent: rstSent.trim() || '59',
       rstRcvd: rstRcvd.trim() || '59',
       email: emailTo.trim() || initialData?.email || '',
