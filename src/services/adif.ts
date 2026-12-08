@@ -91,7 +91,7 @@ export function adifField(name: string, value: unknown): string {
 
 export function parseAdifRecords(source: string): QSO[] {
   const input = String(source || '');
-  const tag = /<([A-Z0-9_]+)(?::(\\d+)(?::[^>]*)?)?>/ig;
+  const tag = /<([A-Z0-9_]+)(?::(\d+)(?::[^>]*)?)?>/ig;
   const parsed: QSO[] = [];
   let inBody = false;
   let fields: Record<string,string> = {};
@@ -99,7 +99,7 @@ export function parseAdifRecords(source: string): QSO[] {
     const call = String(fields.CALL || '').trim().toUpperCase();
     const rawDate = String(fields.QSO_DATE || '').trim();
     const rawTime = String(fields.TIME_ON || '').trim();
-    if (!call || !/^\\d{8}$/.test(rawDate) || !/^\\d{4}(?:\\d{2})?$/.test(rawTime)) return;
+    if (!call || !/^\d{8}$/.test(rawDate) || !/^\d{4}(?:\d{2})?$/.test(rawTime)) return;
     const date = `${rawDate.slice(0,4)}-${rawDate.slice(4,6)}-${rawDate.slice(6,8)}`;
     const parsedDate = new Date(`${date}T00:00:00Z`);
     if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10) !== date) return;
