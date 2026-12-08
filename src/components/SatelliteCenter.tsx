@@ -538,7 +538,6 @@ export function SatelliteCenter() {
           <span className="text-sm font-black tracking-wider text-cyan-100">REPRODUCIR TRANSMISIÓN DE LA ISS</span>
           <span className="text-xs text-slate-400">El video se carga únicamente cuando pulsás reproducir</span>
         </button>}
-        <p className="border-t border-slate-800 px-3 py-2 text-[10px] leading-relaxed text-slate-400">La señal depende de NASA: durante la noche orbital o los cambios de satélite de comunicaciones puede verse la Tierra oscura, una pantalla azul o una interrupción temporal. El video se reproduce aquí mismo; no se abre otra aplicación ni una página externa.</p>
       </section>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 pt-3"><div className="text-[10px] text-slate-400"><p>Predicción orbital calculada localmente · UTC: {new Date(now).toISOString().slice(11,19)}</p><p>Datos: CelesTrak + SatNOGS DB</p></div><button type="button" onClick={() => setOpen(false)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-600 px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-red-700 sm:ml-auto sm:w-auto"><X size={17}/> CERRAR SATELITAL</button></div>
     </div>}
