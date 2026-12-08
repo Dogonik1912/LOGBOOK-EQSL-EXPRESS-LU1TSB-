@@ -199,7 +199,7 @@ export function getInitialAppLanguage(): AppLanguage {
   return detected;
 }
 
-const TRANSLATION_CACHE_KEY = 'app_translation_cache_v1';
+const TRANSLATION_CACHE_KEY = 'app_translation_cache_v2';
 const translationCache = new Map<string, string>();
 try {
   const saved = JSON.parse(localStorage.getItem(TRANSLATION_CACHE_KEY) || '{}') as Record<string, string>;
@@ -438,7 +438,7 @@ export function getRecipientLanguage(_phone?: string | null, callsign?: string |
 
 export function getLocalizedShareText(language: AppLanguage): string {
   const messages: Record<AppLanguage, string> = {
-    es: '📡 LOGBOOK eQSL EXPRESS – Todo para la radioafición en un solo lugar.\n\nRegistrá tus contactos en el Libro de Guardia, enviá y recibí eQSL fácilmente y conectate con radioaficionados de todo el mundo.\n\nEntre sus principales herramientas encontrarás:\n- 📖 Libro de Guardia digital.\n- 💌 Envío y recepción de tarjetas eQSL.\n- 🌍 Chat internacional con traducción automática a 27 idiomas.\n- 🎙️ Sala de comunicación por voz, estilo DMR.\n- 📻 Bridge de integración FT8 – JTDX – LOGBOOK eQSL EXPRESS.\n- 🌐 Informes de propagación mundial.\n- 🛠️ Muchas otras herramientas útiles para la actividad radial.\n\nLOGBOOK eQSL EXPRESS: conectividad, comunicación y herramientas para disfrutar más de la radioafición.',
+    es: '📡 LOGBOOK eQSL EXPRESS – Todo para la radioafición en un solo lugar.\n\nRegistrá tus contactos en el Logbook, enviá y recibí eQSL fácilmente y conectate con radioaficionados de todo el mundo.\n\nEntre sus principales herramientas encontrarás:\n- 📖 Logbook digital.\n- 💌 Envío y recepción de tarjetas eQSL.\n- 🌍 Chat internacional con traducción automática a 27 idiomas.\n- 🎙️ Sala de comunicación por voz, estilo DMR.\n- 📻 Bridge de integración FT8 – JTDX – LOGBOOK eQSL EXPRESS.\n- 🌐 Informes de propagación mundial.\n- 🛠️ Muchas otras herramientas útiles para la actividad radial.\n\nLOGBOOK eQSL EXPRESS: conectividad, comunicación y herramientas para disfrutar más de la radioafición.',
     en: 'Share LogBook eQSL EXPRESS: log your radio contacts and send eQSL cards easily.',
     'en-us': 'Share LogBook eQSL EXPRESS: log your radio contacts and send eQSL cards easily.',
     pt: 'Partilhe o LogBook eQSL EXPRESS: registe os seus contactos de rádio e envie eQSL facilmente.',
