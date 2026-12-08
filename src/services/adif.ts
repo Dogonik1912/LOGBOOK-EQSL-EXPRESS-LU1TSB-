@@ -69,10 +69,11 @@ export function normalizeAdifModeSelection(selection: string, suppliedSubmode = 
 }
 
 export function displayAdifMode(mode: string, submode = ''): string {
-  const sub = String(submode || '').trim().toUpperCase();
-  if (sub) return sub === 'DSTAR' ? 'D-STAR' : sub === 'FREEDV' ? 'FreeDV' : sub;
   const value = String(mode || '').trim().toUpperCase();
-  return value === 'VOI' ? 'DIGITALVOICE' : value;
+  const sub = String(submode || '').trim().toUpperCase();
+  if (!sub) return value === 'VOI' ? 'DIGITALVOICE' : value;
+  const shownSubmode = sub === 'DSTAR' ? 'D-STAR' : sub === 'FREEDV' ? 'FreeDV' : sub;
+  return `${value === 'VOI' ? 'DIGITALVOICE' : value} (${shownSubmode})`;
 }
 
 export function bandForFrequency(frequencyMHz: number): string {
