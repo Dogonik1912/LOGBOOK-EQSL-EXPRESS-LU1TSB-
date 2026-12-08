@@ -13,6 +13,7 @@ export interface QSO {
   frequency: string;     // e.g. "7.125" MHz
   mode: string;          // ADIF MODE value (canonical)
   submode?: string;      // ADIF SUBMODE value, when applicable
+  adifTimeOn?: string;   // Original ADIF TIME_ON (HHMM or HHMMSS), preserving seconds on import/export
   adifExtraFields?: Record<string, string>; // ADIF fields preserved losslessly when not mapped to app fields
   rstSent: string;       // e.g. "59", "599", "-05"
   rstRcvd: string;       // e.g. "59", "599", "+02"
