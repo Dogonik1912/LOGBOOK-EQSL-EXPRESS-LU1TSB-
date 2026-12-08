@@ -81,6 +81,7 @@ export const HAM_BANDS = [
   { name: '12m', defaultFreq: '24.930', type: 'HF' },
   { name: '10m', defaultFreq: '28.400', type: 'HF' },
   { name: '8m', defaultFreq: '40.680', type: 'VHF' },
+  { name: '6m', defaultFreq: '50.150', type: 'VHF' },
   { name: '5m', defaultFreq: '54.100', type: 'VHF' },
   { name: '4m', defaultFreq: '70.200', type: 'VHF' },
   { name: '2m', defaultFreq: '144.300', type: 'VHF' },
