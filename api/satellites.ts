@@ -15,25 +15,14 @@ export default async function handler(req: Req, res: Res) {
   try {
     if (action === 'list') {
       const groups = ['amateur', 'stations'];
-      const responses = await Promise.all(groups.map(async group => {
-        const url = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=' + group + '&FORMAT=TLE';
-        const response = await fetch(url, { headers: { 'User-Agent': 'LogBook-eQSL-Express-SATELITAL/1.0' } });
-        if (!response.ok) throw new Error('CelesTrak ' + group + ': HTTP ' + response.status);
-        return response.text();
-      }));
-      const satellites: Array<{ name: string; line1: string; line2: string; norad: number }> = [];
-      for (const raw of responses) {
-        const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-        for (let i = 0; i + 2 < lines.length; i++) {
-          if (lines[i + 1].startsWith('1 ') && lines[i + 2].startsWith('2 ')) {
-            const norad = Number(lines[i + 1].slice(2, 7));
-            if (Number.isFinite(norad)) satellites.push({ name: lines[i].replace(/^0\s*/, '').trim(), line1: lines[i + 1], line2: lines[i + 2], norad });
-            i += 2;
-          }
-        }
-      }
-      const unique = Array.from(new Map(satellites.map(s => [s.norad, s])).values());
-      return res.status(200).json({ satellites: unique, source: 'CelesTrak', fetchedAt: new Date().toISOString() });
+      const responses = await Promise.all(groups.map(group => readJson('https://celestrak.org/NORAD/elements/gp.php?GROUP=' + group + '&FORMAT=JSON')));
+      const satellites: Array<Record<string, any>> = responses.flatMap(data => Array.isArray(data) ? data : []);
+      const unique = Array.from(new Map(satellites.filter(s => Number(s.NORAD_CAT_ID) > 0).map(s => [Number(s.NORAD_CAT_ID), s])).values());
+      return res.status(200).json({
+        satellites: unique.map(s => ({ name: String(s.OBJECT_NAME || 'SATÉLITE SIN NOMBRE'), norad: Number(s.NORAD_CAT_ID), omm: s })),
+        source: 'CelesTrak OMM JSON',
+        fetchedAt: new Date().toISOString()
+      });
     }
     if (action === 'detail') {
       const norad = Number(req.query?.norad);
