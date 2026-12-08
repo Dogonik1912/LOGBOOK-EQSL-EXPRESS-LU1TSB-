@@ -559,7 +559,8 @@ function MainApp() {
       String(q.callsign || '').trim().toUpperCase(), q.date, q.time,
       String(q.band || '').trim().toUpperCase(),
       String(q.frequency || '').trim().replace(',', '.'),
-      String(q.mode || '').trim().toUpperCase(),
+      String(normalizeAdifModeSelection(q.mode, q.submode || '').mode || q.mode || '').trim().toUpperCase(),
+      String(normalizeAdifModeSelection(q.mode, q.submode || '').submode || '').trim().toUpperCase(),
       String(q.stationCallsign || defaultStation).trim().toUpperCase(),
     ].join('|');
     const known = new Set(qsos.map(keyOf));
