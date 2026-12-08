@@ -483,11 +483,12 @@ export const UserPublicProfile: React.FC = () => {
       <div className='mt-4 flex flex-col items-center gap-2'><div className='h-24 w-24 overflow-hidden rounded-full border-2 border-sky-300 bg-slate-800'>{profile.photo ? <img src={profile.photo} alt={'Foto de '+profile.callsign} className='h-full w-full object-cover' /> : <div className='flex h-full items-center justify-center text-5xl leading-none' role='img' aria-label={'Bandera de ' + country}>{flag}</div>}</div>
         <div className='flex w-full flex-wrap items-center justify-center gap-3'>
           <h4 className='font-mono text-xl font-black tracking-wider'>{displayCallsign}</h4>
-          <div className='flex items-center gap-1.5'>
-            <button type='button' onClick={() => void submitProfileLike()} disabled={Boolean(overview?.viewerLiked) || likeLoading} aria-label={overview?.viewerLiked ? 'Me gusta registrado permanentemente' : 'Dar Me gusta'} title={overview?.viewerLiked ? 'Ya diste Me gusta a este perfil' : 'Dar Me gusta'} className='inline-flex items-center justify-center rounded-lg px-1.5 py-1 text-xl disabled:cursor-default disabled:opacity-100'>
+          <div className='flex items-center gap-2'>
+            <button type='button' onClick={() => void submitProfileLike()} disabled={Boolean(overview?.viewerLiked) || likeLoading} aria-label={overview?.viewerLiked ? 'Me gusta registrado permanentemente' : 'Dar Me gusta'} title={overview?.viewerLiked ? 'Ya diste Me gusta a este perfil' : 'Dar Me gusta'} className='inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-950/40 px-2.5 py-1.5 text-sm font-bold text-white transition hover:bg-rose-900/60 disabled:cursor-default disabled:opacity-100'>
               <Heart className='h-5 w-5 fill-rose-500 text-rose-500' />
+              <span>{likeLoading ? 'Guardando…' : 'Me gusta'}</span>
             </button>
-            <button type='button' onClick={() => setLikesOpen(open => !open)} aria-expanded={likesOpen} className='text-sm font-semibold text-white hover:text-rose-200'>Me gusta <span className='ml-1 tabular-nums'>{overview?.likesCount ?? overview?.likes?.length ?? 0}</span></button>
+            <button type='button' onClick={() => setLikesOpen(open => !open)} aria-expanded={likesOpen} aria-label='Ver quién dio Me gusta' className='rounded-md px-1.5 py-1 text-sm font-semibold text-white tabular-nums hover:text-rose-200'>{overview?.likesCount ?? overview?.likes?.length ?? 0}</button>
           </div>
         </div>
         {likesOpen && <div className='w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-left'>

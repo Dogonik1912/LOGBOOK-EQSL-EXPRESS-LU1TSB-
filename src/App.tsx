@@ -897,7 +897,7 @@ function MainApp() {
           <div className="min-w-0"><DeferredMount><PrivateMessages /></DeferredMount></div>
         </div>
 
-        <Suspense fallback={<div className="min-h-16 w-full animate-pulse rounded-xl bg-slate-900/5" aria-label="Cargando LB MODULACION" />}><LBComunica /></Suspense>
+        <DeferredMount><LBComunica /></DeferredMount>
         <CommunityChat />
 
         <DeferredMount><LiveSpots /></DeferredMount>

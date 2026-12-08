@@ -446,14 +446,6 @@ export const LBComunica: React.FC = () => {
     return localStorage.getItem(`lb_comunica_rx_enabled_v1:${callsign}`) === '1';
   });
   const rxPreferenceKey = (callsign: string) => `lb_comunica_rx_enabled_v1:${callsign.trim().toUpperCase() || 'default'}`;
-  const rxSnoozeKey = (callsign: string, token: string) => `lb_comunica_rx_snooze_until_v1:${callsign.trim().toUpperCase() || 'default'}:${token || 'device'}`;
-  const isRxAutoSnoozed = (callsign: string, token: string) => {
-    const key = rxSnoozeKey(callsign, token);
-    const until = Number(localStorage.getItem(key) || 0);
-    if (until > Date.now()) return true;
-    if (until) localStorage.removeItem(key);
-    return false;
-  };
   const updateRxMode = (enabled: boolean, callsign = activeCallsign) => {
     try { localStorage.setItem(rxPreferenceKey(callsign), enabled ? '1' : '0'); } catch {}
     setRxInLogBook(enabled);
@@ -538,14 +530,9 @@ export const LBComunica: React.FC = () => {
           .filter(Boolean)
       );
       setLauncherRoomCount(callsigns.size);
-      const roomIsTransmitting = entries.some((participant:any) =>
+      setLauncherRoomTransmitting(entries.some((participant:any) =>
         String(participant?.status || '').trim().toLowerCase() === 'transmitiendo'
-      );
-      setLauncherRoomTransmitting(roomIsTransmitting);
-      // Si alguien ya está transmitiendo al entrar en la app, activar RX también.
-      if (roomIsTransmitting && !isRxAutoSnoozed(activeCallsign, deviceToken)) {
-        updateRxMode(true, activeCallsign);
-      }
+      ));
     };
     observer
       .on('presence', { event: 'sync' }, updateRoomCount)
@@ -557,10 +544,6 @@ export const LBComunica: React.FC = () => {
         if (!mounted || payload?.room !== room || !payload?.callsign) return;
         if (payload.status === 'Transmitiendo') {
           setLauncherRoomTransmitting(true);
-          // El aviso de modulación activa RX sin importar qué sección de LogBook esté visible.
-          if (!isRxAutoSnoozed(activeCallsign, deviceToken)) {
-            updateRxMode(true, activeCallsign);
-          }
         } else {
           updateRoomCount();
         }
@@ -1770,19 +1753,6 @@ export const LBComunica: React.FC = () => {
     setShareOpen(false);
   };
 
-  const closeRxForTenMinutes = () => {
-    try {
-      localStorage.setItem(rxSnoozeKey(activeCallsign, deviceToken), String(Date.now() + 10 * 60 * 1000));
-    } catch {}
-    void releaseTurn();
-    updateRxMode(false);
-    if (!backgroundEnabled) {
-      setConnection('idle');
-      setParticipants([]);
-      setPttError('');
-    }
-  };
-
   const closeRoom = () => {
     void releaseTurn();
     setIsOpen(false);
@@ -1895,7 +1865,7 @@ export const LBComunica: React.FC = () => {
         </button>
       </div>
 
-      {(backgroundEnabled || rxInLogBook) && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-3 right-3 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-2.5 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0 flex-1"><span className="block text-[10px] font-black tracking-wide">LB MODULACION · {isTalking?'TRANSMITIENDO':activeSpeaker?'SALA OCUPADA':'ESCUCHANDO'}</span><span className="block truncate text-[11px] text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" disabled={connection!=='connected'} onPointerDown={(e)=>{e.preventDefault();togglePtt();}} aria-label={isTalking?'Finalizar transmisión':'Iniciar transmisión'} aria-pressed={isTalking} title={isTalking?'Finalizar transmisión':'Pulsar para transmitir'} className={'inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-40 '+(isTalking?'border-red-300 bg-red-700 text-white':activeSpeaker||isQueued?'border-amber-300 bg-amber-800 text-white':'border-emerald-300 bg-emerald-700 text-white')}><Mic className="h-4 w-4"/>{isTalking?'FIN TX':'PTT'}</button><button type="button" onClick={()=>{updateRxMode(false);setIsOpen(true);}} className="rounded-lg bg-slate-700 px-2.5 py-2 text-[11px] font-bold">Volver</button><button type="button" onClick={()=>{if(rxInLogBook)closeRxForTenMinutes();else{void releaseTurn();updateRxMode(false);setConnection('idle');setParticipants([]);setPttError('');}if(backgroundEnabled)disableBackgroundAudio();}} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label={rxInLogBook?'Cerrar RX durante 10 minutos':'Cerrar LB MODULACION'} title={rxInLogBook?'Cerrar RX durante 10 minutos':'Cerrar LB MODULACION'}><X className="h-6 w-6 stroke-[3]"/></button></div>}
+      {(backgroundEnabled || rxInLogBook) && !isOpen && <div role="status" aria-live="polite" className="fixed bottom-3 right-3 md:bottom-auto md:top-4 md:right-4 z-[95] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl border border-emerald-400/50 bg-slate-950 px-2.5 py-2 text-white shadow-2xl"><span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-400"/><span className="min-w-0 flex-1"><span className="block text-[10px] font-black tracking-wide">LB MODULACION · {isTalking?'TRANSMITIENDO':activeSpeaker?'SALA OCUPADA':'ESCUCHANDO'}</span><span className="block truncate text-[11px] text-emerald-200">{roomTitle} · {participants.length} en sala</span></span><button type="button" disabled={connection!=='connected'} onPointerDown={(e)=>{e.preventDefault();togglePtt();}} aria-label={isTalking?'Finalizar transmisión':'Iniciar transmisión'} aria-pressed={isTalking} title={isTalking?'Finalizar transmisión':'Pulsar para transmitir'} className={'inline-flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-3 py-2 text-[11px] font-black disabled:cursor-not-allowed disabled:opacity-40 '+(isTalking?'border-red-300 bg-red-700 text-white':activeSpeaker||isQueued?'border-amber-300 bg-amber-800 text-white':'border-emerald-300 bg-emerald-700 text-white')}><Mic className="h-4 w-4"/>{isTalking?'FIN TX':'PTT'}</button><button type="button" onClick={()=>{updateRxMode(false);setIsOpen(true);}} className="rounded-lg bg-slate-700 px-2.5 py-2 text-[11px] font-bold">Volver</button><button type="button" onClick={()=>{void releaseTurn();updateRxMode(false);if(backgroundEnabled)disableBackgroundAudio();else{setConnection('idle');setParticipants([]);setPttError('');}}} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-red-300 bg-red-700 text-white shadow-[0_0_12px_#ef444499] transition hover:bg-red-600 focus:outline-none focus:ring-4 focus:ring-red-400/70" aria-label="Cerrar LB MODULACION" title="Cerrar LB MODULACION"><X className="h-6 w-6 stroke-[3]"/></button></div>}
       {isOpen && (
         <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/80 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="lb-comunica-title">
           <section className={'flex h-[100dvh] max-h-[100dvh] min-h-0 w-full max-w-7xl sm:h-[94dvh] sm:max-h-[94dvh] flex-col overflow-hidden rounded-none border border-emerald-400/40 shadow-2xl sm:rounded-2xl '+(panelLight?'bg-slate-100 text-slate-900':'bg-slate-950 text-white')}>
