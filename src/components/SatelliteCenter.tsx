@@ -152,6 +152,8 @@ export function SatelliteCenter() {
   const [contactDownlink, setContactDownlink] = useState('');
   const [contactMode, setContactMode] = useState('FM');
   const [saveStatus, setSaveStatus] = useState('');
+  const [issVideoPlaying, setIssVideoPlaying] = useState(false);
+  const [issVideoFeed, setIssVideoFeed] = useState<'hd' | 'standard'>('hd');
 
   const loadCatalog = useCallback(async (force = false) => {
     setLoading(true); setError('');
@@ -472,6 +474,38 @@ export function SatelliteCenter() {
           </>}
         </section>
       </div>
+      <section className="mt-4 overflow-hidden rounded-2xl border border-cyan-300/30 bg-slate-950 shadow-xl" aria-label="Transmisión en vivo desde la Estación Espacial Internacional">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-300/20 bg-gradient-to-r from-cyan-950/80 to-slate-900 p-3 sm:p-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Video size={19} className="text-cyan-300"/>
+              <h3 className="font-black tracking-wide text-cyan-100">ISS EN VIVO · LA TIERRA DESDE EL ESPACIO</h3>
+              <span className="rounded-full border border-red-400/40 bg-red-950/70 px-2 py-0.5 text-[9px] font-black text-red-200">NASA OFICIAL</span>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-300">Cámara exterior de la Estación Espacial Internacional · reproductor dentro de LogBook</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {issVideoPlaying && <button type="button" onClick={() => setIssVideoFeed(feed => feed === 'hd' ? 'standard' : 'hd')} className="rounded-lg border border-cyan-300/40 bg-slate-800 px-3 py-2 text-[10px] font-bold text-cyan-100 hover:bg-slate-700">CAMBIAR CÁMARA</button>}
+            <button type="button" onClick={() => setIssVideoPlaying(value => !value)} className="rounded-lg border border-cyan-200/40 bg-cyan-700 px-3 py-2 text-[10px] font-black text-white hover:bg-cyan-600">{issVideoPlaying ? 'DETENER VIDEO' : 'VER TRANSMISIÓN'}</button>
+          </div>
+        </div>
+        {issVideoPlaying ? <div className="relative aspect-video w-full bg-black">
+          <iframe
+            key={issVideoFeed}
+            className="absolute inset-0 h-full w-full border-0"
+            src={`https://www.youtube-nocookie.com/embed/${issVideoFeed === 'hd' ? '1NnJYU17ulc' : 'zY-ep8L9KGQ'}?autoplay=1&rel=0&modestbranding=1`}
+            title={issVideoFeed === 'hd' ? 'NASA: vistas HD en vivo desde la ISS' : 'NASA: video en vivo desde la ISS'}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        </div> : <button type="button" onClick={() => setIssVideoPlaying(true)} className="group flex aspect-video w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_center,_rgba(8,145,178,0.22),_rgba(2,6,23,1)_72%)] p-5 text-center transition hover:bg-cyan-950/40">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-cyan-200/50 bg-cyan-700/90 text-white shadow-lg transition group-hover:scale-105"><Play size={30} fill="currentColor"/></span>
+          <span className="text-sm font-black tracking-wider text-cyan-100">REPRODUCIR TRANSMISIÓN DE LA ISS</span>
+          <span className="text-xs text-slate-400">El video se carga únicamente cuando pulsás reproducir</span>
+        </button>}
+        <p className="border-t border-slate-800 px-3 py-2 text-[10px] leading-relaxed text-slate-400">La señal depende de NASA: durante la noche orbital o los cambios de satélite de comunicaciones puede verse la Tierra oscura, una pantalla azul o una interrupción temporal. El video se reproduce aquí mismo; no se abre otra aplicación ni una página externa.</p>
+      </section>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-700 pt-3"><div className="text-[10px] text-slate-400"><p>Predicción orbital calculada localmente · UTC: {new Date(now).toISOString().slice(11,19)}</p><p>Datos: CelesTrak + SatNOGS DB</p></div><button type="button" onClick={() => setOpen(false)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-600 px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-red-700 sm:ml-auto sm:w-auto"><X size={17}/> CERRAR SATELITAL</button></div>
     </div>}
   </section>;
