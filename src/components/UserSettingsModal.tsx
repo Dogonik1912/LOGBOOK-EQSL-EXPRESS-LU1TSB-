@@ -839,13 +839,13 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     const token = localStorage.getItem('community_chat_identity_token') || '';
     const primaryRow = accountIdentityRows.find((item) => item.is_primary) || accountIdentityRows[0];
     const primary = String(primaryRow?.callsign || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
-    const primaryType = primaryRow?.identity_type || (/^\\d{1,3}[A-Z]{1,4}\\d{1,4}$/.test(primary) ? '11m' : 'ham');
+    const primaryType = primaryRow?.identity_type || (/^\d{1,3}[A-Z]{1,4}\d{1,4}$/.test(primary) ? '11m' : 'ham');
     const secondary = secondary11mCallsign.trim().toUpperCase().replace(primaryType === '11m' ? /[^A-Z0-9]/g : /[^A-Z0-9/]/g, '');
     const isValid11m = (value: string) => {
-      const match = value.match(/^(\\d{1,3})[A-Z]{1,4}\\d{1,4}$/);
+      const match = value.match(/^(\d{1,3})[A-Z]{1,4}\d{1,4}$/);
       return Boolean(match && Number(match[1]) >= 1 && Number(match[1]) <= 99);
     };
-    const isValidHam = (value: string) => /^[A-Z0-9]{1,3}\\d[A-Z]{1,7}(?:\\/[A-Z0-9]{1,5})?$/.test(value);
+    const isValidHam = (value: string) => /^[A-Z0-9]{1,3}\d[A-Z]{1,7}(?:\/[A-Z0-9]{1,5})?$/.test(value);
 
     if (!supabase || !token || !primary || !primaryRow) {
       setIdentityLinkStatus('Esta opción requiere una identidad principal verificada.');
