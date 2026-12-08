@@ -1,0 +1,216 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Activity, ArrowDown, ArrowUp, CalendarClock, Compass, Copy, Crosshair, Globe2, MapPin, Radio, RefreshCw, Satellite, Share2, Signal, X } from 'lucide-react';
+import { twoline2satrec, propagate, gstime, eciToEcf, ecfToLookAngles } from 'satellite.js';
+import { InfoHelpButton } from './InfoHelpButton';
+
+type OrbitalItem = { name: string; line1: string; line2: string; norad: number };
+type Look = { azimuth: number; elevation: number; range: number };
+type Pass = { aos: number; tca: number; los: number; maxElevation: number };
+type Tx = { description?: string; alive?: boolean; downlink_low?: number | null; downlink_high?: number | null; uplink_low?: number | null; uplink_high?: number | null; mode?: string; baud?: number | null; status?: string };
+
+function maidenheadToLatLon(locator: string): { lat: number; lon: number } | null {
+  const value = locator.trim().toUpperCase();
+  if (!/^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2}([A-X]{2})?)?)?$/.test(value)) return null;
+  let lon = -180 + (value.charCodeAt(0) - 65) * 20;
+  let lat = -90 + (value.charCodeAt(1) - 65) * 10;
+  lon += Number(value[2]) * 2; lat += Number(value[3]);
+  let lonSize = 2, latSize = 1;
+  if (value.length >= 6) { lonSize /= 24; latSize /= 24; lon += (value.charCodeAt(4) - 65) * lonSize; lat += (value.charCodeAt(5) - 65) * latSize; }
+  if (value.length >= 8) { lonSize /= 10; latSize /= 10; lon += Number(value[6]) * lonSize; lat += Number(value[7]) * latSize; }
+  if (value.length >= 10) { lonSize /= 24; latSize /= 24; lon += (value.charCodeAt(8) - 65) * lonSize; lat += (value.charCodeAt(9) - 65) * latSize; }
+  return { lat: lat + latSize / 2, lon: lon + lonSize / 2 };
+}
+function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: number; alt: number }): Look | null {
+  try {
+    const satrec = twoline2satrec(item.line1, item.line2);
+    const result = propagate(satrec, date);
+    const position = result.position;
+    if (!position || typeof position === 'boolean') return null;
+    const ecf = eciToEcf(position, gstime(date));
+    const look = ecfToLookAngles({ latitude: observer.lat * Math.PI / 180, longitude: observer.lon * Math.PI / 180, height: observer.alt }, ecf);
+    return { azimuth: look.azimuth * 180 / Math.PI, elevation: look.elevation * 180 / Math.PI, range: look.rangeSat };
+  } catch { return null; }
+}
+function predictPasses(item: OrbitalItem, observer: { lat: number; lon: number; alt: number }, from: number): Pass[] {
+  const passes: Pass[] = [];
+  const step = 30_000;
+  let rising: number | null = null;
+  let maxElevation = -90, tca = from;
+  let previous = lookAt(item, new Date(from), observer);
+  for (let time = from + step; time <= from + 24 * 60 * 60 * 1000; time += step) {
+    const current = lookAt(item, new Date(time), observer);
+    if (!current) { previous = current; continue; }
+    if (current.elevation > maxElevation) { maxElevation = current.elevation; tca = time; }
+    if (previous && previous.elevation <= 0 && current.elevation > 0) { rising = time; maxElevation = current.elevation; tca = time; }
+    if (rising !== null && previous && previous.elevation > 0 && current.elevation <= 0) {
+      passes.push({ aos: rising, tca, los: time, maxElevation });
+      rising = null; maxElevation = -90;
+      if (passes.length >= 8) break;
+    }
+    previous = current;
+  }
+  return passes;
+}
+function fmtTime(ms: number) { return new Date(ms).toLocaleString(undefined, { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+function freq(value?: number | null) { if (!value) return '—'; return value >= 1_000_000 ? (value / 1_000_000).toFixed(5) + ' MHz' : value >= 1000 ? (value / 1000).toFixed(2) + ' kHz' : value + ' Hz'; }
+
+export function SatelliteCenter() {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<OrbitalItem[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [transmitters, setTransmitters] = useState<Tx[]>([]);
+  const [grid, setGrid] = useState(() => (localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').toUpperCase());
+  const [manualGrid, setManualGrid] = useState(grid);
+  const [observer, setObserver] = useState<{ lat: number; lon: number; alt: number } | null>(null);
+  const [locationStatus, setLocationStatus] = useState('Ingresá tu Grid Locator o autorizá la ubicación para calcular las pasadas.');
+  const [loading, setLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState('');
+  const [now, setNow] = useState(Date.now());
+  const [search, setSearch] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const loadCatalog = useCallback(async (force = false) => {
+    setLoading(true); setError('');
+    try {
+      const response = await fetch('/api/satellites?action=list' + (force ? '&refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo cargar el catálogo.');
+      setItems(Array.isArray(data.satellites) ? data.satellites : []);
+      setUpdatedAt(data.fetchedAt || new Date().toISOString());
+    } catch (e) { setError(e instanceof Error ? e.message : 'Error al cargar satélites.'); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { if (open && !items.length) void loadCatalog(); }, [open, items.length, loadCatalog]);
+  useEffect(() => { if (!open) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [open]);
+
+  const saveGrid = (value: string) => {
+    const coords = maidenheadToLatLon(value);
+    if (!coords) { setLocationStatus('Grid Locator no válido. Ejemplo: GF05'); return; }
+    setGrid(value.trim().toUpperCase()); setManualGrid(value.trim().toUpperCase());
+    localStorage.setItem('logbook_satellite_grid', value.trim().toUpperCase());
+    setObserver({ ...coords, alt: 0 });
+    setLocationStatus('Ubicación configurada desde ' + value.trim().toUpperCase() + '.');
+  };
+  const requestLocation = () => {
+    if (!navigator.geolocation) { setLocationStatus('Este navegador no ofrece geolocalización. Ingresá tu Grid Locator.'); return; }
+    setLocationStatus('Esperando permiso de ubicación…');
+    navigator.geolocation.getCurrentPosition(position => {
+      const coords = { lat: position.coords.latitude, lon: position.coords.longitude, alt: Math.max(0, position.coords.altitude || 0) / 1000 };
+      setObserver(coords);
+      setLocationStatus('Ubicación precisa activa en este dispositivo. No se envía a Supabase.');
+    }, () => setLocationStatus('No se concedió la ubicación. Podés continuar ingresando tu Grid Locator.'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 });
+  };
+
+  useEffect(() => {
+    if (open && !observer && grid) {
+      const coords = maidenheadToLatLon(grid);
+      if (coords) setObserver({ ...coords, alt: 0 });
+    }
+  }, [open, observer, grid]);
+
+  useEffect(() => {
+    if (!open || selected === null) return;
+    let active = true;
+    setDetailLoading(true); setTransmitters([]);
+    fetch('/api/satellites?action=detail&norad=' + selected)
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'No se pudieron cargar frecuencias.'); return data; })
+      .then(data => { if (active) setTransmitters(Array.isArray(data.transmitters) ? data.transmitters : []); })
+      .catch(e => { if (active) setError(e instanceof Error ? e.message : 'Error de frecuencias.'); })
+      .finally(() => { if (active) setDetailLoading(false); });
+    return () => { active = false; };
+  }, [open, selected]);
+
+  const visibleItems = useMemo(() => items.filter(item => (item.name + ' ' + item.norad).toLowerCase().includes(search.toLowerCase())).slice(0, 120), [items, search]);
+  const activeItem = items.find(item => item.norad === selected) || null;
+  const currentLook = useMemo(() => activeItem && observer ? lookAt(activeItem, new Date(now), observer) : null, [activeItem, observer, now]);
+  const passes = useMemo(() => activeItem && observer ? predictPasses(activeItem, observer, now) : [], [activeItem, observer, now - now % 60000]);
+
+  const share = async (channel: string) => {
+    const url = window.location.origin + '/#satelital';
+    const message = 'Consultá pasadas, posición y frecuencias satelitales en LogBook eQSL EXPRESS.';
+    setShareOpen(false);
+    if (channel === 'copy') { try { await navigator.clipboard.writeText(message + ' ' + url); } catch { setError('No se pudo copiar el enlace.'); } return; }
+    if (channel === 'native' && navigator.share) { try { await navigator.share({ title: 'LOGBOOK SATELITAL', text: message, url }); } catch { /* cancelado */ } return; }
+    const target = channel === 'WhatsApp' ? 'https://wa.me/?text=' + encodeURIComponent(message + ' ' + url)
+      : channel === 'Telegram' ? 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(message)
+      : channel === 'Facebook' ? 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)
+      : 'mailto:?subject=' + encodeURIComponent('LOGBOOK SATELITAL') + '&body=' + encodeURIComponent(message + ' ' + url);
+    window.open(target, '_blank', 'noopener,noreferrer');
+  };
+
+  return <section className="lb-main-section-shell my-4">
+    <div className="lb-main-section-row">
+      <InfoHelpButton title="SATELITAL" summary="Centro integrado de seguimiento de satélites para radioaficionados: pasadas previstas, posición en el cielo y frecuencias publicadas. Los cálculos se realizan en el dispositivo con elementos orbitales recientes." steps={['Configurá tu ubicación autorizando el GPS o escribiendo tu Grid Locator Maidenhead.','Elegí un satélite del catálogo de radioaficionados y estaciones espaciales.','Consultá azimut, elevación, distancia y las próximas pasadas de las siguientes 24 horas.','Revisá las frecuencias y modos publicados por SatNOGS; verificá siempre la vigencia antes de transmitir.']} purpose="Planificar contactos por satélite, orientar la antena y consultar transpondedores y modos sin salir de LogBook." highlight="La predicción orbital no confirma que un transpondedor esté activo en ese instante. Las frecuencias dependen de los datos publicados por la comunidad." />
+      <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="lb-main-section-toggle min-w-0 flex-1 text-left">
+        <span className="lb-main-section-icon"><Satellite /></span><span className="lb-main-section-title">SATELITAL</span>
+      </button>
+    </div>
+    {open && <div className="mt-3 overflow-hidden rounded-2xl border border-slate-700 bg-gradient-to-br from-[#071326] via-[#0b1b34] to-[#171536] p-3 text-white shadow-xl sm:p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="text-xl font-black tracking-wide text-cyan-200">CENTRO DE OPERACIONES SATELITALES</h2><p className="text-xs text-slate-300">Seguimiento orbital · pasadas · transpondedores</p></div>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setShareOpen(v => !v)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/50 bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600"><Share2 size={16}/> COMPARTIR</button>
+          <button type="button" onClick={() => void loadCatalog(true)} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/40 bg-slate-800 px-3 py-2 text-xs font-bold hover:bg-slate-700 disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/> ACTUALIZAR</button>
+        </div>
+      </div>
+      {shareOpen && <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-slate-600 bg-slate-900 p-3">
+        {['native','WhatsApp','Telegram','Facebook','Email','copy'].map(channel => <button key={channel} type="button" onClick={() => void share(channel)} className="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold hover:bg-slate-600">{channel === 'native' ? 'Compartir…' : channel === 'copy' ? 'Copiar enlace' : channel}</button>)}
+      </div>}
+      <div className="mb-4 grid gap-3 rounded-xl border border-cyan-300/20 bg-slate-900/70 p-3 md:grid-cols-[1fr_auto]">
+        <div className="min-w-0"><div className="mb-1 flex items-center gap-2 text-sm font-bold text-cyan-100"><MapPin size={16}/> UBICACIÓN DE OBSERVACIÓN</div><p className="mb-2 text-xs text-slate-300">{locationStatus}</p>
+          <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); saveGrid(manualGrid); }}>
+            <input value={manualGrid} onChange={event => setManualGrid(event.target.value.toUpperCase())} placeholder="Grid Locator (ej. GF05)" maxLength={10} className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono uppercase text-white"/>
+            <button type="submit" className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold hover:bg-cyan-600">USAR GRID</button>
+          </form>
+        </div>
+        <button type="button" onClick={requestLocation} className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-300/40 bg-slate-800 px-3 py-2 text-xs font-bold hover:bg-slate-700"><Crosshair size={16}/> USAR MI UBICACIÓN</button>
+      </div>
+      {error && <div role="alert" className="mb-3 rounded-lg border border-rose-400/40 bg-rose-950/50 p-3 text-sm text-rose-100">{error}<button type="button" onClick={() => setError('')} className="float-right underline">Cerrar</button></div>}
+      <div className="grid gap-3 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.5fr)]">
+        <section className="min-w-0 rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+          <div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-black text-cyan-100">CATÁLOGO DE SATÉLITES</h3><span className="text-[10px] text-slate-400">{items.length} objetos</span></div>
+          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nombre o NORAD…" className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"/>
+          <div className="max-h-[390px] space-y-1 overflow-y-auto pr-1">
+            {loading && <p className="p-3 text-sm text-slate-300">Actualizando elementos orbitales…</p>}
+            {!loading && visibleItems.map(item => <button key={item.norad} type="button" onClick={() => setSelected(item.norad)} className={'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ' + (selected === item.norad ? 'border-cyan-300 bg-cyan-950 text-cyan-100' : 'border-transparent bg-slate-800/70 text-slate-200 hover:border-slate-600 hover:bg-slate-800')}>
+              <span className="min-w-0 truncate font-semibold">{item.name}</span><span className="shrink-0 font-mono text-slate-400">#{item.norad}</span>
+            </button>)}
+            {!loading && !visibleItems.length && <p className="p-3 text-xs text-slate-400">No hay coincidencias en el catálogo cargado.</p>}
+          </div>
+          <p className="mt-3 text-[10px] text-slate-400">Elementos orbitales: CelesTrak · consulta pública almacenada en caché. {updatedAt ? 'Actualizado: ' + new Date(updatedAt).toLocaleString() : ''}</p>
+        </section>
+        <section className="min-w-0 space-y-3">
+          {!activeItem ? <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-slate-600 bg-slate-900/60 p-6 text-center"><Satellite size={42} className="mb-3 text-cyan-300"/><h3 className="font-bold text-white">Seleccioná un satélite</h3><p className="mt-1 max-w-sm text-xs text-slate-400">Se mostrarán su posición actual, próximas pasadas y datos de radio disponibles.</p></div> : <>
+            <div className="rounded-xl border border-cyan-300/25 bg-slate-900/80 p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-black text-cyan-100">{activeItem.name}</h3><p className="text-xs text-slate-400">NORAD {activeItem.norad} · Seguimiento local SGP4</p></div><span className="rounded-full border border-emerald-400/40 bg-emerald-950 px-3 py-1 text-[10px] font-bold text-emerald-200"><Activity size={12} className="mr-1 inline"/> EN SEGUIMIENTO</span></div>
+              {observer ? currentLook ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[['AZIMUT',currentLook.azimuth.toFixed(1)+'°'],['ELEVACIÓN',currentLook.elevation.toFixed(1)+'°'],['DISTANCIA',(currentLook.range).toFixed(0)+' km'],['VISIBILIDAD',currentLook.elevation > 0 ? 'SOBRE HORIZONTE' : 'BAJO HORIZONTE']].map(([label,value]) => <div key={label} className="rounded-lg bg-slate-800 p-3"><p className="text-[10px] font-bold text-slate-400">{label}</p><p className="mt-1 text-base font-black text-cyan-100">{value}</p></div>)}
+              </div> : <p className="text-sm text-amber-200">No se pudo calcular la posición para este instante.</p> : <p className="text-sm text-amber-200">Configurá tu ubicación para calcular la posición y las pasadas.</p>}
+            </div>
+            <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+              <div className="mb-3 flex items-center gap-2"><CalendarClock size={17} className="text-cyan-300"/><h3 className="font-black text-cyan-100">PRÓXIMAS PASADAS · 24 HORAS</h3></div>
+              {!observer ? <p className="text-xs text-slate-400">Falta la ubicación del observador.</p> : passes.length ? <div className="space-y-2">{passes.map((pass,index) => <div key={pass.aos} className="grid gap-1 rounded-lg border border-slate-700 bg-slate-800/70 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
+                <div><p className="text-[10px] text-slate-400">INICIO · AOS</p><p className="text-xs font-bold">{fmtTime(pass.aos)}</p></div>
+                <div><p className="text-[10px] text-slate-400">MÁXIMA ELEVACIÓN</p><p className="text-xs font-bold text-emerald-300">{pass.maxElevation.toFixed(1)}° · {fmtTime(pass.tca)}</p></div>
+                <div><p className="text-[10px] text-slate-400">FIN · LOS</p><p className="text-xs font-bold">{fmtTime(pass.los)}</p></div>
+                <span className="rounded-md bg-cyan-950 px-2 py-1 text-center text-[10px] font-bold text-cyan-200">{Math.round((pass.los-pass.aos)/60000)} min</span>
+              </div>)}</div> : <p className="text-xs text-slate-400">No se detectaron pasadas sobre el horizonte en las próximas 24 horas con los elementos actuales.</p>}
+            </div>
+            <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-black text-cyan-100">FRECUENCIAS Y MODOS PUBLICADOS</h3>{detailLoading && <RefreshCw size={14} className="animate-spin text-cyan-300"/>}</div>
+              {transmitters.length ? <div className="space-y-2">{transmitters.map((tx,index) => <div key={index} className="rounded-lg border border-slate-700 bg-slate-800/70 p-3">
+                <p className="mb-2 text-xs font-bold text-white">{tx.description || 'Transpondedor / transmisor'} <span className="ml-1 text-[10px] text-slate-400">{tx.alive === false ? '· estado no activo' : '· estado publicado activo'}</span></p>
+                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><p className="text-[10px] text-slate-400">UPLINK</p><p className="font-mono text-cyan-200">{freq(tx.uplink_low)}{tx.uplink_high && tx.uplink_high !== tx.uplink_low ? ' – '+freq(tx.uplink_high) : ''}</p></div><div><p className="text-[10px] text-slate-400">DOWNLINK</p><p className="font-mono text-emerald-200">{freq(tx.downlink_low)}{tx.downlink_high && tx.downlink_high !== tx.downlink_low ? ' – '+freq(tx.downlink_high) : ''}</p></div><div><p className="text-[10px] text-slate-400">MODO</p><p className="font-bold">{tx.mode || '—'}</p></div><div><p className="text-[10px] text-slate-400">BAUD</p><p className="font-bold">{tx.baud || '—'}</p></div></div>
+              </div>)}</div> : <p className="text-xs text-slate-400">{detailLoading ? 'Consultando SatNOGS…' : 'No hay transmisores publicados para este satélite en SatNOGS.'}</p>}
+              <p className="mt-3 text-[10px] text-slate-500">Frecuencias: SatNOGS DB (CC BY-SA 4.0). La disponibilidad operativa puede cambiar; confirmar antes de transmitir.</p>
+            </div>
+          </>}
+        </section>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 pt-3 text-[10px] text-slate-400"><span>Predicción orbital calculada localmente · UTC: {new Date(now).toISOString().slice(11,19)}</span><span>Datos: CelesTrak + SatNOGS DB</span></div>
+    </div>}
+  </section>;
+}
