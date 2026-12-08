@@ -8,7 +8,7 @@ import { supabase } from '../services/supabaseClient';
 import { persistIdentity, verifyRecoveryStorage } from './InitialSdValidation';
 import { isValidMaidenheadLocator, maidenheadToPoint } from '../services/dxDistance';
 import { loadLeaflet } from '../services/leaflet';
-import { Settings, Check, X, Image as ImageIcon, Trash2, Mail, Copy, Trophy, ChevronDown, Camera, MapPin, Search, LocateFixed, Crosshair } from 'lucide-react';
+import { Settings, Check, X, Image as ImageIcon, Trash2, Mail, Copy, Trophy, ChevronDown, Camera, MapPin, Search, LocateFixed, Crosshair, Plus } from 'lucide-react';
 
 function gridPointToMaidenhead(latitude: number, longitude: number): string | null {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
@@ -72,6 +72,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [gridSaveStatus, setGridSaveStatus] = useState('');
   const [callsignSaveBusy, setCallsignSaveBusy] = useState(false);
   const [callsignSaveStatus, setCallsignSaveStatus] = useState('');
+  const [secondary11mCallsign, setSecondary11mCallsign] = useState('');
+  const [accountIdentityRows, setAccountIdentityRows] = useState<Array<{ callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean }>>([]);
+  const [identityLinkBusy, setIdentityLinkBusy] = useState(false);
+  const [identityLinkStatus, setIdentityLinkStatus] = useState('');
   const [communitySection, setCommunitySection] = useState<'competitions' | null>(null);
   const [weeklyHistoryOpen, setWeeklyHistoryOpen] = useState(false);
   const [weeklyHistory, setWeeklyHistory] = useState<Array<{
@@ -316,6 +320,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     }
   };
 
+
+  useEffect(() => {
+    if (isOpen) void loadAccountIdentityRows();
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -815,6 +823,63 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     }
   };
 
+  const loadAccountIdentityRows = async () => {
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    if (!supabase || !token) { setAccountIdentityRows([]); return; }
+    const { data, error } = await supabase.rpc('community_account_identities', { p_token: token });
+    if (error || !Array.isArray(data)) { setAccountIdentityRows([]); return; }
+    setAccountIdentityRows(data.filter((item: any) => item && typeof item.callsign === 'string').map((item: any) => ({
+      callsign: String(item.callsign).trim().toUpperCase(),
+      identity_type: item.identity_type === '11m' ? '11m' : 'ham',
+      is_primary: item.is_primary === true,
+    })));
+  };
+
+  const handleLink11mIdentity = async () => {
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    const primary = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    const secondary = secondary11mCallsign.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const match = secondary.match(/^(\d{1,3})[A-Z]{1,4}\d{1,4}$/);
+    if (!supabase || !token || !primary || !/^[A-Z0-9]{1,3}\d[A-Z]{1,4}(?:\/[A-Z0-9]{1,4})?$/.test(primary)) {
+      setIdentityLinkStatus('Esta opción requiere una cuenta principal de radioaficionado verificada.');
+      return;
+    }
+    if (!match || Number(match[1]) < 1 || Number(match[1]) > 99) {
+      setIdentityLinkStatus('Ingresá una SD válida de 11 metros con división internacional, por ejemplo 4RC978 o 34RC879.');
+      return;
+    }
+    if (accountIdentityRows.some((item) => item.identity_type === '11m')) {
+      setIdentityLinkStatus('Esta cuenta ya tiene una identidad de 11 metros vinculada.');
+      return;
+    }
+    setIdentityLinkBusy(true);
+    setIdentityLinkStatus('Verificando y vinculando la SD…');
+    try {
+      const { data, error } = await supabase.rpc('link_community_account_identity', {
+        p_primary_callsign: primary, p_token: token, p_secondary_callsign: secondary,
+      });
+      if (error || !data?.ok) {
+        const reason = String(data?.reason || '');
+        setIdentityLinkStatus(reason === 'taken' ? 'Esa SD ya está registrada por otra cuenta.'
+          : reason === '11m_identity_already_linked' ? 'Esta cuenta ya tiene otra identidad de 11 metros vinculada.'
+          : reason === 'primary_must_be_ham' ? 'La identidad principal debe ser un indicativo de radioaficionado.'
+          : 'No se pudo validar y vincular la SD. No se creó ninguna identidad.');
+        return;
+      }
+      localStorage.setItem('cb_station_callsign', secondary);
+      localStorage.setItem('community_chat_active_callsign', secondary);
+      setSecondary11mCallsign('');
+      await loadAccountIdentityRows();
+      window.dispatchEvent(new CustomEvent('community-active-identity-changed', { detail: { callsign: secondary } }));
+      window.dispatchEvent(new Event('user-profile-updated'));
+      setIdentityLinkStatus(data.already_linked ? 'Esta SD ya estaba vinculada a tu cuenta.'
+        : 'Identidad de 11 metros creada y vinculada correctamente. Ya está seleccionada para cargar QSO y enviar eQSL.');
+      onUpdate();
+    } catch {
+      setIdentityLinkStatus('No se pudo conectar con el servicio de identidades. Intentá nuevamente.');
+    } finally { setIdentityLinkBusy(false); }
+  };
+
   const handleSaveCallsign = async () => {
     const finalCall = callsign.trim().toUpperCase();
     if (isVerifiedCallsign) return;
@@ -966,6 +1031,34 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             </div>
             <button type="button" onClick={() => { const ownCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || callsign).trim().toUpperCase(); if (ownCallsign.length >= 3) window.dispatchEvent(new CustomEvent('open-user-profile', { detail: { callsign: ownCallsign } })); }} className="w-full rounded-lg bg-sky-600 px-3 py-2.5 text-sm font-black text-white hover:bg-sky-500">VER MI PERFIL PÚBLICO</button>
           </section>
+          {isVerifiedCallsign && accountIdentityRows.some((item) => item.identity_type === 'ham') && (
+            <section className="overflow-hidden rounded-xl border border-sky-500/40 bg-sky-950/20 p-3.5 space-y-3" aria-labelledby="secondary-11m-identity-title">
+              <div>
+                <h3 id="secondary-11m-identity-title" className="text-sm font-black text-sky-200">IDENTIDAD ADICIONAL DE 11 METROS</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-300">Si te registraste como radioaficionado, podés vincular una SD de 11 metros a esta misma cuenta. Tu indicativo principal y tus registros de radioafición no se modifican.</p>
+              </div>
+              {accountIdentityRows.filter((item) => item.identity_type === '11m').map((item) => (
+                <div key={item.callsign} className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-200">
+                  ✓ Identidad 11 metros vinculada: <strong className="font-mono">{item.callsign}</strong>
+                </div>
+              ))}
+              {!accountIdentityRows.some((item) => item.identity_type === '11m') && (
+                <>
+                  <label htmlFor="secondary-11m-callsign" className="block text-xs font-semibold text-slate-200">Tu SD de 11 metros</label>
+                  <input id="secondary-11m-callsign" type="text" autoCapitalize="characters" value={secondary11mCallsign}
+                    onChange={(event) => setSecondary11mCallsign(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                    placeholder="Ejemplo: 4RC978" maxLength={12}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm font-bold uppercase text-amber-300 focus:border-sky-400 focus:outline-none" />
+                  <button type="button" onClick={() => void handleLink11mIdentity()} disabled={identityLinkBusy || !secondary11mCallsign.trim()}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-3 py-2.5 text-xs font-black text-white hover:bg-sky-500 disabled:opacity-50">
+                    <Plus className="h-4 w-4" /> {identityLinkBusy ? 'VINCULANDO…' : 'CREAR IDENTIDAD DE 11 METROS'}
+                  </button>
+                </>
+              )}
+              {identityLinkStatus && <p role="status" className="text-xs leading-relaxed text-sky-200">{identityLinkStatus}</p>}
+            </section>
+          )}
+
           {/* Los usuarios con SD verificada usan la identidad registrada automáticamente. */}
           {!isVerifiedCallsign && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
