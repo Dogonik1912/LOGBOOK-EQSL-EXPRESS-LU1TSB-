@@ -181,6 +181,11 @@ export function qsoToAdifRecord(qso: QSO, operatorCallsign: string): string {
     adifField('MY_ITU_ZONE', qso.contestStationData?.ituZone),
     adifField('TX_PWR', qso.contestStationData?.power),
   ].filter(Boolean);
+  for (const [key, value] of Object.entries(qso.contestData || {})) {
+    if (key.startsWith('__')) continue;
+    const tag = `APP_LOGBOOK_${key.replace(/[^A-Z0-9_]/gi, '_').toUpperCase()}`;
+    if (/^[A-Z][A-Z0-9_]*$/.test(tag)) fields.push(adifField(tag, value));
+  }
   const reserved = new Set(['CALL','QSO_DATE','TIME_ON','BAND','FREQ','MODE','SUBMODE','STATION_CALLSIGN','OPERATOR','APP_LOGBOOK_OPERATOR_NAME','MY_CITY','MY_GRIDSQUARE','MY_CQ_ZONE','MY_ITU_ZONE','TX_PWR','RST_SENT','RST_RCVD','NAME','COUNTRY','GRIDSQUARE','COMMENT','EMAIL','STX_STRING','SRX_STRING','QSL_SENT','QSL_RCVD','MY_SIG','MY_SIG_INFO']);
   for (const [rawName, rawValue] of Object.entries(qso.adifExtraFields || {})) {
     const name = rawName.toUpperCase();
