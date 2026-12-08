@@ -1412,7 +1412,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               required
               value={mode}
               onChange={(e) => { handleModeChange(e.target.value); setValidationError(''); }}
-              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, HAM_MODES.some((availableMode) => availableMode.trim().toUpperCase() === String(mode || '').trim().toUpperCase()))}`}
+              className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-xs font-mono text-white focus:border-amber-400 focus:outline-hidden ${requiredInputClass(mode, normalizeAdifModeSelection(mode).valid)}`}
             >
               {HAM_MODES.map((m) => (
                 <option key={m} value={m}>
