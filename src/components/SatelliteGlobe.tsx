@@ -103,6 +103,16 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState('Preparando globo 3D e imágenes satelitales de alta resolución…');
   const [failed, setFailed] = useState(false);
+  const [stationLabel, setStationLabel] = useState(getStationLabel);
+  useEffect(() => {
+    const refreshLabel = () => setStationLabel(getStationLabel());
+    window.addEventListener('user-profile-updated', refreshLabel);
+    window.addEventListener('storage', refreshLabel);
+    return () => {
+      window.removeEventListener('user-profile-updated', refreshLabel);
+      window.removeEventListener('storage', refreshLabel);
+    };
+  }, []);
   const [mapStyle, setMapStyle] = useState<MapStyle>(() => {
     try {
       const saved = localStorage.getItem('logbook_satellite_globe_map_style');
@@ -222,7 +232,7 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
           name: 'Estación del observador',
           position: C.Cartesian3.fromDegrees(observer.lon, observer.lat, 0),
           point: { pixelSize: 12, color: C.Color.CYAN, outlineColor: C.Color.WHITE, outlineWidth: 2 },
-          label: { text: getStationLabel(), font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
+          label: { text: stationLabel, font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
         });
       }
       const clickHandler = new C.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -316,9 +326,9 @@ export function SatelliteGlobe({ item, now, observer, currentGeo, stations = [] 
         label: { text: 'TU ESTACIÓN', font: 'bold 11px sans-serif', fillColor: C.Color.CYAN, outlineColor: C.Color.BLACK, outlineWidth: 3, style: C.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new C.Cartesian2(0, -20) }
       });
     }
-    if (observerEntityRef.current?.label) observerEntityRef.current.label.text = getStationLabel();
+    if (observerEntityRef.current?.label) observerEntityRef.current.label.text = stationLabel;
     viewer.scene.requestRender();
-  }, [ready, observer?.lat, observer?.lon]);
+  }, [ready, observer?.lat, observer?.lon, stationLabel]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
