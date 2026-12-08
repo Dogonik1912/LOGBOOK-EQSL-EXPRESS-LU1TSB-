@@ -146,7 +146,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     const term = searchTerm.trim().toLowerCase();
     return (!term || [q.callsign, getQsoContactName(q), q.date, q.time, q.band, q.frequency, q.mode, q.country, q.grid, ...Object.values(q.contestData || {})].some((v) => String(v || '').toLowerCase().includes(term))) &&
       (filterBand === 'ALL' || q.band === filterBand) &&
-      (filterMode === 'ALL' || q.mode === filterMode);
+      (filterMode === 'ALL' || (q.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : q.mode) === filterMode);
   });
   const selectedVisibleCount = visibleQSOs.filter((q) => selectedQsoIds.includes(q.id)).length;
   const toggleSelectAllVisible = () => {
@@ -876,7 +876,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                     {/* Modo */}
                     <td className="py-2.5 px-2 font-mono">
                       <span className="px-1.5 py-0.5 rounded-sm bg-slate-800 text-slate-200 text-[11px] font-semibold border border-slate-700">
-                        {q.mode}
+                        {q.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : q.mode}
                       </span>
                       {q.llotaReference && <div className="mt-1 text-[10px] font-mono font-semibold text-teal-300">LLOTA · {q.llotaReference}</div>}
                     </td>
