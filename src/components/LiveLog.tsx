@@ -496,7 +496,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
       const parsed = parseAdifRecords(content);
       if (parsed.length) {
         onImportADIF(parsed);
-        window.alert(`Importación ADIF completada: ${parsed.length} QSO preparados para incorporar al Archivo de log.`);
       } else {
         window.alert('No se encontraron QSO ADIF válidos. Comprobá que el archivo contenga CALL, QSO_DATE, TIME_ON, BAND/FREQ y MODE.');
       }
