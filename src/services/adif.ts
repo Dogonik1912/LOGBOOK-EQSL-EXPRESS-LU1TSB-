@@ -1,5 +1,4 @@
 import type { QSO } from '../types';
-import { HAM_BANDS } from '../types';
 
 export const ADIF_VERSION = '3.1.8';
 
