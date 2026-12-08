@@ -138,6 +138,8 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   });
   const [eqslPostSent, setEqslPostSent] = useState(false);
   const [eqslPostSending, setEqslPostSending] = useState(false);
+  const [showTqslGuide, setShowTqslGuide] = useState(false);
+  const [tqslGuideStep, setTqslGuideStep] = useState(0);
   const [themeNotice, setThemeNotice] = useState('');
   const [signatureEnabled, setSignatureEnabled] = useState(() => localStorage.getItem('eqsl_signature_enabled') !== 'false');
   const [signatureText, setSignatureText] = useState(() => getFirma().slice(0, 30));
@@ -799,6 +801,9 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   };
 
   const isQsoValidForEQSL = () => Boolean(qso);
+  const frequencyMHz = Number.parseFloat(String(qso?.frequency || '').replace(',', '.'));
+  const isElevenMetersQSO = /11\\s?m|11\\s?metros|\\bcb\\b/i.test(String(qso?.band || '')) ||
+    (Number.isFinite(frequencyMHz) && frequencyMHz >= 26.965 && frequencyMHz <= 27.999);
 
   return (
     <div className="fixed inset-0 z-[210] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-xs overflow-y-auto">
@@ -831,6 +836,13 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
           </div>
         </div>
 
+        {!isElevenMetersQSO && <button
+          type="button"
+          onClick={() => { setTqslGuideStep(0); setShowTqslGuide(true); }}
+          className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-cyan-400 bg-cyan-950 px-4 py-3.5 text-center text-sm font-extrabold leading-5 text-cyan-100 shadow-lg hover:bg-cyan-900"
+        >
+          CERTIFICADO PERSONAL LoTW / TQSL · SOLICITAR CON ARRL
+        </button>}
         {/* Galería unificada: diseños incluidos en la app y fotos subidas por el usuario. */}
         <div className="mb-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -1012,6 +1024,45 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
             )}
           </div>
         </div>
+        {showTqslGuide && (
+          <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="Asistente para solicitar certificado LoTW">
+            <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-cyan-400/50 bg-slate-950 p-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-bold uppercase tracking-wider text-cyan-300">LogBook eQSL EXPRESS · LoTW</p><h3 className="mt-1 text-lg font-extrabold text-white">Asistente para tu certificado personal TQSL</h3><p className="mt-1 text-xs text-slate-400">Paso {tqslGuideStep + 1} de 4</p></div>
+                <button type="button" onClick={() => setShowTqslGuide(false)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800" aria-label="Cerrar asistente">✕</button>
+              </div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-cyan-400 transition-all" style={{width: ((tqslGuideStep + 1) * 25) + '%'}} /></div>
+              {tqslGuideStep === 0 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+                <h4 className="text-base font-bold text-white">1. Descargá TQSL desde ARRL</h4>
+                <p>Instalá el programa gratuito TrustedQSL (TQSL) en una computadora Windows, macOS o Linux. Este trámite no se completa solamente desde el navegador del teléfono.</p>
+                <a href="https://www.arrl.org/tqsl-download" target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 py-3 font-bold text-white hover:bg-cyan-600">DESCARGAR TQSL DESDE ARRL <ExternalLink className="h-4 w-4" /></a>
+              </section>}
+              {tqslGuideStep === 1 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+                <h4 className="text-base font-bold text-white">2. Crear la solicitud de certificado</h4>
+                <ol className="list-decimal space-y-2 pl-5"><li>Abrí TQSL Certificates.</li><li>Elegí <strong>Request New Callsign Certificate</strong>.</li><li>Ingresá tu indicativo, entidad DXCC, nombre legal, domicilio y correo.</li><li>Generá el archivo de solicitud TQ5 y conservá el archivo en ese equipo.</li></ol>
+                <a href="https://lotw.arrl.org/lotw-help/addcertreq/?lang=en" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-cyan-300 underline">Instrucciones oficiales <ExternalLink className="h-3.5 w-3.5" /></a>
+              </section>}
+              {tqslGuideStep === 2 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+                <h4 className="text-base font-bold text-white">3. Verificar tu identidad ante ARRL</h4>
+                <p>Para indicativos emitidos fuera de Estados Unidos, ARRL puede solicitar copia de tu licencia de radioaficionado y de otro documento oficial que acredite tu nombre y domicilio.</p>
+                <p>La documentación se envía directamente a <a className="font-bold text-cyan-300 underline" href="mailto:LoTW-help@arrl.org">LoTW-help@arrl.org</a> o por los medios oficiales indicados por ARRL.</p>
+                <p className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-3 text-emerald-100"><strong>Privacidad:</strong> LogBook no recibe ni almacena tus documentos. Se entregan directamente a ARRL.</p>
+                <a href="https://lotw.arrl.org/lotw-help/authentication/?lang=en" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-cyan-300 underline">Requisitos oficiales de identidad <ExternalLink className="h-3.5 w-3.5" /></a>
+              </section>}
+              {tqslGuideStep === 3 && <section className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+                <h4 className="text-base font-bold text-white">4. Instalar y proteger tu certificado</h4>
+                <p>Cuando ARRL apruebe la solicitud, recibirás instrucciones y el archivo TQ6. Importalo en TQSL desde el mismo equipo donde generaste el TQ5. Configurá tu Station Location y hacé una copia de seguridad protegida.</p>
+                <p className="rounded-lg border border-cyan-500/40 bg-cyan-950/30 p-3 text-cyan-100">El certificado es personal. La clave privada debe permanecer bajo tu control y nunca debe compartirse con LogBook. La emisión y aprobación dependen exclusivamente de ARRL.</p>
+                <a href="https://lotw.arrl.org/lotw-help/getting-started/?lang=en" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-cyan-300 underline">Abrir guía oficial LoTW <ExternalLink className="h-3.5 w-3.5" /></a>
+              </section>}
+              <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-800 pt-4">
+                <button type="button" onClick={() => setTqslGuideStep((step) => Math.max(0, step - 1))} disabled={tqslGuideStep === 0} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-bold text-slate-200 disabled:opacity-30">Anterior</button>
+                {tqslGuideStep < 3 ? <button type="button" onClick={() => setTqslGuideStep((step) => Math.min(3, step + 1))} className="rounded-lg bg-cyan-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-cyan-500">Siguiente paso</button> : <button type="button" onClick={() => setShowTqslGuide(false)} className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-extrabold text-white hover:bg-emerald-500">Finalizar</button>}
+              </div>
+              <p className="mt-3 text-center text-[11px] text-slate-500">Asistente informativo. LogBook no emite certificados ni interviene en la verificación de ARRL.</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
