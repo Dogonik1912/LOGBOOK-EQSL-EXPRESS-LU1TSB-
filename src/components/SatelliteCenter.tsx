@@ -134,6 +134,7 @@ export function SatelliteCenter() {
   });
   const [selected, setSelected] = useState<number | null>(() => { const value = Number(localStorage.getItem('logbook_satellite_selected_norad')); return Number.isFinite(value) && value > 0 ? value : null; });
   const [transmitters, setTransmitters] = useState<Tx[]>([]);
+  const [publishedFrequenciesOpen, setPublishedFrequenciesOpen] = useState(false);
   const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
   const [manualStationLocators, setManualStationLocators] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('logbook_satellite_manual_station_locators') || '{}'); } catch { return {}; } });
   const [grid, setGrid] = useState(() => (localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').toUpperCase());
@@ -483,13 +484,25 @@ export function SatelliteCenter() {
               </div>)}</div> : <p className="text-xs text-slate-400">No se detectaron pasadas sobre el horizonte en las próximas 24 horas con los elementos actuales.</p>}
             </div>
             <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
-              <div className="mb-2 flex items-center justify-between gap-2"><h3 className="font-black text-cyan-100">FRECUENCIAS Y MODOS PUBLICADOS</h3>{detailLoading && <RefreshCw size={14} className="animate-spin text-cyan-300"/>}</div>
+              <div className="flex items-center gap-2">
+                <button type="button" aria-expanded={publishedFrequenciesOpen} onClick={() => setPublishedFrequenciesOpen(value => !value)} className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg py-1 text-left hover:text-cyan-200">
+                  <span className="font-black text-cyan-100">FRECUENCIAS Y MODOS PUBLICADOS</span>
+                  <span className="shrink-0 text-lg font-black text-cyan-300">{publishedFrequenciesOpen ? '▴' : '▾'}</span>
+                </button>
+                {detailLoading && <RefreshCw size={14} className="animate-spin text-cyan-300"/>}
+                {publishedFrequenciesOpen && <button type="button" aria-label="Cerrar frecuencias y modos publicados" title="Cerrar" onClick={() => setPublishedFrequenciesOpen(false)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-300 bg-red-600 text-white hover:bg-red-700"><X size={17}/></button>}
+              </div>
+              {publishedFrequenciesOpen && <div className="mt-3">
               {transmitters.length ? <div className="space-y-2">{transmitters.map((tx,index) => <div key={index} className="rounded-lg border border-slate-700 bg-slate-800/70 p-3">
                 <p className="mb-2 text-xs font-bold text-white">{tx.description || 'Transpondedor / transmisor'} <span className="ml-1 text-[10px] text-slate-400">{tx.alive === false ? '· estado no activo' : '· estado publicado activo'}</span></p>
                 <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4"><div><p className="text-[10px] text-slate-400">UPLINK</p><p className="font-mono text-cyan-200">{freq(tx.uplink_low)}{tx.uplink_high && tx.uplink_high !== tx.uplink_low ? ' – '+freq(tx.uplink_high) : ''}</p></div><div><p className="text-[10px] text-slate-400">DOWNLINK</p><p className="font-mono text-emerald-200">{freq(tx.downlink_low)}{tx.downlink_high && tx.downlink_high !== tx.downlink_low ? ' – '+freq(tx.downlink_high) : ''}</p></div><div><p className="text-[10px] text-slate-400">MODO</p><p className="font-bold">{tx.mode || '—'}</p></div><div><p className="text-[10px] text-slate-400">BAUD</p><p className="font-bold">{tx.baud || '—'}</p></div></div>
                 {tx.uplink_low ? <button type="button" onClick={() => selectTransponderForQso(tx)} className="mt-2 rounded-lg border border-cyan-300/40 bg-cyan-900/70 px-3 py-1.5 text-[10px] font-bold text-cyan-100 hover:bg-cyan-800">USAR ESTE TRANSPONDEDOR PARA EL QSO</button> : null}
               </div>)}</div> : <p className="text-xs text-slate-400">{detailLoading ? 'Consultando SatNOGS…' : 'No hay transmisores publicados para este satélite en SatNOGS.'}</p>}
               <p className="mt-3 text-[10px] text-slate-500">Frecuencias: SatNOGS DB (CC BY-SA 4.0). La disponibilidad operativa puede cambiar; confirmar antes de transmitir.</p>
+              <div className="mt-3 flex justify-end border-t border-slate-700 pt-3">
+                <button type="button" onClick={() => setPublishedFrequenciesOpen(false)} className="rounded-lg border border-red-300 bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700">CERRAR</button>
+              </div>
+              </div>}
               <div className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-950/30 p-3">
                 <div className="mb-2 flex items-center gap-2"><Radio size={16} className="text-emerald-300"/><h3 className="font-black text-emerald-100">REGISTRAR QSO SATELITAL</h3></div>
                 <p className="mb-3 text-xs text-slate-300">Ingresá el indicativo del corresponsal. La app precarga el primer transpondedor publicado cuando hay datos; podés elegir otro o editar manualmente Uplink y Downlink. Un toque guarda el contacto directamente en tu Archivo de log.</p>
