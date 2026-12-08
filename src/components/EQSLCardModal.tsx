@@ -361,7 +361,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
         { label: 'FECHA (UTC)', val: qso.date },
         { label: 'HORA (UTC)', val: `${qso.time} UTC` },
         { label: 'BANDA / FREQ', val: `${qso.band} (${qso.frequency} MHz)` },
-        { label: 'MODO', val: qso.mode },
+        { label: 'MODO', val: qso.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : qso.mode },
         { label: 'RST ENVIADA / REC.', val: `${qso.rstSent || '59'} / ${qso.rstRcvd || '59'}` },
       ];
 
@@ -506,7 +506,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       time: qso.time,
       band: qso.band,
       freq: qso.frequency,
-      mode: qso.mode,
+      mode: qso.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : qso.mode,
       rst: qso.rstSent || '59',
     });
     return `${origin}/?${params.toString()}`;
