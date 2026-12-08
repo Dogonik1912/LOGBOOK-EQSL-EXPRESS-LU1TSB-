@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarClock, Crosshair, MapPin, Radio, RefreshCw, Satellite, Share2, X } from 'lucide-react';
+import { Activity, CalendarClock, Crosshair, MapPin, Play, Radio, RefreshCw, Satellite, Share2, Video, X } from 'lucide-react';
 import { json2satrec, propagate, gstime, eciToEcf, ecfToLookAngles, eciToGeodetic } from 'satellite.js';
 import { InfoHelpButton } from './InfoHelpButton';
 import { SatelliteGlobe } from './SatelliteGlobe';
