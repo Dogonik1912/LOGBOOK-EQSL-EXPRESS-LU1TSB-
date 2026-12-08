@@ -457,6 +457,7 @@ function MainApp() {
     }
   };
   const [activeEQSLQSO, setActiveEQSLQSO] = useState<QSO | null>(null);
+  const [isEQSLCardModalOpen, setIsEQSLCardModalOpen] = useState(false);
   const [activeEQSLOrigin, setActiveEQSLOrigin] = useState<'archivo' | 'guardia'>('guardia');
   const [activeEQSLDeliveryMethod, setActiveEQSLDeliveryMethod] = useState<'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post' | null>(null);
   const [isReplyModalOpen, setIsReplyModalOpen] = useState(false);
@@ -954,9 +955,12 @@ function MainApp() {
             onDeleteQSOs={handleDeleteQSOs}
             onDeleteArchivedLog={handleDeleteArchivedLog}
             onOpenEQSL={(qso, method) => {
+              // Clonar el QSO fuerza una actualización incluso si la fila conserva
+              // la misma referencia; abrir el modal es independiente del método.
               setActiveEQSLOrigin('archivo');
-              setActiveEQSLDeliveryMethod(method || null);
-              setActiveEQSLQSO(qso);
+              setActiveEQSLDeliveryMethod(method || qso.eqslDeliveryMethod || null);
+              setActiveEQSLQSO({ ...qso });
+              setIsEQSLCardModalOpen(true);
             }}
             onImportADIF={handleImportADIF}
             onSendEQSLEmail={(qso) => {
@@ -1006,13 +1010,14 @@ function MainApp() {
       /></Suspense>}
 
       {/* Modal de Tarjeta eQSL Express */}
-      {activeEQSLQSO && <Suspense fallback={null}><EQSLCardModal
-        isOpen={Boolean(activeEQSLQSO)}
+      {isEQSLCardModalOpen && activeEQSLQSO && <Suspense fallback={<div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 text-white">Abriendo generador eQSL…</div>}><EQSLCardModal
+        isOpen={isEQSLCardModalOpen}
         qso={activeEQSLQSO}
         origin={activeEQSLOrigin}
         deliveryMethod={activeEQSLDeliveryMethod}
         onMarkSent={(sentQso) => handleUpdateQSO(sentQso)}
         onClose={() => {
+          setIsEQSLCardModalOpen(false);
           setActiveEQSLQSO(null);
           setActiveEQSLDeliveryMethod(null);
         }}
