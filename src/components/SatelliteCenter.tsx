@@ -120,6 +120,7 @@ export function SatelliteCenter() {
   const [contactDownlink, setContactDownlink] = useState('');
   const [contactMode, setContactMode] = useState('FM');
   const [saveStatus, setSaveStatus] = useState('');
+  const [imageryMode, setImageryMode] = useState<'live' | 'blue'>('live');
 
   const loadCatalog = useCallback(async (force = false) => {
     setLoading(true); setError('');
@@ -285,27 +286,35 @@ export function SatelliteCenter() {
                 <div><h3 className="font-black text-cyan-100">MAPA ORBITAL EN TIEMPO REAL</h3><p className="text-[10px] text-slate-400">Posición calculada SGP4 · trayectoria prevista para los próximos 100 minutos</p></div>
                 <span className="rounded-full border border-emerald-400/40 bg-emerald-950 px-2 py-1 text-[10px] font-bold text-emerald-200"><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400"/> ACTUALIZACIÓN EN VIVO</span>
               </div>
-              <div className="overflow-hidden rounded-xl border border-slate-700 bg-[#071d35]">
-                <svg viewBox="0 0 960 480" role="img" aria-label={`Mapa mundial con posición y trayectoria orbital de ${activeItem.name}`} className="block h-auto w-full">
-                  <defs><linearGradient id="satellite-ocean" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0d3554"/><stop offset="100%" stopColor="#071a31"/></linearGradient></defs>
-                  <rect width="960" height="480" fill="url(#satellite-ocean)"/>
-                  {[-60,-30,0,30,60].map(lat => <line key={'lat'+lat} x1="0" x2="960" y1={(90-lat)/180*480} y2={(90-lat)/180*480} stroke="#5b8ca8" strokeOpacity=".25" strokeDasharray="4 6"/>)}
-                  {[-150,-120,-90,-60,-30,0,30,60,90,120,150].map(lon => <line key={'lon'+lon} y1="0" y2="480" x1={(lon+180)/360*960} x2={(lon+180)/360*960} stroke="#5b8ca8" strokeOpacity=".25" strokeDasharray="4 6"/>)}
-                  <g fill="#1b5360" stroke="#4b8790" strokeWidth="1.5" strokeLinejoin="round" opacity=".9">
-                    <path d="M70 95 L105 65 155 58 188 77 218 80 235 112 220 139 194 145 180 173 155 183 145 218 120 230 105 205 84 192 75 158 55 137Z"/>
-                    <path d="M220 230 L250 244 267 280 255 315 270 348 250 385 235 428 215 401 205 360 190 330 198 292Z"/>
-                    <path d="M390 90 L430 70 475 78 495 100 530 95 550 120 530 143 500 148 480 175 450 168 430 145 400 140Z"/>
-                    <path d="M445 180 L485 170 520 190 535 230 520 275 500 315 475 350 450 325 438 280 420 240Z"/>
-                    <path d="M520 90 L565 65 630 70 665 95 710 90 755 115 805 105 850 130 885 160 860 190 820 185 790 205 750 190 720 215 685 195 650 205 620 180 590 185 570 150 540 145Z"/>
-                    <path d="M745 285 L780 275 820 290 840 325 820 350 780 345 755 325Z"/>
-                    <path d="M890 365 L915 355 935 375 925 405 900 410Z"/>
-                  </g>
-                  {trackPath && <path d={trackPath} fill="none" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity=".95"/>}
-                  {observerMapPoint && <g transform={`translate(${observerMapPoint.x},${observerMapPoint.y})`}><circle r="8" fill="#22d3ee" fillOpacity=".18" stroke="#67e8f9" strokeWidth="2"/><circle r="2.5" fill="#67e8f9"/></g>}
-                  {satelliteMapPoint && <g transform={`translate(${satelliteMapPoint.x},${satelliteMapPoint.y})`}><circle r="17" fill="#34d399" fillOpacity=".16"/><circle r="8" fill="#34d399" stroke="#ecfdf5" strokeWidth="2"/><path d="M-19 0H-9 M9 0H19 M0 -19V-9 M0 9V19" stroke="#a7f3d0" strokeWidth="2"/></g>}
-                  <text x="18" y="24" fill="#a5f3fc" fontSize="12" fontWeight="700">VISTA MUNDIAL · PROYECCIÓN EQUIRECTANGULAR</text>
-                  <text x="18" y="462" fill="#94a3b8" fontSize="11">La línea amarilla indica la trayectoria orbital prevista; no representa cobertura de radio.</text>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setImageryMode('live')} aria-pressed={imageryMode === 'live'} className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold ${imageryMode === 'live' ? 'border-cyan-300 bg-cyan-800 text-white' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>TIERRA · IMÁGENES RECIENTES</button>
+                  <button type="button" onClick={() => setImageryMode('blue')} aria-pressed={imageryMode === 'blue'} className={`rounded-lg border px-3 py-1.5 text-[10px] font-bold ${imageryMode === 'blue' ? 'border-cyan-300 bg-cyan-800 text-white' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>PLANETA · MOSAICO NASA</button>
+                </div>
+                <span className="text-[10px] text-slate-400">{imageryMode === 'live' ? 'MODIS Terra · color real · ' + new Date(now - 2 * 86400000).toISOString().slice(0,10) : 'NASA Blue Marble · imagen de referencia'}</span>
+              </div>
+              <div className="relative aspect-[2/1] overflow-hidden rounded-xl border border-slate-700 bg-[#071d35]" role="img" aria-label={`Imagen terrestre NASA con posición y trayectoria orbital de ${activeItem.name}`}>
+                <div className="absolute inset-0 grid grid-cols-8 grid-rows-4">
+                  {Array.from({length:32},(_,index) => {
+                    const row = Math.floor(index / 8), col = index % 8;
+                    const date = new Date(now - 2 * 86400000).toISOString().slice(0,10);
+                    const liveUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/250m/2/${row}/${col}.jpg`;
+                    const blueUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/2/${row}/${col}.jpeg`;
+                    return <img key={index} src={imageryMode === 'live' ? liveUrl : blueUrl} alt="" loading="lazy" className="h-full w-full min-w-0 object-cover" onError={event => {
+                      const image = event.currentTarget;
+                      if (image.dataset.fallback === '1') return;
+                      image.dataset.fallback = '1';
+                      image.src = imageryMode === 'live' ? blueUrl : 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/500m/2/' + row + '/' + col + '.jpeg';
+                    }}/>;
+                  })}
+                </div>
+                <svg viewBox="0 0 960 480" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                  {trackPath && <path d={trackPath} fill="none" stroke="#facc15" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity=".98"/>}
+                  {observerMapPoint && <g transform={`translate(${observerMapPoint.x},${observerMapPoint.y})`}><circle r="11" fill="#22d3ee" fillOpacity=".22" stroke="#a5f3fc" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/><circle r="3.5" fill="#fff"/></g>}
+                  {satelliteMapPoint && <g transform={`translate(${satelliteMapPoint.x},${satelliteMapPoint.y})`}><circle r="21" fill="#34d399" fillOpacity=".25"/><circle r="9" fill="#34d399" stroke="#fff" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/><path d="M-25 0H-12 M12 0H25 M0 -25V-12 M0 12V25" stroke="#fff" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></g>}
                 </svg>
+                <div className="absolute bottom-2 left-2 rounded-lg border border-white/20 bg-slate-950/80 px-2 py-1 text-[9px] font-semibold text-white">NASA GIBS · MODIS / Blue Marble</div>
+                <div className="absolute right-2 top-2 rounded-lg border border-yellow-200/40 bg-slate-950/80 px-2 py-1 text-[9px] font-bold text-yellow-200">TRAYECTORIA SGP4</div>
               </div>
               {currentGeo ? <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
