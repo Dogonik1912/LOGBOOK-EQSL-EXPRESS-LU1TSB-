@@ -1646,6 +1646,12 @@ export const LBComunica: React.FC = () => {
         if(status==='Transmitiendo' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
         setParticipants(current=>current.map(participant=>participant.callsign.toUpperCase()===call?{...participant,status}:participant));
       })
+      .on('broadcast',{event:'operator-name-updated'},({payload}:{payload:any})=>{
+        if (!mounted || payload?.room !== room || !payload?.callsign) return;
+        const call=String(payload.callsign).trim().toUpperCase();
+        const name=String(payload.name || '').trim();
+        setParticipants(current=>current.map(participant=>participant.callsign.toUpperCase()===call?{...participant,operatorName:name}:participant));
+      })
       .on('broadcast',{event:'queue-state'},({payload}:{payload:any})=>{
         if (mounted && payload?.room === room) {
           void queueAction('state').catch(error => setPttError(error instanceof Error ? error.message : 'No se pudo actualizar el estado de la sala.'));
@@ -1867,6 +1873,22 @@ export const LBComunica: React.FC = () => {
       if(moderation==='block') setParticipants(current=>current.filter(item=>item.callsign.toUpperCase()!==target.toUpperCase()));
     } catch(error) { setPttError(error instanceof Error?error.message:'No se pudo aplicar la moderación.'); }
   };
+
+  useEffect(() => {
+    const onOperatorNameUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{callsign?:string;name?:string}>).detail || {};
+      const callsign = String(detail.callsign || '').trim().toUpperCase();
+      const name = String(detail.name || '').trim();
+      if (!callsign) return;
+      setParticipants(current=>current.map(participant=>participant.callsign.toUpperCase()===callsign?{...participant,operatorName:name}:participant));
+      const activeChannel = channelRef.current;
+      if (activeChannel) {
+        void activeChannel.send({type:'broadcast',event:'operator-name-updated',payload:{room,callsign,name}}).catch(()=>{});
+      }
+    };
+    window.addEventListener('community-profile-name-updated', onOperatorNameUpdated);
+    return () => window.removeEventListener('community-profile-name-updated', onOperatorNameUpdated);
+  }, [room]);
 
   const openParticipantProfile = (callsign:string) => {
     const target=String(callsign||'').trim().toUpperCase();
