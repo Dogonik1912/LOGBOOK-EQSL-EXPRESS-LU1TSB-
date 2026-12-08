@@ -632,7 +632,10 @@ function MainApp() {
     if (openEQSL) {
       setActiveEQSLOrigin('guardia');
       setActiveEQSLDeliveryMethod(null);
-      setActiveEQSLQSO(trackedQSO);
+      setActiveEQSLQSO({ ...trackedQSO });
+      // El botón "Guardar QSO y enviar eQSL" debe abrir explícitamente
+      // el generador; actualizar el QSO por sí solo no monta el modal.
+      setIsEQSLCardModalOpen(true);
     }
   };
 
