@@ -900,6 +900,24 @@ export const Header: React.FC<HeaderProps> = ({
             new Promise<void>((resolve) => { timeoutId = window.setTimeout(resolve, 5000); }),
           ]);
         } catch { /* La comprobación del HTML sirve como respaldo. */ }
+        // Esperar a que termine la descarga del worker antes de decidir recargar.
+        if (registration.installing) {
+          const installingWorker = registration.installing;
+          await Promise.race([
+            new Promise<void>((resolve) => {
+              if (installingWorker.state === 'installed' || installingWorker.state === 'redundant') { resolve(); return; }
+              const onStateChange = () => {
+                if (installingWorker.state === 'installed' || installingWorker.state === 'redundant') {
+                  installingWorker.removeEventListener('statechange', onStateChange);
+                  resolve();
+                }
+              };
+              installingWorker.addEventListener('statechange', onStateChange);
+            }),
+            new Promise<void>((resolve) => { timeoutId = window.setTimeout(resolve, 10000); }),
+          ]);
+          if (timeoutId) { window.clearTimeout(timeoutId); timeoutId = 0; }
+        }
       }
 
       const controller = new AbortController();
@@ -960,6 +978,12 @@ export const Header: React.FC<HeaderProps> = ({
         // Si el navegador no notificó controllerchange, recargar igualmente:
         // la navegación toma el shell más reciente del servidor.
         window.location.reload();
+        return;
+      }
+
+      if (registration?.installing && !registration.waiting) {
+        // La descarga todavía no terminó: no recargar con el worker anterior.
+        setAppUpdateState('pending');
         return;
       }
 
