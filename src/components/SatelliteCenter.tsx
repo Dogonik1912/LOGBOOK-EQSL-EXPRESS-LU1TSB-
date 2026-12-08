@@ -63,7 +63,7 @@ function lookAt(item: OrbitalItem, date: Date, observer: { lat: number; lon: num
 }
 function predictPasses(item: OrbitalItem, observer: { lat: number; lon: number; alt: number }, from: number): Pass[] {
   const passes: Pass[] = [];
-  const step = 60_000;
+  const step = 120_000;
   const satrec = json2satrec(item.omm as any);
   let rising: number | null = null;
   let maxElevation = -90, tca = from;
@@ -72,9 +72,23 @@ function predictPasses(item: OrbitalItem, observer: { lat: number; lon: number; 
     const current = lookAt(item, new Date(time), observer, satrec);
     if (!current) { previous = current; continue; }
     if (current.elevation > maxElevation) { maxElevation = current.elevation; tca = time; }
-    if (previous && previous.elevation <= 0 && current.elevation > 0) { rising = time; maxElevation = current.elevation; tca = time; }
+    if (previous && previous.elevation <= 0 && current.elevation > 0) {
+      let low = time - step, high = time;
+      for (let i = 0; i < 5; i++) {
+        const middle = Math.floor((low + high) / 2);
+        const sample = lookAt(item, new Date(middle), observer, satrec);
+        if (sample && sample.elevation > 0) high = middle; else low = middle;
+      }
+      rising = high; maxElevation = current.elevation; tca = time;
+    }
     if (rising !== null && previous && previous.elevation > 0 && current.elevation <= 0) {
-      passes.push({ aos: rising, tca, los: time, maxElevation });
+      let low = time - step, high = time;
+      for (let i = 0; i < 5; i++) {
+        const middle = Math.floor((low + high) / 2);
+        const sample = lookAt(item, new Date(middle), observer, satrec);
+        if (sample && sample.elevation > 0) low = middle; else high = middle;
+      }
+      passes.push({ aos: rising, tca, los: high, maxElevation });
       rising = null; maxElevation = -90;
       if (passes.length >= 8) break;
     }
@@ -286,7 +300,7 @@ export function SatelliteCenter() {
   const visibleItems = useMemo(() => items.filter(item => (item.name + ' ' + item.norad).toLowerCase().includes(search.toLowerCase())).slice(0, 120), [items, search]);
   const activeItem = items.find(item => item.norad === selected) || null;
   const currentLook = useMemo(() => activeItem && observer ? lookAt(activeItem, new Date(now), observer) : null, [activeItem, observer, now]);
-  const passes = useMemo(() => activeItem && observer ? predictPasses(activeItem, observer, now) : [], [activeItem, observer, now - now % 60000]);
+  const passes = useMemo(() => activeItem && observer ? predictPasses(activeItem, observer, now) : [], [activeItem, observer, now - now % 300000]);
   const currentGeo = useMemo(() => activeItem ? satelliteState(activeItem, new Date(now)) : null, [activeItem, now]);
 
   const selectTransponderForQso = (tx: Tx) => {
