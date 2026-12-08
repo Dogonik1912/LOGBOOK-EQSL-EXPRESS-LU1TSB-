@@ -95,7 +95,7 @@ import { supabase } from '../services/supabaseClient';
 import { flagForCallsign, is11MeterStationIdentifier } from '../services/callsignCountry';
 import { InfoHelpButton } from './InfoHelpButton';
 
-type Participant = { callsign: string; status?: string; joinedAt?: string; visible?: boolean };
+type Participant = { callsign: string; status?: string; joinedAt?: string; visible?: boolean; operatorName?: string };
 type Signal = {
   from: string; to: string; callsign: string; sessionId: string;
   kind: 'offer' | 'answer' | 'ice' | 'stop' | 'request';
@@ -1619,7 +1619,23 @@ export const LBComunica: React.FC = () => {
         }
         const unique = new Map<string,Participant>();
         all.forEach((p)=>{const call=String(p.callsign||'').toUpperCase();if(call)unique.set(call,{...p,callsign:call});});
-        setParticipants(Array.from(unique.values()).sort((a,b)=>a.callsign.localeCompare(b.callsign)));
+        const roomParticipants = Array.from(unique.values()).sort((a,b)=>a.callsign.localeCompare(b.callsign));
+        setParticipants(roomParticipants);
+        const profileCallsigns = roomParticipants.map(p=>p.callsign).filter(Boolean);
+        if (supabase && profileCallsigns.length) {
+          void supabase.rpc('community_profile_qra_status', { p_callsigns: profileCallsigns }).then(({ data, error }) => {
+            if (!mounted || error || !Array.isArray(data)) return;
+            const names = new Map<string,string>();
+            data.forEach((row:any) => {
+              const call = String(row.callsign || '').trim().toUpperCase();
+              const name = String(row.qra_operator || '').trim();
+              if (call && name) names.set(call, name);
+            });
+            setParticipants(current => current.map(p => ({ ...p, operatorName: names.get(p.callsign) || '' })));
+          }).catch(() => {});
+        } else {
+          setParticipants(current => current.map(p => ({ ...p, operatorName: '' })));
+        }
       })
       .on('broadcast',{event:'signal'},({payload}:{payload:Signal})=>{if(mounted)void acceptSignal(payload);})
       .on('broadcast',{event:'talker-state'},({payload}:{payload:any})=>{
@@ -1858,10 +1874,11 @@ export const LBComunica: React.FC = () => {
   };
 
   const renderParticipant = (participant:Participant) => (
-    <div key={participant.callsign} className="relative inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-[10px] font-bold">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>
-      <button type="button" onClick={()=>openParticipantProfile(participant.callsign)} className="cursor-pointer rounded-sm underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label={'Ver perfil público de '+participant.callsign} title={'Ver perfil público de '+participant.callsign}>{participant.callsign}</button>
-      {roomTxAdmin && participant.callsign.toUpperCase()!==activeCallsign.toUpperCase() && <details className="relative">
+    <div key={participant.callsign} className="relative inline-flex flex-col items-start gap-0.5 rounded-lg border border-current/20 px-2 py-1 text-[10px] font-bold">
+      <div className="inline-flex items-center gap-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/>
+        <button type="button" onClick={()=>openParticipantProfile(participant.callsign)} className="cursor-pointer rounded-sm underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label={'Ver perfil público de '+participant.callsign} title={'Ver perfil público de '+participant.callsign}>{participant.callsign}</button>
+        {roomTxAdmin && participant.callsign.toUpperCase()!==activeCallsign.toUpperCase() && <details className="relative">
         <summary className="cursor-pointer list-none rounded px-1 text-sm leading-none" aria-label={'Administrar '+participant.callsign}>⋮</summary>
         <div className="absolute left-0 top-full z-50 mt-1 flex min-w-40 flex-col gap-1 rounded-lg border border-slate-600 bg-slate-950 p-2 text-left text-[10px] text-white shadow-xl">
           <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'mute_temp',5)} className="rounded px-2 py-1 text-left hover:bg-white/10">Silenciar 5 minutos</button>
@@ -1872,6 +1889,7 @@ export const LBComunica: React.FC = () => {
           <button type="button" onClick={()=>void moderateParticipant(participant.callsign,'unblock')} className="rounded px-2 py-1 text-left hover:bg-white/10">Desbloquear</button>
         </div>
       </details>}
+      {participant.operatorName && <span className="pl-2 text-[9px] font-medium leading-tight opacity-80">{participant.operatorName}</span>}
     </div>
   );
 
