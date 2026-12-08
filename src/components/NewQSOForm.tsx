@@ -196,7 +196,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       ? localStorage.getItem('logbook_contest_mode') || initial.mode
       : initial.mode;
     return getInitialIdentityBand() === '11 metros'
-      ? (CB_LOG_MODES.includes(String(savedMode).toUpperCase()) ? String(savedMode).toUpperCase() : 'AM')
+      ? 'USB'
       : savedMode;
   });
 
@@ -230,7 +230,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       if (nextBand !== band) {
         setBand(nextBand);
         setFrequency(HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120');
-        const nextMode = nextIs11m ? 'AM' : 'SSB';
+        const nextMode = nextIs11m ? 'USB' : 'SSB';
         setMode(nextMode);
         setContestConfig((current) => ({ ...current, qsoDefaults: { ...current.qsoDefaults, band: nextBand, frequency: HAM_BANDS.find((item) => item.name === nextBand)?.defaultFreq || '7.120', mode: nextMode } }));
       }
