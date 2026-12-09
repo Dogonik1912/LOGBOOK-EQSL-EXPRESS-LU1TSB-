@@ -48,6 +48,31 @@ for (const file of sourceFiles) {
     .slice(0, 8).map(m => m[1] + ' ↔ ' + m[2] + (m[3].trim() ? ' (' + compact(m[3], 35) + ')' : ''));
   const handlerNames = [...new Set([...source.matchAll(/(?:const|function)\s+((?:handle|on|submit|save|load|delete|remove|export|import|open|close|toggle|select|start|stop|send|receive|sync|search|filter|create|update|validate|confirm)\w*)\s*(?:=|\()/gi)].map(m => m[1]))].slice(0, 12);
   const inlineActions = [...new Set([...source.matchAll(/\b(onClick|onChange|onSubmit)\s*=\s*\{([^}]{1,150})\}/g)].map(m => m[1] + ': ' + compact(m[2], 65)))].slice(0, 6);
+  const eventBindings = [...new Set([...source.matchAll(/\b(onClick|onChange|onSubmit)\s*=\s*\{\s*([A-Za-z_$][\w$]*)\s*\}/g)].map(m => m[1] + ' → ' + m[2]))].slice(0, 10);
+  const summarizeHandlerFlow = (handlerName) => {
+    const patterns = [
+      new RegExp('(?:const|let|var)\\s+' + handlerName + '\\s*=\\s*(?:async\\s*)?(?:\\([^)]*\\)|[\\w$]+)\\s*=>\\s*\\{'),
+      new RegExp('function\\s+' + handlerName + '\\s*\\([^)]*\\)\\s*\\{')
+    ];
+    const declaration = patterns.map(pattern => pattern.exec(source)).find(Boolean);
+    if (!declaration) return '';
+    const open = source.indexOf('{', declaration.index + declaration[0].length - 1);
+    let depth = 0;
+    let close = open;
+    for (; close < source.length; close++) {
+      if (source[close] === '{') depth++;
+      else if (source[close] === '}' && --depth === 0) break;
+    }
+    const body = source.slice(open + 1, close);
+    const calls = [...body.matchAll(/\b(?:await\s+)?([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(/g)]
+      .map(match => match[1])
+      .filter(call => /^(set[A-Z]|handle|save|load|delete|remove|export|import|open|close|toggle|select|start|stop|send|receive|sync|search|filter|create|update|validate|confirm|fetch|navigate|publish|persist|supabase)/i.test(call));
+    const uniqueCalls = [...new Set(calls)].slice(0, 8);
+    return uniqueCalls.length ? handlerName + ' → ' + uniqueCalls.join(' → ') : '';
+  };
+  const handlerFlows = [...new Set(eventBindings.map(binding => binding.split(' → ')[1]))]
+    .map(summarizeHandlerFlow).filter(Boolean).slice(0, 8);
+
   const services = [...new Set([...source.matchAll(/from\s+['"][^'"]*\/(services\/[^'"]+|lib\/[^'"]+)['"]/g)].map(m => m[1]))].slice(0, 8);
   const apiCalls = [...new Set([...source.matchAll(/fetch\(\s*['"]([^'"]*\/api\/[^'"]*)/g)].map(m => m[1]))].slice(0, 6);
   const rpc = [...new Set([...source.matchAll(/\.rpc\(\s*['"]([^'"]+)['"]/g)].map(m => m[1]))].slice(0, 8);
@@ -62,6 +87,8 @@ for (const file of sourceFiles) {
     handlerNames.length ? 'Manejadores: ' + handlerNames.join(', ') : '',
     states.length ? 'Estado: ' + states.join(', ') : '',
     inlineActions.length ? 'Eventos: ' + inlineActions.join(' ; ') : '',
+    eventBindings.length ? 'Controles → acciones: ' + eventBindings.join(' ; ') : '',
+    handlerFlows.length ? 'Secuencia interna de acciones: ' + handlerFlows.join(' ; ') : '',
     services.length ? 'Servicios: ' + services.join(', ') : '',
     apiCalls.length ? 'API: ' + apiCalls.join(', ') : '',
     rpc.length ? 'RPC: ' + rpc.join(', ') : '',
@@ -70,7 +97,7 @@ for (const file of sourceFiles) {
     props.length ? 'Componentes integrados: ' + props.join(', ') : ''
   ].filter(Boolean).join(' | ');
   const isCoreSource = rel(file) === 'src/App.tsx' || /src\/(types|hooks|contexts|utils|constants|config)\//.test(rel(file));
-  if (isComponent || isCoreSource || apiCalls.length || rpc.length || services.length || handlerNames.length) records.push({ order: renderOrder.indexOf(name), path: rel(file), text: detail.slice(0, 1050) });
+  if (isComponent || isCoreSource || apiCalls.length || rpc.length || services.length || handlerNames.length) records.push({ order: renderOrder.indexOf(name), path: rel(file), text: detail.slice(0, 1500) });
   const matches = [...source.matchAll(/(?:import\s*\{[^}]*\bLogBookAssistant\b[^}]*\}\s*from|<LogBookAssistant\b)/g)];
   if (matches.length) entryPoints.push(rel(file) + ': ' + matches.length + ' referencia(s)');
 }
@@ -81,7 +108,7 @@ const serviceCount = sourceFiles.filter(f => rel(f).startsWith('src/services/'))
 const libCount = sourceFiles.filter(f => rel(f).startsWith('lib/')).length;
 const entryAudit = 'Accesos a la asistencia virtual (auditoría de código): ' + (entryPoints.join(' ; ') || 'ninguno detectado');
 const headerAudit = 'Regla: LogBookAssistant debe estar montado una sola vez desde src/components/Header.tsx. InfoHelpButton son fichas informativas locales y no abren Mónica.';
-let output = 'MAPA FUNCIONAL PROFUNDO DE LOGBOOK — generado automáticamente en cada build. Incluye componentes y montaje, títulos y controles, manejadores, estados React, servicios, endpoints API, RPC de Supabase, claves de persistencia y destinos de navegación detectables. Es evidencia estructural; no demuestra que una acción se haya ejecutado ni autoriza a ejecutarla.\n'
+let output = 'MAPA FUNCIONAL PROFUNDO DE LOGBOOK — generado automáticamente en cada build. Incluye componentes y montaje, títulos y controles, relación control→callback, secuencias de llamadas dentro de los manejadores, estados React, servicios, endpoints API, RPC de Supabase, claves de persistencia y destinos de navegación detectables. Es evidencia estructural; no demuestra que una acción se haya ejecutado ni autoriza a ejecutarla.\n'
   + records.map(r => r.text).join('\n') + '\n'
   + 'Inventario: ' + componentCount + ' componentes; ' + apiCount + ' archivos API; ' + serviceCount + ' servicios; ' + libCount + ' manejadores/lib.\n'
   + entryAudit + '\n' + headerAudit;
