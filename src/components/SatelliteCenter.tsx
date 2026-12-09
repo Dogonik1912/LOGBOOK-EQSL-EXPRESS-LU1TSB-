@@ -135,6 +135,7 @@ export function SatelliteCenter() {
   const [selected, setSelected] = useState<number | null>(() => { const value = Number(localStorage.getItem('logbook_satellite_selected_norad')); return Number.isFinite(value) && value > 0 ? value : null; });
   const [transmitters, setTransmitters] = useState<Tx[]>([]);
   const [publishedFrequenciesOpen, setPublishedFrequenciesOpen] = useState(false);
+  const [upcomingPassesOpen, setUpcomingPassesOpen] = useState(false);
   const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
   const [manualStationLocators, setManualStationLocators] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('logbook_satellite_manual_station_locators') || '{}'); } catch { return {}; } });
   const [grid, setGrid] = useState(() => (localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').toUpperCase());
@@ -475,19 +476,30 @@ export function SatelliteCenter() {
               <p className="mt-2 text-[10px] text-slate-500">Los marcadores naranjas del globo corresponden a estaciones conectadas. Si falta el locator de una estación, podés introducirlo manualmente en este dispositivo.</p>
             </div>
             <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
-              <div className="mb-3 flex items-center gap-2"><CalendarClock size={17} className="text-cyan-300"/><h3 className="font-black text-cyan-100">PRÓXIMAS PASADAS · 24 HORAS</h3></div>
-              {!observer ? <p className="text-xs text-slate-400">Falta la ubicación del observador.</p> : passes.length ? <div className="space-y-2">{passes.map((pass,index) => <div key={pass.aos} className="grid gap-1 rounded-lg border border-slate-700 bg-slate-800/70 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
-                <div><p className="text-[10px] text-slate-400">INICIO · AOS</p><p className="text-xs font-bold">{fmtTime(pass.aos)}</p></div>
-                <div><p className="text-[10px] text-slate-400">MÁXIMA ELEVACIÓN</p><p className="text-xs font-bold text-emerald-300">{pass.maxElevation.toFixed(1)}° · {fmtTime(pass.tca)}</p></div>
-                <div><p className="text-[10px] text-slate-400">FIN · LOS</p><p className="text-xs font-bold">{fmtTime(pass.los)}</p></div>
-                <span className="rounded-md bg-cyan-950 px-2 py-1 text-center text-[10px] font-bold text-cyan-200">{Math.round((pass.los-pass.aos)/60000)} min</span>
-              </div>)}</div> : <p className="text-xs text-slate-400">No se detectaron pasadas sobre el horizonte en las próximas 24 horas con los elementos actuales.</p>}
+              <div className="flex items-center gap-2">
+                <button type="button" aria-expanded={upcomingPassesOpen} onClick={() => setUpcomingPassesOpen(value => !value)} className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg py-1 text-left hover:text-cyan-200">
+                  <span className="flex min-w-0 items-center gap-2"><CalendarClock size={17} className="shrink-0 text-cyan-300"/><span className="font-black text-cyan-100">PRÓXIMAS PASADAS · 24 HORAS</span></span>
+                  <span className="shrink-0 text-2xl font-black leading-none text-cyan-200" aria-hidden="true">{upcomingPassesOpen ? '▴' : '▾'}</span>
+                </button>
+                {upcomingPassesOpen && <button type="button" aria-label="Cerrar próximas pasadas de 24 horas" title="Cerrar" onClick={() => setUpcomingPassesOpen(false)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-300 bg-red-600 text-white hover:bg-red-700"><X size={17}/></button>}
+              </div>
+              {upcomingPassesOpen && <div className="mt-3">
+                {!observer ? <p className="text-xs text-slate-400">Falta la ubicación del observador.</p> : passes.length ? <div className="space-y-2">{passes.map((pass,index) => <div key={pass.aos} className="grid gap-1 rounded-lg border border-slate-700 bg-slate-800/70 p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
+                  <div><p className="text-[10px] text-slate-400">INICIO · AOS</p><p className="text-xs font-bold">{fmtTime(pass.aos)}</p></div>
+                  <div><p className="text-[10px] text-slate-400">MÁXIMA ELEVACIÓN</p><p className="text-xs font-bold text-emerald-300">{pass.maxElevation.toFixed(1)}° · {fmtTime(pass.tca)}</p></div>
+                  <div><p className="text-[10px] text-slate-400">FIN · LOS</p><p className="text-xs font-bold">{fmtTime(pass.los)}</p></div>
+                  <span className="rounded-md bg-cyan-950 px-2 py-1 text-center text-[10px] font-bold text-cyan-200">{Math.round((pass.los-pass.aos)/60000)} min</span>
+                </div>)}</div> : <p className="text-xs text-slate-400">No se detectaron pasadas sobre el horizonte en las próximas 24 horas con los elementos actuales.</p>}
+                <div className="mt-3 flex justify-end border-t border-slate-700 pt-3">
+                  <button type="button" onClick={() => setUpcomingPassesOpen(false)} className="rounded-lg border border-red-300 bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700">CERRAR</button>
+                </div>
+              </div>}
             </div>
             <div className="rounded-xl border border-slate-700 bg-slate-900/80 p-3">
               <div className="flex items-center gap-2">
                 <button type="button" aria-expanded={publishedFrequenciesOpen} onClick={() => setPublishedFrequenciesOpen(value => !value)} className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg py-1 text-left hover:text-cyan-200">
                   <span className="font-black text-cyan-100">FRECUENCIAS Y MODOS PUBLICADOS</span>
-                  <span className="shrink-0 text-lg font-black text-cyan-300">{publishedFrequenciesOpen ? '▴' : '▾'}</span>
+                  <span className="shrink-0 text-2xl font-black leading-none text-cyan-200" aria-hidden="true">{publishedFrequenciesOpen ? '▴' : '▾'}</span>
                 </button>
                 {detailLoading && <RefreshCw size={14} className="animate-spin text-cyan-300"/>}
                 {publishedFrequenciesOpen && <button type="button" aria-label="Cerrar frecuencias y modos publicados" title="Cerrar" onClick={() => setPublishedFrequenciesOpen(false)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-300 bg-red-600 text-white hover:bg-red-700"><X size={17}/></button>}
