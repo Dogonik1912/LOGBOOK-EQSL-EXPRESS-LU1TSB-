@@ -345,29 +345,32 @@ export function LogBookAssistant({ section }: { section: string }) {
         setNotice('Identifiqué el Archivo de log, pero el Libro de Guardia no está disponible en esta pantalla. No toqué ningún otro control; seguimos con instrucciones paso a paso.');
         return;
       }
-      openSection(parent);
-      // LiveLog está montado de forma diferida dentro del Libro de Guardia.
-      // Esperar a que React lo monte y aparezca su encabezado; no pedir al usuario
-      // que se desplace manualmente ni pulsar controles que no sean el encabezado.
       let finished = false;
+      const archiveHost = parent.closest('.lb-main-section-shell')?.querySelector<HTMLElement>('[data-assistant-target="log-archive"]');
+      if (!archiveHost) {
+        setNotice('Abrí el Libro de Guardia, pero no encontré el área de carga del Archivo de log. No toqué ningún otro control.');
+        return;
+      }
+      // Llevar el marcador de montaje a la zona visible activa el DeferredMount
+      // que carga LiveLog; observar luego el encabezado real antes de abrirlo.
+      archiveHost.scrollIntoView({ behavior: 'auto', block: 'center' });
       const locateArchive = () => {
         if (finished) return;
         const target = findSectionToggle(destination.labels);
-        if (!target) return;
+        if (!target || !archiveHost.contains(target)) return;
         finished = true;
         observer.disconnect();
         window.clearTimeout(fallbackTimer);
         openSection(target);
         setNotice('Te llevé al Archivo de log. Allí podés localizar el QSO. No se modificó ni eliminó ningún contacto.');
       };
-      // Comprobar inmediatamente y observar el montaje diferido, sin esperas fijas repetidas.
       const observer = new MutationObserver(locateArchive);
-      observer.observe(document.body, { childList: true, subtree: true });
+      observer.observe(archiveHost, { childList: true, subtree: true });
       const fallbackTimer = window.setTimeout(() => {
         if (finished) return;
         observer.disconnect();
-        setNotice('Abrí el Libro de Guardia, pero el encabezado del Archivo de log no apareció. No toqué otros controles; avisame para revisar esa carga.');
-      }, 1200);
+        setNotice('El Libro de Guardia está abierto, pero el componente Archivo de log todavía no terminó de cargar. No toqué otros controles; podés volver a intentarlo en unos segundos.');
+      }, 8000);
       locateArchive();
       return;
     }
