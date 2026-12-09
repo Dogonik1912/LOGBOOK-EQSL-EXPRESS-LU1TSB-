@@ -593,7 +593,7 @@ function MainApp() {
     // Publicar todos los contactos recibidos por FT8 Bridge, incluso si ya estaban en el log.
     // Así también se recuperan en Live Spot los contactos importados antes de esta integración.
     void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
-      normalizedIncoming.forEach((qso) => { void publishQsoSpot(qso, 'LOGBOOK FT8 BRIDGE'); });
+      normalizedIncoming.forEach((qso) => { void publishQsoSpot(qso, 'FT8-JTDX-Logbook'); });
     }).catch((error) => console.warn('No se pudieron publicar los QSOs FT8 en Live Spot:', error));
     return added.length;
   }, [qsos, handleSaveQsos]);
