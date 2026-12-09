@@ -145,8 +145,13 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const selectedLLOTAQSOs = selectedLLOTALog
     ? selectedLLOTALog.qsos.filter((q) => q.llotaActivityId === selectedLLOTALog.id)
     : [];
+  // El archivo del concurso conserva una instantánea histórica, pero el log principal es la fuente vigente.
+  // Así, un QSO eliminado del log no reaparece al exportar desde la copia archivada.
+  const currentContestQSOs = selectedContestLog
+    ? qsos.filter((q) => q.contestLogId === selectedContestLog.id || (!q.contestLogId && q.contestLogName === selectedContestLog.name))
+    : [];
   const exportQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog
-    ? (selectedContestLog.qsos?.length ? selectedContestLog.qsos : qsos.filter((q) => q.contestLogId === selectedContestLog.id || (!q.contestLogId && q.contestLogName === selectedContestLog.name)))
+    ? currentContestQSOs
     : categoryQSOs;
   const logQSOs = selectedLLOTALog ? selectedLLOTAQSOs : selectedContestLog ? exportQSOs : categoryQSOs;
   const visibleQSOs = logQSOs.filter((q) => {
