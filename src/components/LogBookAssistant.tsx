@@ -36,6 +36,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [notice, setNotice] = useState('');
   const [guidedMode, setGuidedMode] = useState(false);
+  const [guidedTask, setGuidedTask] = useState('');
   const [guidedTarget, setGuidedTarget] = useState<{ key: string; instruction: string; event: 'input' | 'change' | 'click' } | null>(null);
   const avatarVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -281,10 +282,12 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const startGuidedHelp = () => {
+    const task = [...messages].reverse().find(item => item.role === 'user')?.text || '';
+    setGuidedTask(task);
     setGuidedMode(true);
     setGuidedTarget(null);
-    setNotice('Mónica va a acompañarte paso a paso. Seguí sus indicaciones y confirmá cada avance.');
-    void sendText('Sí, quiero que me acompañes paso a paso hasta resolver esta consulta. Indicame una sola acción por vez, sin dar por hecho que ya la hice.', false, true);
+    setNotice('Mónica va a acompañarte paso a paso para: ' + task + '. No realizará acciones de borrado ni modificará contactos.');
+    void sendText('Acompañame paso a paso para cumplir exactamente esta tarea: ' + task + '. No cambies el objetivo ni lo confundas con borrar o eliminar QSO. Indicame una sola acción por vez y esperá mi confirmación.', false, true, task);
   };
 
   const continueGuidedHelp = (completed: boolean) => {
@@ -324,12 +327,12 @@ export function LogBookAssistant({ section }: { section: string }) {
   const navigateToRelevantSection = () => {
     // Navegación limitada a encabezados de sección; nunca acciona controles de datos.
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const source = messages.filter(item => item.role === 'user').slice(-4).map(item => item.text).join(' ')
+    const source = (guidedTask || [...messages].reverse().find(item => item.role === 'user')?.text || '')
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const asksDeleteQso = /\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\b/.test(source)
       && /\b(qso|contacto|registro)\b/.test(source);
     const asksArchive = /\barchivo de log\b/.test(source)
-      || (/\b(export(ar|acion)|descargar)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source))
+      || /\b(export(ar|acion)|descargar)\b/.test(source)
       || (/\b(import(ar|acion)|cargar)\b/.test(source) && /\b(adif|archivo)\b/.test(source))
       || asksDeleteQso;
 
@@ -373,7 +376,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     };
     const guideArchiveControl = () => {
       const wantsImport = /\b(import(ar|acion)|cargar)\b/.test(source) && /\b(adif|archivo)\b/.test(source);
-      const wantsExport = /\b(export(ar|acion)|descargar)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source);
+      const wantsExport = /\b(export(ar|acion)|descargar)\b/.test(source);
       const wantsSearch = /\b(buscar|encontrar|localizar|hallar)\b/.test(source) && /\b(qso|contacto|indicativo|corresponsal)\b/.test(source);
       if (wantsImport) setGuidedTarget({ key: 'archive-import-adif', instruction: 'Este es el control correcto. Tocá «Importar ADIF» y elegí el archivo .adi o .adif. Mónica detectará la selección; no elegirá el archivo por vos.', event: 'change' });
       else if (wantsExport) setGuidedTarget({ key: 'archive-export-adif', instruction: 'Este es el control correcto. Tocá «Exportar ADIF» para generar el archivo .adi. Mónica detectará el toque; después comprobá que el navegador lo haya guardado.', event: 'click' });
@@ -443,7 +446,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
   };
 
-  const sendText = async (value: string, fromTranscription = false, forceGuided = false) => {
+  const sendText = async (value: string, fromTranscription = false, forceGuided = false, taskOverride?: string) => {
     const question = value.trim();
     if (!question || (busy && !fromTranscription)) return;
     if (question.length > MAX_QUESTION_CHARS) { await prepareShortQuestion(question); return; }
@@ -481,7 +484,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
