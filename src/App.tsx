@@ -1062,6 +1062,7 @@ function MainApp() {
           contestQsos={qsos}
           allQsos={qsos}
         >
+          <div data-assistant-target="log-archive">
           <DeferredMount><LiveLog
             qsos={qsos}
             contestLogs={contestLogs}
@@ -1086,6 +1087,7 @@ function MainApp() {
               setIsEQSLCardModalOpen(true);
             }}
           /></DeferredMount>
+          </div>
         </NewQSOForm></DeferredMount>
 
         <div className={`grid grid-cols-1 gap-2 mb-3 ${privateMessagesExpanded ? "" : "sm:grid-cols-2"}`}>
