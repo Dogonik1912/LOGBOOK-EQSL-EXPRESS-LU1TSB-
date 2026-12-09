@@ -338,14 +338,15 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const continueGuidedHelp = (completed: boolean) => {
+    const nextStep = completed ? Math.min(3, guidedStep + 1) : guidedStep;
     if (completed) {
       setGuidedTarget(null);
-      if (guidedStep === 2) setGuidedStep(3);
+      setGuidedStep(nextStep);
     }
     const prompt = completed
-      ? 'Ya completé el paso anterior. Indicame solamente el siguiente paso, de a una acción por vez.'
-      : 'No pude completar el paso anterior. Ayudame a resolver ese obstáculo con una sola indicación concreta y esperá mi confirmación.';
-    void sendText(prompt, false, false, undefined, completed && guidedStep === 2 ? 3 : guidedStep);
+      ? 'Ya completé el paso anterior. Indicame solamente el siguiente paso, de a una acción por vez. No repitas el paso que acabo de confirmar.'
+      : 'No pude completar el paso anterior. Ayudame a resolver ese obstáculo con una sola indicación concreta y esperá mi confirmación. Conservá el mismo paso y no reinicies la tarea.';
+    void sendText(prompt, false, false, undefined, nextStep);
   };
 
   useEffect(() => {
