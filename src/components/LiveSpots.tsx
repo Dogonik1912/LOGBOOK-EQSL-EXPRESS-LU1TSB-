@@ -25,6 +25,7 @@ const isElevenMeterSpot = (band: string, frequency: string): boolean => {
 type Spot = {
   spot_key: string; callsign: string; station_callsign: string; qso_date: string;
   qso_time: string; band: string; frequency: string; mode: string; country: string | null;
+  source?: string;
   llota_reference?: string | null; llota_reference_name?: string | null;
   created_at: string;
 };
@@ -35,31 +36,35 @@ type WeeklyWinner = {
   country: string | null; votes: number; published_at: string;
 };
 
-export async function publishQsoSpot(qso: QSO) {
+export async function publishQsoSpot(qso: QSO, source = 'LOGBOOK') {
   if (!supabase) return;
   const ownCall = (qso.stationCallsign || getUserCallsign() || '').trim().toUpperCase();
   const remoteCall = String(qso.callsign || '').trim().toUpperCase();
-  // Nunca publicar un contacto consigo mismo; también protege contra indicativos mal asignados.
-  if (!ownCall || !remoteCall || ownCall === remoteCall || !qso.date || !qso.time || !qso.frequency || !qso.band) return;
-  // Clave simétrica: el mismo QSO se reconoce aunque lo publique cualquiera de las dos estaciones.
-  // Banda, frecuencia y modo permanecen en la clave para no mezclar servicios/contactos distintos.
+  // Nunca publicar un contacto consigo mismo.
+  if (!ownCall || !remoteCall || ownCall === remoteCall || !qso.date || !qso.time) return;
+  // Se admiten todas las bandas y modos, incluso contactos sin frecuencia o modo informado.
+  const band = String(qso.band || 'Sin banda').trim();
+  const frequencyNumber = Number(String(qso.frequency || '').trim().replace(',', '.'));
+  const normalizedFrequency = Number.isFinite(frequencyNumber) && frequencyNumber > 0
+    ? frequencyNumber.toFixed(3)
+    : '—';
+  const mode = String(qso.mode || '').trim().toUpperCase();
+  // Clave simétrica para reconocer el mismo contacto independientemente de quién lo publique.
   const [firstCall, secondCall] = [ownCall, remoteCall].sort((a, b) => a.localeCompare(b));
-  const frequencyNumber = Number(String(qso.frequency).trim().replace(',', '.'));
-  if (!Number.isFinite(frequencyNumber) || frequencyNumber <= 0) return;
-  const normalizedFrequency = frequencyNumber.toFixed(3);
-  const spotKey = [firstCall, secondCall, qso.date, qso.time, String(qso.band).trim().toLowerCase(), normalizedFrequency, String(qso.mode || '').trim().toUpperCase()].join('|');
+  const spotKey = [firstCall, secondCall, qso.date, qso.time, band.toLowerCase(), normalizedFrequency, mode].join('|');
   const { error } = await supabase.from('live_qso_spots').upsert({
     spot_key: spotKey,
     callsign: remoteCall,
     station_callsign: ownCall,
     qso_date: qso.date,
     qso_time: qso.time,
-    band: qso.band,
+    band,
     frequency: normalizedFrequency,
-    mode: qso.mode || '',
-    country: countryForCallsign(remoteCall, qso.country, isElevenMeterSpot(String(qso.band || ''), String(qso.frequency || ''))),
+    mode,
+    source,
+    country: countryForCallsign(remoteCall, qso.country, isElevenMeterSpot(band, normalizedFrequency)),
     ...(qso.llotaReference ? { llota_reference: qso.llotaReference, llota_reference_name: qso.llotaReferenceName || null } : {}),
-  }, { onConflict: 'spot_key', ignoreDuplicates: true });
+  }, { onConflict: 'spot_key' });
   if (error) console.warn('No se pudo publicar el spot en vivo:', error.message);
 }
 
@@ -496,7 +501,7 @@ export const LiveSpots: React.FC = () => {
     {!loading && !errorMessage && allSpots.length>0 && filteredSpots.length===0 && <p className="px-4 py-4 text-sm text-slate-400">No hay spots que coincidan con los filtros elegidos. Marca «Ver todo» para mostrar toda la actividad.</p>}
     {filteredSpots.length > 0 && <div className="max-h-[30rem] overflow-y-auto overscroll-contain divide-y divide-slate-800">{filteredSpots.map(spot => <article key={spot.spot_key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-1.5">
       <div className="min-w-[3.5rem] text-center"><button type="button" onClick={() => setMapSpot(spot)} title="Abrir mapa y ver distancia en km y millas" className="inline-flex min-h-8 min-w-[3.5rem] items-center justify-center rounded-md border border-cyan-500/60 bg-slate-900 px-1.5 py-1 text-sm font-extrabold leading-none text-cyan-200 shadow-sm">{distanceForSpot(spot.callsign, gridLocators[spot.callsign], spot.country || countryForCallsign(spot.callsign, undefined, isElevenMeterSpot(spot.band, spot.frequency)), spot.station_callsign, gridLocators[spot.station_callsign], countryForCallsign(spot.station_callsign, undefined, isElevenMeterSpot(spot.band, spot.frequency)), countryUsesMiles(countryForCallsign(adminCallsign, undefined, /^\\d/.test(adminCallsign))))}</button></div>
-      <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 font-mono text-xs font-bold text-slate-100"><button type="button" onClick={() => openPrivateMessage(spot.callsign)} className="rounded underline decoration-dotted underline-offset-2 hover:text-cyan-300" title={`Escribir mensaje privado a ${spot.callsign}`}>{flagForCallsign(spot.callsign, isElevenMeterSpot(spot.band, spot.frequency) ? undefined : (spot.country || undefined), isElevenMeterSpot(spot.band, spot.frequency))} {spot.callsign}</button><span className="text-slate-500">↔</span><button type="button" onClick={() => openPrivateMessage(spot.station_callsign)} className="rounded underline decoration-dotted underline-offset-2 hover:text-cyan-300" title={`Escribir mensaje privado a ${spot.station_callsign}`}>{flagForCallsign(spot.station_callsign, undefined, isElevenMeterSpot(spot.band, spot.frequency))} {spot.station_callsign}</button></div><div className="flex flex-wrap gap-x-2 gap-y-0 text-[10px] leading-4 text-slate-300"><span className="inline-flex items-center gap-1"><Signal className="h-3 w-3" /> {spot.frequency} MHz · {spot.band}</span><span>{spot.mode}</span></div>{spot.llota_reference && <div className="mt-0.5 text-[10px] font-bold leading-4 text-cyan-300">🌊 LLOTA · {spot.llota_reference}{spot.llota_reference_name ? ' — ' + spot.llota_reference_name : ''}</div>}</div>
+      <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-1.5 gap-y-0 font-mono text-xs font-bold text-slate-100"><button type="button" onClick={() => openPrivateMessage(spot.callsign)} className="rounded underline decoration-dotted underline-offset-2 hover:text-cyan-300" title={`Escribir mensaje privado a ${spot.callsign}`}>{flagForCallsign(spot.callsign, isElevenMeterSpot(spot.band, spot.frequency) ? undefined : (spot.country || undefined), isElevenMeterSpot(spot.band, spot.frequency))} {spot.callsign}</button><span className="text-slate-500">↔</span><button type="button" onClick={() => openPrivateMessage(spot.station_callsign)} className="rounded underline decoration-dotted underline-offset-2 hover:text-cyan-300" title={`Escribir mensaje privado a ${spot.station_callsign}`}>{flagForCallsign(spot.station_callsign, undefined, isElevenMeterSpot(spot.band, spot.frequency))} {spot.station_callsign}</button></div><div className="flex flex-wrap gap-x-2 gap-y-0 text-[10px] leading-4 text-slate-300"><span className="inline-flex items-center gap-1"><Signal className="h-3 w-3" /> {spot.frequency === '—' ? 'Frecuencia no informada' : spot.frequency + ' MHz'} · {spot.band}</span><span>{spot.mode || 'Modo no informado'}</span></div>{spot.source && <div className="mt-0.5 text-[10px] font-black tracking-wide text-emerald-300">{spot.source}</div>}{spot.llota_reference && <div className="mt-0.5 text-[10px] font-bold leading-4 text-cyan-300">🌊 LLOTA · {spot.llota_reference}{spot.llota_reference_name ? ' — ' + spot.llota_reference_name : ''}</div>}</div>
       <div className="flex items-center gap-1 text-right text-[10px] text-slate-300"><div><div className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{spot.qso_time} UTC</div><div className="leading-3">{spot.qso_date}</div></div><button type="button" aria-label={votedSpotKeys.has(spot.spot_key) ? 'Spot votado' : 'Votar por este spot'} disabled={!adminCallsign || !identityToken || votedSpotKeys.has(spot.spot_key) || votingKey === spot.spot_key || Boolean(votingKey)} onClick={() => void voteForSpot(spot)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full disabled:cursor-default" style={{ color: votedSpotKeys.has(spot.spot_key) ? '#ff3040' : '#ffffff' }}><Heart className={`h-4 w-4 ${votedSpotKeys.has(spot.spot_key) ? 'fill-current' : ''}`} strokeWidth={2.2} /></button>{isAdmin && <button type="button" aria-label={`Borrar spot ${spot.callsign}`} title="Borrar este spot" disabled={Boolean(deletingKey) || deletingAll} onClick={() => void deleteSpot(spot)} className="rounded-md p-1.5 text-rose-700 hover:bg-rose-950 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>}</div>
     </article>)}</div>}
     <div className="flex items-center justify-between border-t border-slate-800 px-4 py-2"><span className="text-[10px] text-slate-500">Contactos registrados por operadores · hora UTC.</span><button type="button" onClick={() => { setLoading(true); void loadSpots(); }} className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-200"><RefreshCw className="h-3.5 w-3.5" /> Actualizar</button></div>
