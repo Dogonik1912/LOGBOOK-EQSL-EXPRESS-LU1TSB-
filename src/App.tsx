@@ -589,14 +589,12 @@ function MainApp() {
       known.add(key);
       return true;
     });
-    if (added.length) {
-      handleSaveQsos([...qsos, ...added]);
-      // Los contactos confirmados importados desde FT8 Bridge también se publican en Live Spot.
-      // publishQsoSpot usa spot_key único para evitar duplicados entre estaciones.
-      void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
-        added.forEach((qso) => { void publishQsoSpot(qso); });
-      }).catch((error) => console.warn('No se pudieron publicar los QSOs FT8 en Live Spot:', error));
-    }
+    if (added.length) handleSaveQsos([...qsos, ...added]);
+    // Publicar todos los contactos recibidos por FT8 Bridge, incluso si ya estaban en el log.
+    // Así también se recuperan en Live Spot los contactos importados antes de esta integración.
+    void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
+      normalizedIncoming.forEach((qso) => { void publishQsoSpot(qso, 'LOGBOOK FT8 BRIDGE'); });
+    }).catch((error) => console.warn('No se pudieron publicar los QSOs FT8 en Live Spot:', error));
     return added.length;
   }, [qsos, handleSaveQsos]);
 
@@ -721,6 +719,9 @@ function MainApp() {
         qslRcvd: false,
       };
       handleAddQSO(qso, false, false);
+      void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
+        void publishQsoSpot(qso, 'SATELITAL');
+      }).catch((error) => console.warn('No se pudo publicar el QSO satelital en Live Spot:', error));
       window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { source: 'satellite', callsign } }));
     };
     window.addEventListener('logbook-save-satellite-qso', saveSatelliteQso);
