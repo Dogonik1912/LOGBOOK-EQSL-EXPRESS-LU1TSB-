@@ -238,7 +238,7 @@ export default async function handler(req: any, res: any) {
 
     // Guía determinista de DIGITALVOICE: conserva la tarea y avanza según el control visible.
     const guidedTaskNormalized = guidedTask.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-    const isDigitalVoiceTask = /\\b(digitalvoice|digital voice|freedv)\\b/.test(guidedTaskNormalized || normalizedMessage);
+    const isDigitalVoiceTask = /\\b(digitalvoice|digital voice|freedv)\\b/.test(guidedMode ? guidedTaskNormalized : normalizedMessage);
     if (isDigitalVoiceTask && (guidedMode || /\\b(como|seleccionar|elegir|poner|cambiar)\\b/.test(normalizedMessage))) {
       const visibleUi = String(req.body?.uiContext || '').slice(0, 6500);
       const hasModeSelector = /target=.?qso-mode|(?:select|combobox)[^|\\n]{0,100}\\bmodo\\b|\\bmodo\\b[^|\\n]{0,100}(?:select|combobox)/i.test(visibleUi);
