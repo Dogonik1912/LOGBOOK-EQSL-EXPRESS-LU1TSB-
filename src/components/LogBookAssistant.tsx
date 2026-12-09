@@ -174,7 +174,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const rect = node.getBoundingClientRect();
       return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
     };
-    const clean = (value: string | null | undefined) => (value || '').replace(/\\s+/g, ' ').trim().slice(0, 100);
+    const clean = (value: string | null | undefined) => (value || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
       .filter(visible).map(node => clean(node.textContent)).filter(Boolean).slice(-18);
     const controls = Array.from(document.querySelectorAll('button,[role="button"],a[href],input,select,textarea,[role="tab"],[role="menuitem"]'))
@@ -189,7 +189,7 @@ export function LogBookAssistant({ section }: { section: string }) {
         const target = clean(el.getAttribute('data-assistant-target'));
         return [tag, type, text || label, expanded ? 'expanded=' + expanded : '', disabled ? 'disabled' : '', target ? 'target=' + target : ''].filter(Boolean).join(': ');
       }).filter(Boolean).slice(-70);
-    return ('Títulos visibles: ' + headings.join(' | ') + '\\nControles visibles (solo lectura): ' + controls.join(' | ')).slice(0, 6500);
+    return ('Títulos visibles: ' + headings.join(' | ') + '\nControles visibles (solo lectura): ' + controls.join(' | ')).slice(0, 6500);
   };
 
   const speechLanguageTags: Record<string, string> = {
