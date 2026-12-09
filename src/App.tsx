@@ -235,6 +235,30 @@ function MainApp() {
     return [];
   });
 
+  // Recupera en Live Spot los QSO de FT8 Bridge que ya estaban guardados
+  // en el log local del usuario, incluso si nunca llegaron al archivo remoto.
+  const bridgeSpotBackfillSeen = useRef(new Set<string>());
+  useEffect(() => {
+    const bridgeQsos = qsos.filter((qso) =>
+      /Importado desde LogBook FT8 Bridge|FT8-JTDX-Logbook/i.test(
+        `${qso.notes || ''} ${qso.adifComment || ''} ${qso.adifNotes || ''}`
+      )
+    );
+    const pending = bridgeQsos.filter((qso) => {
+      const key = qso.id || [
+        qso.stationCallsign || '', qso.callsign, qso.date, qso.adifTimeOn || qso.time,
+        qso.band, qso.frequency, qso.mode,
+      ].join('|');
+      if (bridgeSpotBackfillSeen.current.has(key)) return false;
+      bridgeSpotBackfillSeen.current.add(key);
+      return true;
+    });
+    if (!pending.length) return;
+    void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
+      pending.forEach((qso) => { void publishQsoSpot(qso, 'FT8-JTDX-Logbook'); });
+    }).catch((error) => console.warn('No se pudieron recuperar los QSO FT8 del log local en Live Spot:', error));
+  }, [qsos]);
+
   // IndexedDB mantiene una segunda copia persistente del log para poder
   // recuperarlo si localStorage se borra, se corrompe o el navegador lo bloquea.
   useEffect(() => {
