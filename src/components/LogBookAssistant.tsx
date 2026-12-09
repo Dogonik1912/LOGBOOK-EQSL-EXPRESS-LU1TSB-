@@ -234,10 +234,10 @@ export function LogBookAssistant({ section }: { section: string }) {
   // Recupera módulos de toda la aplicación según la consulta, en vez de enviar siempre
   // el mismo fragmento inicial del mapa (que dejaba fuera apartados posteriores).
   const getRelevantAssistantMap = (question: string) => {
-    const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const stopWords = new Set(['como','para','quiero','puedo','hacer','donde','esta','este','eso','una','uno','del','las','los','por','que','con','sin','desde','sobre','ayuda','app','logbook']);
     const tokens = [...new Set(normalize(question + ' ' + section).match(/[a-z0-9]{3,}/g) || [])].filter(token => !stopWords.has(token));
-    const lines = assistantAppMap.split('\\n');
+    const lines = assistantAppMap.split('\n');
     const fixed = lines.filter(line => /^(MAPA FUNCIONAL|Inventario:|Accesos a la asistencia|Regla:)/.test(line));
     const entries = lines.filter(line => line.includes(' [') && line.includes(' | '));
     const ranked = entries.map((line, index) => {
@@ -258,7 +258,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       'MÓDULOS MÁS RELACIONADOS CON LA CONSULTA ACTUAL (recuperados del inventario completo):',
       ...(selected.length ? selected : entries.slice(0, 8)),
       'El inventario completo se analiza en cada consulta; estos son los nodos priorizados para esta pregunta.'
-    ].join('\\n');
+    ].join('\n');
     return context.slice(0, 17500);
   };
 
@@ -274,7 +274,10 @@ export function LogBookAssistant({ section }: { section: string }) {
     };
     const dictionary = pronunciations[lang] || pronunciations.en;
     return Object.entries(dictionary).sort((a, b) => b[0].length - a[0].length)
-      .reduce((text, [term, spoken]) => text.replace(new RegExp('\\\\b' + term.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  const speechLanguageTags: Record<string, string> = {') + '\\\\b', 'gi'), spoken), value);
+      .reduce((spokenText, [term, spoken]) => spokenText.replace(new RegExp('\\b' + term + '\\b', 'gi'), spoken), value);
+  };
+
+  const speechLanguageTags: Record<string, string> = {') + '\\\\b', 'gi'), spoken), value);
   };
 
   const speechLanguageTags: Record<string, string> = {
@@ -321,7 +324,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       || matchingLanguage.find(voice => voice.default)
       || matchingLanguage[0];
 
-    const fullText = (typeof message === 'string' ? message : message.text).replace(/\*/g, '');
+    const fullText = normalizeTechnicalSpeech((typeof message === 'string' ? message : message.text).replace(/\*/g, ''), lang);
     const sentences = fullText.match(/[^.!?。！？]+[.!?。！？]+|[^.!?。！？]+$/g) || [fullText];
     const chunks: string[] = [];
     let current = '';
