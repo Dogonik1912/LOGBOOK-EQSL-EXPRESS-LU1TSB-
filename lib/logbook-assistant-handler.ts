@@ -155,6 +155,7 @@ export default async function handler(req: any, res: any) {
   const language = String(req.body?.language || 'es').slice(0, 20);
   const guidedMode = req.body?.guidedMode === true;
   const guidedTask = typeof req.body?.guidedTask === 'string' ? req.body.guidedTask.trim().slice(0, 300) : '';
+  const guidedStep = Number.isInteger(req.body?.guidedStep) ? Math.max(0, Math.min(3, Number(req.body.guidedStep))) : 0;
   if (!ALLOWED_MODES.has(mode)) return res.status(400).json({ error: 'Solicitud no válida.' });
 
   try {
@@ -190,7 +191,13 @@ export default async function handler(req: any, res: any) {
 
     const normalizedGuidedTask = guidedTask.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (guidedMode && /\b(export(ar|acion)|descargar)\b/.test(normalizedGuidedTask)) {
-      return res.status(200).json({ answer: 'Vamos a exportar tu log, no a borrar ningún QSO. Primer paso: pulsá «Llevame al apartado». Te abriré el Archivo de log y señalaré «Exportar ADIF». No se eliminará ni modificará ningún contacto.' });
+      const exportSteps: Record<number, string> = {
+        0: 'Vamos a exportar tu log, no a borrar ningún QSO. Primer paso: pulsá «Llevame al apartado». Te abriré el Archivo de log y señalaré «Exportar ADIF». No se eliminará ni modificará ningún contacto.',
+        1: 'Perfecto, ya estamos en el Archivo de log. El control «Exportar ADIF» está señalado. Ahora pulsá únicamente «Exportar ADIF» para generar el archivo. No se borrará ni modificará ningún QSO.',
+        2: 'Mónica detectó el toque en «Exportar ADIF». Ahora comprobá si el archivo .adi apareció en las descargas del navegador. No vuelvas a pulsar exportar todavía.',
+        3: 'La guía llegó al último paso. Si el archivo .adi aparece en las descargas, la exportación está completada. No se modificó ni eliminó ningún QSO.'
+      };
+      return res.status(200).json({ answer: exportSteps[guidedStep] });
     }
 
     // No rechazar por una clasificación rígida de palabras clave. El modelo recibe el contexto y decide con cautela; si la relación con LogBook/radio no está clara, debe preguntar antes de redirigir.
