@@ -23,8 +23,9 @@ const renderEnd = app.indexOf('</main>', renderStart);
 const render = app.slice(renderStart, renderEnd > renderStart ? renderEnd : undefined);
 const renderOrder = [...render.matchAll(/<([A-Z][A-Za-z0-9]+)(?:\s|\n|>)/g)].map(m => m[1]);
 const sourceFiles = [
-  ...(await readTree(path.join(root, 'src/components'))),
-  ...(await readTree(path.join(root, 'src/services'))),
+  // Recorrer TODO src (componentes, páginas, hooks, contextos, tipos, utilidades y servicios),
+  // además de endpoints y lógica de servidor. Así el asistente no conoce solo la pantalla abierta.
+  ...(await readTree(path.join(root, 'src'))),
   ...(await readTree(path.join(root, 'api'))),
   ...(await readTree(path.join(root, 'lib'))),
 ];
@@ -68,7 +69,8 @@ for (const file of sourceFiles) {
     routes.length ? 'Navegación/estados: ' + routes.join(', ') : '',
     props.length ? 'Componentes integrados: ' + props.join(', ') : ''
   ].filter(Boolean).join(' | ');
-  if (isComponent || apiCalls.length || rpc.length || services.length || handlerNames.length) records.push({ order: renderOrder.indexOf(name), path: rel(file), text: detail.slice(0, 1050) });
+  const isCoreSource = rel(file) === 'src/App.tsx' || /src\/(types|hooks|contexts|utils|constants|config)\//.test(rel(file));
+  if (isComponent || isCoreSource || apiCalls.length || rpc.length || services.length || handlerNames.length) records.push({ order: renderOrder.indexOf(name), path: rel(file), text: detail.slice(0, 1050) });
   const matches = [...source.matchAll(/(?:import\s*\{[^}]*\bLogBookAssistant\b[^}]*\}\s*from|<LogBookAssistant\b)/g)];
   if (matches.length) entryPoints.push(rel(file) + ': ' + matches.length + ' referencia(s)');
 }
@@ -83,7 +85,7 @@ let output = 'MAPA FUNCIONAL PROFUNDO DE LOGBOOK — generado automáticamente e
   + records.map(r => r.text).join('\n') + '\n'
   + 'Inventario: ' + componentCount + ' componentes; ' + apiCount + ' archivos API; ' + serviceCount + ' servicios; ' + libCount + ' manejadores/lib.\n'
   + entryAudit + '\n' + headerAudit;
-if (output.length > 19000) output = output.slice(0, 19000) + '\n[Índice abreviado por límite de contexto; usar interfaz visible y consultar el módulo pertinente.]';
+if (output.length > 24000) output = output.slice(0, 24000) + '\n[Índice abreviado por límite de contexto; prioriza el módulo pertinente y la interfaz visible.]';
 const outDir = path.join(root, 'src/generated');
 await mkdir(outDir, { recursive: true });
 await writeFile(path.join(outDir, 'assistant-app-map.ts'), 'export const assistantAppMap = ' + JSON.stringify(output) + ';\n', 'utf8');
