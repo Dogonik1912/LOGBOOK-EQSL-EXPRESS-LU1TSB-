@@ -1283,6 +1283,8 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               <h3 id="grid-locator-title" className="text-xs font-bold uppercase tracking-wider text-cyan-300">Grid Locator para distancia DX</h3>
               <label htmlFor="user-grid-locator" className="mt-2 block text-xs text-slate-300">Tu locator Maidenhead actual o nuevo</label>
               <input id="user-grid-locator" type="text" maxLength={10} value={gridLocator} onChange={(e) => setGridLocator(e.target.value.toUpperCase().replace(/\s+/g, ''))} placeholder="Ej.: IN83ka" autoCapitalize="characters" spellCheck={false} className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm font-bold text-cyan-200 focus:border-cyan-400 focus:outline-none" />
+              <button type="button" onClick={() => void handleSaveGridLocator()} disabled={gridSaveBusy || Boolean(gridLocator.trim() && !isValidMaidenheadLocator(gridLocator))} className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-black text-slate-950 hover:bg-cyan-500 disabled:opacity-50">{gridSaveBusy ? 'Guardando Grid Locator…' : 'GUARDAR GRID LOCATOR'}</button>
+              {gridSaveStatus && <p role="status" className={`text-xs ${gridSaveStatus.startsWith('Grid Locator guardado') ? 'text-emerald-300' : 'text-amber-300'}`}>{gridSaveStatus}</p>}
               <p className={gridLocator.trim() && !isValidMaidenheadLocator(gridLocator) ? 'text-xs text-rose-300' : 'text-xs text-slate-400'}>{gridLocator.trim() && !isValidMaidenheadLocator(gridLocator) ? 'Formato no válido. Usá 4, 6, 8 o 10 caracteres Maidenhead.' : 'Podés conservarlo o reemplazarlo cuando operes desde otra ubicación. Guardalo aquí después de elegir tu ubicación. Podés cambiarlo cuando operes desde otro lugar.'}</p>
             </div>
             <button type="button" onClick={detectGridGps} disabled={gridGpsBusy} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">
@@ -1313,8 +1315,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
               <Crosshair size={16} /> CALCULAR GRID DESDE COORDENADAS
             </button>
             {gridSearchError && <p role="status" className="text-xs text-amber-300">{gridSearchError}</p>}
-            <button type="button" onClick={() => void handleSaveGridLocator()} disabled={gridSaveBusy || Boolean(gridLocator.trim() && !isValidMaidenheadLocator(gridLocator))} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2.5 text-sm font-black text-slate-950 hover:bg-cyan-500 disabled:opacity-50">{gridSaveBusy ? 'Guardando Grid Locator…' : 'GUARDAR GRID LOCATOR'}</button>
-            {gridSaveStatus && <p role="status" className={`text-xs ${gridSaveStatus.startsWith('Grid Locator guardado') ? 'text-emerald-300' : 'text-amber-300'}`}>{gridSaveStatus}</p>}
             {gridLocator.trim() && isValidMaidenheadLocator(gridLocator) && <p className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm font-bold text-emerald-200">Grid Locator calculado: {gridLocator.toUpperCase()}</p>}
           </section>
 
