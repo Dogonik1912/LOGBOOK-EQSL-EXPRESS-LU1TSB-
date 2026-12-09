@@ -165,6 +165,33 @@ export function LogBookAssistant({ section }: { section: string }) {
     return [active.getAttribute('aria-label'), label, active.getAttribute('placeholder')].filter(Boolean).join(' · ').replace(/\s+/g, ' ').slice(0, 180);
   };
 
+  // Lee la interfaz realmente visible, sin recoger valores privados ni pulsar controles.
+  // Esto permite a Mónica adaptarse a secciones y botones existentes sin enseñar cada recorrido a mano.
+  const getLiveUiContext = () => {
+    const visible = (element: Element) => {
+      const node = element as HTMLElement;
+      const style = window.getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+    };
+    const clean = (value: string | null | undefined) => (value || '').replace(/\\s+/g, ' ').trim().slice(0, 100);
+    const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
+      .filter(visible).map(node => clean(node.textContent)).filter(Boolean).slice(-18);
+    const controls = Array.from(document.querySelectorAll('button,[role="button"],a[href],input,select,textarea,[role="tab"],[role="menuitem"]'))
+      .filter(visible).map(node => {
+        const el = node as HTMLElement;
+        const tag = el.tagName.toLowerCase();
+        const text = clean(el.innerText || el.textContent);
+        const label = clean(el.getAttribute('aria-label') || el.getAttribute('title') || (el as HTMLInputElement).placeholder);
+        const type = clean(el.getAttribute('type'));
+        const expanded = el.getAttribute('aria-expanded');
+        const disabled = (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true';
+        const target = clean(el.getAttribute('data-assistant-target'));
+        return [tag, type, text || label, expanded ? 'expanded=' + expanded : '', disabled ? 'disabled' : '', target ? 'target=' + target : ''].filter(Boolean).join(': ');
+      }).filter(Boolean).slice(-70);
+    return ('Títulos visibles: ' + headings.join(' | ') + '\\nControles visibles (solo lectura): ' + controls.join(' | ')).slice(0, 6500);
+  };
+
   const speechLanguageTags: Record<string, string> = {
     es: 'es-ES', en: 'en-US', pt: 'pt-PT', 'pt-br': 'pt-BR', fr: 'fr-FR',
     de: 'de-DE', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', ru: 'ru-RU',
@@ -484,7 +511,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
