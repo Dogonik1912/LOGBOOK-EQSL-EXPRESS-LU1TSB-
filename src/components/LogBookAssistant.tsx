@@ -293,16 +293,19 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const navigateToRelevantSection = () => {
-    // Mónica solo interactúa con los encabezados de sección de LogBook.
-    // No pulsa botones internos, acciones de QSO, formularios ni controles de datos.
+    // Navegación limitada a encabezados de sección; nunca acciona controles de datos.
     const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const source = messages.slice(-12).map(item => item.text).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const source = messages.filter(item => item.role === 'user').slice(-4).map(item => item.text).join(' ')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const asksDeleteQso = /\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\b/.test(source)
       && /\b(qso|contacto|registro)\b/.test(source);
+    const asksArchive = /\barchivo de log\b/.test(source)
+      || (/\bexport(ar|acion)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source))
+      || asksDeleteQso;
 
     type NavigationTarget = { keys: string[]; labels: string[]; parentLabels?: string[] };
     const destinations: NavigationTarget[] = [
-      ...(asksDeleteQso ? [{ keys: ['qso', 'contacto', 'registro', 'archivo de log'], labels: ['ARCHIVO DE LOG'], parentLabels: ['LIBRO DE GUARDIA'] }] : []),
+      ...(asksArchive ? [{ keys: ['archivo de log', 'adif', 'exportar', 'qso', 'contacto', 'registro'], labels: ['ARCHIVO DE LOG'], parentLabels: ['LIBRO DE GUARDIA'] }] : []),
       { keys: ['ft8 bridge', 'ft8-jtdx', 'jtdx'], labels: ['LIBRO DE GUARDIA'] },
       { keys: ['eqsl', 'tarjeta electronica', 'tarjetas recibidas'], labels: ['EQSL POST'] },
       { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto', 'qso'], labels: ['LIBRO DE GUARDIA'] },
@@ -324,8 +327,8 @@ export function LogBookAssistant({ section }: { section: string }) {
       return;
     }
 
-    const findSectionToggle = (labels: string[]) => {
-      const controls = Array.from(document.querySelectorAll<HTMLButtonElement>('button.lb-main-section-toggle[aria-expanded]'));
+    const findSectionToggle = (labels: string[], root: ParentNode = document) => {
+      const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('button.lb-main-section-toggle[aria-expanded]'));
       return controls.find(control => {
         const title = control.querySelector('.lb-main-section-title')?.textContent
           || control.getAttribute('aria-label')
@@ -342,42 +345,61 @@ export function LogBookAssistant({ section }: { section: string }) {
     if (destination.parentLabels?.length) {
       const parent = findSectionToggle(destination.parentLabels);
       if (!parent) {
-        setNotice('Identifiqué el Archivo de log, pero el Libro de Guardia no está disponible en esta pantalla. No toqué ningún otro control; seguimos con instrucciones paso a paso.');
+        setNotice('Identifiqué el Archivo de log, pero el Libro de Guardia no está disponible en esta pantalla. No toqué ningún otro control.');
         return;
       }
+
       let finished = false;
-      const archiveHost = parent.closest('.lb-main-section-shell')?.querySelector<HTMLElement>('[data-assistant-target="log-archive"]');
-      if (!archiveHost) {
-        setNotice('Abrí el Libro de Guardia, pero no encontré el área de carga del Archivo de log. No toqué ningún otro control.');
-        return;
-      }
-      // Llevar el marcador de montaje a la zona visible activa el DeferredMount
-      // que carga LiveLog; observar luego el encabezado real antes de abrirlo.
-      archiveHost.scrollIntoView({ behavior: 'auto', block: 'center' });
-      const locateArchive = () => {
-        if (finished) return;
-        const target = findSectionToggle(destination.labels);
-        if (!target || !archiveHost.contains(target)) return;
-        finished = true;
-        observer.disconnect();
+      let hostObserver: MutationObserver | null = null;
+      let contentObserver: MutationObserver | null = null;
+      const cleanup = () => {
+        hostObserver?.disconnect();
+        contentObserver?.disconnect();
         window.clearTimeout(fallbackTimer);
-        openSection(target);
-        setNotice('Te llevé al Archivo de log. Allí podés localizar el QSO. No se modificó ni eliminó ningún contacto.');
       };
-      const observer = new MutationObserver(locateArchive);
-      observer.observe(archiveHost, { childList: true, subtree: true });
-      const fallbackTimer = window.setTimeout(() => {
+      const fail = () => {
         if (finished) return;
-        observer.disconnect();
-        setNotice('El Libro de Guardia está abierto, pero el componente Archivo de log todavía no terminó de cargar. No toqué otros controles; podés volver a intentarlo en unos segundos.');
-      }, 8000);
-      locateArchive();
+        finished = true;
+        cleanup();
+        setNotice('No pude confirmar que el Archivo de log terminara de cargar. No toqué otros controles; podés reintentar sin perder tus datos.');
+      };
+      const locateArchive = (archiveHost: HTMLElement) => {
+        if (finished) return;
+        const target = findSectionToggle(destination.labels, archiveHost);
+        if (!target) return;
+        finished = true;
+        cleanup();
+        openSection(target);
+        setNotice('Te llevé al Archivo de log. Desde allí podés continuar; no se modificó ni eliminó ningún contacto.');
+      };
+      const waitForArchiveContent = (archiveHost: HTMLElement) => {
+        archiveHost.scrollIntoView({ behavior: 'auto', block: 'center' });
+        contentObserver = new MutationObserver(() => locateArchive(archiveHost));
+        contentObserver.observe(archiveHost, { childList: true, subtree: true });
+        locateArchive(archiveHost);
+      };
+      const waitForArchiveHost = () => {
+        if (finished) return;
+        const shell = parent.closest('.lb-main-section-shell');
+        const archiveHost = shell?.querySelector<HTMLElement>('[data-assistant-target="log-archive"]');
+        if (archiveHost) {
+          hostObserver?.disconnect();
+          waitForArchiveContent(archiveHost);
+        }
+      };
+
+      // Primero se expande el padre. Solo después se busca el marcador del montaje diferido.
+      openSection(parent);
+      hostObserver = new MutationObserver(waitForArchiveHost);
+      hostObserver.observe(document.body, { childList: true, subtree: true });
+      const fallbackTimer = window.setTimeout(fail, 8000);
+      waitForArchiveHost();
       return;
     }
 
     const target = findSectionToggle(destination.labels);
     if (!target) {
-      setNotice('Reconocí la sección que necesitás, pero no está disponible en esta pantalla. No accioné ningún botón ajeno; puedo guiarte hasta ella paso a paso.');
+      setNotice('Reconocí la sección que necesitás, pero no está disponible en esta pantalla. No accioné ningún botón ajeno; puedo guiarte paso a paso.');
       return;
     }
     openSection(target);
