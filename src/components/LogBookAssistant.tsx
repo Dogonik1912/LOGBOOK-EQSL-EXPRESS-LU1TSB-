@@ -207,7 +207,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       || matchingLanguage.find(voice => voice.default)
       || matchingLanguage[0];
 
-    const fullText = (typeof message === 'string' ? message : message.text).replace(/\\*/g, '');
+    const fullText = (typeof message === 'string' ? message : message.text).replace(/\*/g, '');
     const sentences = fullText.match(/[^.!?。！？]+[.!?。！？]+|[^.!?。！？]+$/g) || [fullText];
     const chunks: string[] = [];
     let current = '';
@@ -419,7 +419,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), language, message: question, guidedMode: guidedMode || forceGuided, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
@@ -565,7 +565,7 @@ export function LogBookAssistant({ section }: { section: string }) {
           <div className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
             {messages.length === 0 && <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">{greeting}</p>}
             {messages.map((message, index) => <React.Fragment key={message.id || index}>
-              <div className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text.replace(/\\*/g, '')}</div>
+              <div className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text.replace(/\*/g, '')}</div>
               {message.role === 'assistant' && index === messages.length - 1 && <div className="mr-5 flex flex-wrap gap-2">
                 {!guidedMode ? <button type="button" onClick={startGuidedHelp} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Acompañame paso a paso</button> : <>
                   <button type="button" onClick={() => continueGuidedHelp(true)} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Ya hice este paso</button>
