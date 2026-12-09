@@ -375,6 +375,15 @@ export function LogBookAssistant({ section }: { section: string }) {
       if (control.getAttribute('aria-expanded') !== 'true') control.click();
       control.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
+    const guideArchiveControl = () => {
+      const wantsImport = /\b(import(ar|acion)|cargar)\b/.test(source) && /\b(adif|archivo)\b/.test(source);
+      const wantsExport = /\b(export(ar|acion)|descargar)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source);
+      const wantsSearch = /\b(buscar|encontrar|localizar|hallar)\b/.test(source) && /\b(qso|contacto|indicativo|corresponsal)\b/.test(source);
+      if (wantsImport) setGuidedTarget({ key: 'archive-import-adif', instruction: 'Este es el control correcto. Tocá «Importar ADIF» y elegí el archivo .adi o .adif. Mónica detectará la selección; no elegirá el archivo por vos.', event: 'change' });
+      else if (wantsExport) setGuidedTarget({ key: 'archive-export-adif', instruction: 'Este es el control correcto. Tocá «Exportar ADIF» para generar el archivo .adi. Mónica detectará el toque; después comprobá que el navegador lo haya guardado.', event: 'click' });
+      else if (wantsSearch) setGuidedTarget({ key: 'archive-search', instruction: 'Escribí aquí el indicativo o nombre del corresponsal. Mónica detectará la búsqueda y podrás revisar los resultados filtrados.', event: 'input' });
+      else setNotice('Ya abrí el Archivo de log. Decime si querés importar, exportar o buscar un contacto y te señalaré ese control exacto.');
+    };
 
     if (destination.parentLabels?.length) {
       const parent = findSectionToggle(destination.parentLabels);
@@ -410,6 +419,7 @@ export function LogBookAssistant({ section }: { section: string }) {
           cleanup();
           openSection(target);
           setNotice('Encontré y abrí el Archivo de log. No se modificó ni eliminó ningún contacto.');
+          if (guidedMode) guideArchiveControl();
           return;
         }
         // Activar el montaje diferido si el marcador está disponible.
@@ -433,15 +443,8 @@ export function LogBookAssistant({ section }: { section: string }) {
       return;
     }
     openSection(target);
-    if (asksArchive) {
-      const wantsImport = /\b(import(ar|acion)|cargar)\b/.test(source) && /\b(adif|archivo)\b/.test(source);
-      const wantsExport = /\b(export(ar|acion)|descargar)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source);
-      const wantsSearch = /\b(buscar|encontrar|localizar|hallar)\b/.test(source) && /\b(qso|contacto|indicativo|corresponsal)\b/.test(source);
-      if (wantsImport) setGuidedTarget({ key: 'archive-import-adif', instruction: 'Este es el control correcto. Tocá «Importar ADIF» y elegí el archivo .adi o .adif. Mónica detectará la selección; no elegirá el archivo por vos.', event: 'change' });
-      else if (wantsExport) setGuidedTarget({ key: 'archive-export-adif', instruction: 'Este es el control correcto. Tocá «Exportar ADIF» para generar el archivo .adi. Mónica detectará el toque; después comprobá que el navegador lo haya guardado.', event: 'click' });
-      else if (wantsSearch) setGuidedTarget({ key: 'archive-search', instruction: 'Escribí aquí el indicativo o nombre del corresponsal. Mónica detectará la búsqueda y podrás revisar los resultados filtrados.', event: 'input' });
-      else setNotice('Ya abrí el Archivo de log. Decime si querés importar, exportar o buscar un contacto y te señalaré ese control exacto.');
-    } else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
+    if (asksArchive) guideArchiveControl();
+    else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
   };
 
   const sendText = async (value: string, fromTranscription = false, forceGuided = false) => {
