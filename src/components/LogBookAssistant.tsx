@@ -27,6 +27,8 @@ export function LogBookAssistant({ section }: { section: string }) {
     } catch { return []; }
   });
   const [memorySyncStatus, setMemorySyncStatus] = useState<'local' | 'syncing' | 'synced'>('local');
+  const memorySyncGenerationRef = useRef(0);
+  const getAssistantClearMarkerKey = () => 'logbook_assistant_history_cleared_v1:' + (getValidatedIdentity().callsign || 'device');
   const [learnings, setLearnings] = useState<AssistantLearning[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('logbook_assistant_learnings') || '[]');
@@ -63,12 +65,23 @@ export function LogBookAssistant({ section }: { section: string }) {
     if (!supabase || !navigator.onLine) { setMemorySyncStatus('local'); return; }
     const identity = getValidatedIdentity();
     if (!identity.callsign || !identity.token) { setMemorySyncStatus('local'); return; }
+    const syncGeneration = memorySyncGenerationRef.current;
+    if (localStorage.getItem(getAssistantClearMarkerKey())) {
+      setMessages([]);
+      setLearnings([]);
+      const cleared = await saveSharedAssistantMemory([], []);
+      if (cleared) {
+        try { localStorage.removeItem(getAssistantClearMarkerKey()); } catch { /* Se reintentará en la próxima sincronización. */ }
+      }
+      return;
+    }
     setMemorySyncStatus('syncing');
     try {
       const { data, error } = await supabase.rpc('logbook_assistant_memory_get', {
         p_callsign: identity.callsign,
         p_token: identity.token,
       });
+      if (syncGeneration !== memorySyncGenerationRef.current) return;
       if (error || !data?.ok) { setMemorySyncStatus('local'); return; }
       const sharedMessages = Array.isArray(data.messages) ? data.messages
         .filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string')
@@ -164,6 +177,8 @@ export function LogBookAssistant({ section }: { section: string }) {
   const clearAssistantHistory = async () => {
     if (!window.confirm('¿Borrar toda la conversación y los aprendizajes de Mónica?')) return;
     setBusy(true);
+    memorySyncGenerationRef.current += 1;
+    try { localStorage.setItem(getAssistantClearMarkerKey(), new Date().toISOString()); } catch { /* La limpieza local se mantiene; se reintentará si se puede persistir. */ }
     setNotice('');
     setInput('');
     setGuidedMode(false);
@@ -175,6 +190,9 @@ export function LogBookAssistant({ section }: { section: string }) {
     setMessages([]);
     setLearnings([]);
     const saved = await saveSharedAssistantMemory([], []);
+    if (saved) {
+      try { localStorage.removeItem(getAssistantClearMarkerKey()); } catch { /* La próxima sincronización volverá a confirmar el borrado. */ }
+    }
     setMemorySyncStatus(saved ? 'synced' : 'local');
     setBusy(false);
   };
