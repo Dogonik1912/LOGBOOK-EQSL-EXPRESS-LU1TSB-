@@ -316,7 +316,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     setGuidedMode(true);
     setGuidedTarget(null);
     setNotice('Mónica va a acompañarte paso a paso para: ' + task + '. No realizará acciones de borrado ni modificará contactos.');
-    void sendText('Acompañame paso a paso para cumplir exactamente esta tarea: ' + task + '. No cambies el objetivo ni lo confundas con borrar o eliminar QSO. Indicame una sola acción por vez y esperá mi confirmación.', false, true, task);
+    void sendText('Acompañame paso a paso para cumplir exactamente esta tarea: ' + task + '. No cambies el objetivo ni lo confundas con borrar o eliminar QSO. Indicame una sola acción por vez y esperá mi confirmación.', false, true, task, 0);
   };
 
   const continueGuidedHelp = (completed: boolean) => {
