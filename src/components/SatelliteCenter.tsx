@@ -219,28 +219,32 @@ export function SatelliteCenter() {
     setObserver({ ...coords, alt: 0 });
     setLocationStatus('Locator ' + normalized + ' aplicado. Ya se pueden calcular azimut y pasadas.');
   };
+  const openGridLocatorSettings = (message?: string) => {
+    if (message) setLocationStatus(message + ' Abriendo Ajustes para que puedas elegir tu Grid Locator manualmente…');
+    window.dispatchEvent(new Event('open-user-settings-grid'));
+  };
   const requestLocation = () => {
-    if (!window.isSecureContext) { setLocationStatus('El GPS requiere una conexión segura HTTPS. Abrí LogBook desde su dirección https://.'); return; }
-    if (!navigator.geolocation) { setLocationStatus('Este navegador no ofrece geolocalización. Ingresá tu Grid Locator manualmente.'); return; }
-    setLocationStatus('Solicitando permiso de ubicación al navegador…');
+    if (!window.isSecureContext) { openGridLocatorSettings('El GPS requiere una conexión segura HTTPS.'); return; }
+    if (!navigator.geolocation) { openGridLocatorSettings('Este navegador no ofrece geolocalización.'); return; }
+    setLocationStatus('Solicitando ubicación GPS actual…');
     navigator.geolocation.getCurrentPosition(position => {
       const lat = position.coords.latitude;
       const lon = position.coords.longitude;
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) { setLocationStatus('El dispositivo no devolvió coordenadas válidas. Probá ingresando el locator manualmente.'); return; }
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) { openGridLocatorSettings('El dispositivo no devolvió coordenadas válidas.'); return; }
       const coords = { lat, lon, alt: Math.max(0, position.coords.altitude || 0) / 1000 };
       const locator = latLonToMaidenhead(lat, lon, 6);
       setObserver(coords);
       setGrid(locator); setManualGrid(locator);
       try { localStorage.setItem('logbook_satellite_grid', locator); localStorage.setItem('grid_locator', locator); } catch { /* almacenamiento local no disponible */ }
-      setLocationStatus('Ubicación detectada: locator ' + locator + '. GPS activo en este dispositivo; no se envían coordenadas a Supabase.');
+      setLocationStatus('Ubicación GPS actual detectada: locator ' + locator + '.');
     }, error => {
       const message = error.code === 1
-        ? 'Permiso de ubicación denegado. Habilitá Ubicación para LogBook en los permisos del navegador y volvé a pulsar el botón.'
+        ? 'No se concedió permiso GPS.'
         : error.code === 2
-          ? 'El dispositivo no pudo determinar la ubicación. Activá el GPS o la ubicación del teléfono y probá nuevamente.'
-          : 'La solicitud de ubicación agotó el tiempo de espera. Comprobá que el GPS esté activo o ingresá tu locator manualmente.';
-      setLocationStatus(message);
-    }, { enableHighAccuracy: false, timeout: 25000, maximumAge: 60000 });
+          ? 'El dispositivo no pudo determinar la ubicación.'
+          : 'La solicitud GPS agotó el tiempo de espera.';
+      openGridLocatorSettings(message);
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   };
 
   useEffect(() => {
@@ -423,12 +427,8 @@ export function SatelliteCenter() {
       </div>}
       <div className="mb-4 grid gap-3 rounded-xl border border-cyan-300/20 bg-slate-900/70 p-3 md:grid-cols-[1fr_auto]">
         <div className="min-w-0"><div className="mb-1 flex items-center gap-2 text-sm font-bold text-cyan-100"><MapPin size={16}/> UBICACIÓN DE OBSERVACIÓN</div><p className="mb-2 text-xs text-slate-300">{locationStatus}</p>
-          <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); saveGrid(manualGrid); }}>
-            <input value={manualGrid} onChange={event => setManualGrid(event.target.value.toUpperCase())} placeholder="Grid Locator (ej. GF05)" maxLength={10} className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm font-mono uppercase text-white"/>
-            <button type="submit" className="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold hover:bg-cyan-600">USAR LOCATOR</button>
-          </form>
+          <button type="button" onClick={requestLocation} className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border border-cyan-300/40 bg-cyan-800 px-4 py-2 text-sm font-black text-white hover:bg-cyan-700"><Crosshair size={17}/> USAR LOCATOR</button>
         </div>
-        <button type="button" onClick={requestLocation} className="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-300/40 bg-slate-800 px-3 py-2 text-xs font-bold hover:bg-slate-700"><Crosshair size={16}/> USAR MI UBICACIÓN</button>
       </div>
       {error && <div role="alert" className="mb-3 rounded-lg border border-rose-400/40 bg-rose-950/50 p-3 text-sm text-rose-100">{error}<button type="button" onClick={() => setError('')} className="float-right underline">Cerrar</button></div>}
       <div className="grid gap-3 lg:grid-cols-[minmax(250px,0.85fr)_minmax(0,1.5fr)]">
