@@ -9,6 +9,7 @@ const MAX_QUESTION_CHARS = 300;
 
 export function LogBookAssistant({ section }: { section: string }) {
   const [open, setOpen] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
   const [buttonSeen, setButtonSeen] = useState(() => {
     const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || 'device').trim().toUpperCase();
     return localStorage.getItem('logbook_assistant_button_seen_v1:' + callsign) === '1';
@@ -471,7 +472,7 @@ export function LogBookAssistant({ section }: { section: string }) {
           cleanup();
           openSection(target);
           setNotice('Encontré y abrí el Archivo de log. No se modificó ni eliminó ningún contacto.');
-          if (guidedMode) { setGuidedStep(1); guideArchiveControl(); }
+          if (guidedMode) { setGuidedStep(1); guideArchiveControl(); setIsMinimized(true); }
           return;
         }
         // Activar el montaje diferido si el marcador está disponible.
@@ -497,6 +498,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     openSection(target);
     if (asksArchive) { setGuidedStep(1); guideArchiveControl(); }
     else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
+    if (guidedMode) setIsMinimized(true);
   };
 
   const sendText = async (value: string, fromTranscription = false, forceGuided = false, taskOverride?: string, guidedStepOverride?: number) => {
@@ -656,16 +658,17 @@ export function LogBookAssistant({ section }: { section: string }) {
   return (
     <>
       <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}@keyframes lbAssistantPulse{0%,100%{outline-color:#22d3ee;box-shadow:0 0 0 3px #22d3ee55,0 0 22px #22d3ee99}50%{outline-color:#facc15;box-shadow:0 0 0 5px #facc1577,0 0 28px #facc15bb}}.lb-assistant-highlight{position:relative!important;z-index:60!important;outline:3px solid #22d3ee!important;outline-offset:4px!important;animation:lbAssistantPulse 1.1s ease-in-out infinite!important;border-radius:10px!important}'}</style>
-      <button type="button" onClick={() => { markAssistantButtonSeen(); setOpen(true); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
+      <button type="button" onClick={() => { markAssistantButtonSeen(); setOpen(true); setIsMinimized(false); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
         style={buttonSeen ? undefined : {animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
         <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
       </button>
-      {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setOpen(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); } }}>
+      {open && isMinimized && <button type="button" onClick={() => setIsMinimized(false)} aria-label="Volver a abrir a Mónica y continuar la guía" title="Continuar con Mónica" className="fixed bottom-4 right-4 z-[181] inline-flex items-center gap-2 rounded-full border-2 border-cyan-300 bg-slate-950 px-4 py-3 text-sm font-bold text-cyan-100 shadow-2xl shadow-cyan-950/60 ring-2 ring-cyan-400/30 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-cyan-300"><Bot className="h-5 w-5" /><span>Mónica · Continuar guía</span></button>}
+      {open && !isMinimized && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setOpen(false); setIsMinimized(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); } }}>
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className={`text-[10px] ${memorySyncStatus === "synced" ? "text-emerald-300" : memorySyncStatus === "syncing" ? "text-cyan-300" : "text-amber-300"}`}>{memorySyncStatus === "synced" ? "Memoria sincronizada entre dispositivos" : memorySyncStatus === "syncing" ? "Sincronizando memoria…" : "Memoria local · sincronización pendiente"}</p></div></div>
             <button type="button" onClick={() => void clearAssistantHistory()} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-red-500/50 px-2 py-2 text-xs font-semibold text-red-200 hover:bg-red-950 disabled:opacity-50"><Trash2 className="h-4 w-4" /> Borrar historial</button>
-            <button type="button" onClick={() => { setOpen(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => { setOpen(false); setIsMinimized(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
           <div className="flex flex-col items-center border-b border-slate-800 bg-slate-950 px-4 py-3">
