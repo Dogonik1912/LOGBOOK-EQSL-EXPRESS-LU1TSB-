@@ -139,7 +139,6 @@ export function SatelliteCenter() {
   const [participatingStations, setParticipatingStations] = useState<SatelliteStation[]>([]);
   const [manualStationLocators, setManualStationLocators] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('logbook_satellite_manual_station_locators') || '{}'); } catch { return {}; } });
   const [grid, setGrid] = useState(() => (localStorage.getItem('logbook_satellite_grid') || localStorage.getItem('grid_locator') || '').toUpperCase());
-  const [manualGrid, setManualGrid] = useState(grid);
   const [observer, setObserver] = useState<{ lat: number; lon: number; alt: number } | null>(null);
   const [locationStatus, setLocationStatus] = useState('Ingresá tu Grid Locator o autorizá la ubicación para calcular las pasadas.');
   const [loading, setLoading] = useState(false);
@@ -210,15 +209,6 @@ export function SatelliteCenter() {
     return () => window.removeEventListener('logbook-qso-saved', onSaved);
   }, []);
 
-  const saveGrid = (value: string) => {
-    const normalized = value.trim().replace(/\\s+/g, '').toUpperCase();
-    const coords = maidenheadToLatLon(normalized);
-    if (!coords) { setLocationStatus('Locator no válido. Ingresá 4, 6, 8 o 10 caracteres Maidenhead; por ejemplo GF05 o GF05rk.'); return; }
-    setGrid(normalized); setManualGrid(normalized);
-    try { localStorage.setItem('logbook_satellite_grid', normalized); localStorage.setItem('grid_locator', normalized); } catch { /* almacenamiento local no disponible */ }
-    setObserver({ ...coords, alt: 0 });
-    setLocationStatus('Locator ' + normalized + ' aplicado. Ya se pueden calcular azimut y pasadas.');
-  };
   const openGridLocatorSettings = (message?: string) => {
     if (message) setLocationStatus(message + ' Abriendo Ajustes para que puedas elegir tu Grid Locator manualmente…');
     window.dispatchEvent(new Event('open-user-settings-grid'));
@@ -234,7 +224,7 @@ export function SatelliteCenter() {
       const coords = { lat, lon, alt: Math.max(0, position.coords.altitude || 0) / 1000 };
       const locator = latLonToMaidenhead(lat, lon, 6);
       setObserver(coords);
-      setGrid(locator); setManualGrid(locator);
+      setGrid(locator);
       try { localStorage.setItem('logbook_satellite_grid', locator); localStorage.setItem('grid_locator', locator); } catch { /* almacenamiento local no disponible */ }
       setLocationStatus('Ubicación GPS actual detectada: locator ' + locator + '.');
     }, error => {
