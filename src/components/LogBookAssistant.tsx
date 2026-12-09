@@ -293,66 +293,78 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const navigateToRelevantSection = () => {
-    // Conservamos el objetivo inicial: los mensajes de ayuda («ya hice este paso»,
-    // «necesito ayuda») no deben borrar el tema que originó la guía.
-    const source = messages.slice(-12).map(item => item.text).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-    const asksDeleteQso = /\\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\\b/.test(source)
-      && /\\b(qso|contacto|registro)\\b/.test(source);
-    const destinations: Array<{ keys: string[]; labels: string[]; parentLabels?: string[] }> = [
-      ...(asksDeleteQso ? [{ keys: ['qso', 'contacto', 'libro de guardia', 'archivo de log'], labels: ['archivo de log'], parentLabels: ['libro de guardia'] }] : []),
-      { keys: ['eqsl', 'tarjeta electronica', 'tarjetas'], labels: ['eqsl', 'bandeja eqsl'] },
-      { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto', 'qso'], labels: ['libro de guardia', 'nuevo qso'] },
-      { keys: ['lb comunicacion', 'comunicacion', 'ptt', 'sala de voz', 'microfono'], labels: ['lb comunicacion', 'comunicacion'] },
-      { keys: ['eventos', 'concursos'], labels: ['eventos', 'concursos'] },
-      { keys: ['distancia', 'grid locator', 'maidenhead'], labels: ['calculador de distancia', 'distancia'] },
-      { keys: ['morse'], labels: ['morse'] },
-      { keys: ['sdr'], labels: ['sdr'] },
-      { keys: ['propagacion', 'spots', 'dx'], labels: ['propagacion', 'spots'] },
-      { keys: ['patente', 'patentes'], labels: ['patentes'] },
-      { keys: ['directorio', 'buscar usuario', 'perfil'], labels: ['directorio', 'usuarios'] },
-      { keys: ['chat comunitario', 'chat', 'mensaje privado'], labels: ['chat comunitario', 'chat', 'mensajes privados'] },
-      { keys: ['ft8 bridge', 'ft8'], labels: ['logbook ft8 bridge', 'ft8 bridge'] },
+    // Mónica solo interactúa con los encabezados de sección de LogBook.
+    // No pulsa botones internos, acciones de QSO, formularios ni controles de datos.
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const source = messages.slice(-12).map(item => item.text).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const asksDeleteQso = /\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\b/.test(source)
+      && /\b(qso|contacto|registro)\b/.test(source);
+
+    type NavigationTarget = { keys: string[]; labels: string[]; parentLabels?: string[] };
+    const destinations: NavigationTarget[] = [
+      ...(asksDeleteQso ? [{ keys: ['qso', 'contacto', 'registro', 'archivo de log'], labels: ['ARCHIVO DE LOG'], parentLabels: ['LIBRO DE GUARDIA'] }] : []),
+      { keys: ['ft8 bridge', 'ft8-jtdx', 'jtdx'], labels: ['LIBRO DE GUARDIA'] },
+      { keys: ['eqsl', 'tarjeta electronica', 'tarjetas recibidas'], labels: ['EQSL POST'] },
+      { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto', 'qso'], labels: ['LIBRO DE GUARDIA'] },
+      { keys: ['lb comunicacion', 'comunicacion', 'ptt', 'sala de voz', 'microfono', 'modulacion'], labels: ['LB MODULACION'] },
+      { keys: ['eventos', 'concursos', 'agenda'], labels: ['EVENTOS Y CONCURSOS'] },
+      { keys: ['distancia', 'grid locator', 'maidenhead'], labels: ['CALCULADOR DE DISTANCIA'] },
+      { keys: ['morse', 'cw'], labels: ['DECODIFICADOR MORSE (CW)'] },
+      { keys: ['sdr'], labels: ['SDR'] },
+      { keys: ['propagacion', 'spots dx', 'centro de propagacion'], labels: ['CENTRO DE PROPAGACION MUNDIAL'] },
+      { keys: ['patente', 'patentes'], labels: ['GENERADOR DE PATENTES'] },
+      { keys: ['directorio', 'buscar usuario', 'perfil de usuario'], labels: ['DIRECTORIO DE USUARIOS'] },
+      { keys: ['chat comunitario', 'chat express', 'chat'], labels: ['CHAT EXPRESS'] },
+      { keys: ['satelital', 'satellite', 'satellite center'], labels: ['SATELITAL'] },
+      { keys: ['spot en vivo', 'live spot', 'spots en vivo'], labels: ['SPOT EN VIVO'] },
     ];
     const destination = destinations.find(item => item.keys.some(key => source.includes(key)));
     if (!destination) {
-      setNotice('Quiero llevarte al lugar correcto. Decime qué querés hacer y voy a conservar esa consulta durante toda la guía.');
+      setNotice('Decime el nombre de la función o qué querés hacer. Voy a identificar su sección sin tocar otros controles.');
       return;
     }
-    const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-    const findControl = (labels: string[]) => Array.from(document.querySelectorAll<HTMLElement>('button[aria-expanded]'))
-      .find(control => {
-        const label = normalize((control.innerText || control.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim());
-        return labels.some(name => label.includes(name));
+
+    const findSectionToggle = (labels: string[]) => {
+      const controls = Array.from(document.querySelectorAll<HTMLButtonElement>('button.lb-main-section-toggle[aria-expanded]'));
+      return controls.find(control => {
+        const title = control.querySelector('.lb-main-section-title')?.textContent
+          || control.getAttribute('aria-label')
+          || control.innerText;
+        const actual = normalize(title);
+        return labels.some(label => actual === normalize(label) || actual.includes(normalize(label)));
       });
-    const openControl = (control: HTMLElement) => {
-      if (control.getAttribute('aria-expanded') !== 'true') control.click();
-      control.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
+    const openSection = (control: HTMLButtonElement) => {
+      if (control.getAttribute('aria-expanded') !== 'true') control.click();
+      control.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
     if (destination.parentLabels?.length) {
-      const parent = findControl(destination.parentLabels);
+      const parent = findSectionToggle(destination.parentLabels);
       if (!parent) {
-        setNotice('Identifiqué que necesitás el Archivo de log, pero no pude localizar su acceso en esta pantalla. Mónica puede seguir guiándote sin hacerte empezar de nuevo.');
+        setNotice('Identifiqué el Archivo de log, pero el Libro de Guardia no está disponible en esta pantalla. No toqué ningún otro control; seguimos con instrucciones paso a paso.');
         return;
       }
-      openControl(parent);
+      openSection(parent);
       window.setTimeout(() => {
-        const target = findControl(destination.labels);
+        const target = findSectionToggle(destination.labels);
         if (!target) {
-          setNotice('Abrí el Libro de Guardia. No pude desplegar automáticamente el Archivo de log; te indico cómo encontrarlo.');
+          setNotice('Abrí el Libro de Guardia. El Archivo de log no apareció todavía; desplazate dentro de esa sección y te sigo guiando.');
           return;
         }
-        openControl(target);
-        setNotice('Te llevé al Archivo de log. Allí podrás buscar el QSO y usar la acción para eliminar ese contacto.');
+        openSection(target);
+        setNotice('Te llevé al Archivo de log. Allí podés localizar el QSO. No se modificó ni eliminó ningún contacto.');
       }, 250);
       return;
     }
-    const target = findControl(destination.labels);
+
+    const target = findSectionToggle(destination.labels);
     if (!target) {
-      setNotice('No pude localizar ese apartado en esta pantalla. No voy a inventar un acceso: seguí la guía y te indicaré dónde encontrarlo.');
+      setNotice('Reconocí la sección que necesitás, pero no está disponible en esta pantalla. No accioné ningún botón ajeno; puedo guiarte hasta ella paso a paso.');
       return;
     }
-    openControl(target);
-    setNotice('Te llevé al apartado correspondiente. Seguimos desde ahí, un paso por vez.');
+    openSection(target);
+    setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
   };
 
   const sendText = async (value: string, fromTranscription = false, forceGuided = false) => {
