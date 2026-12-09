@@ -349,51 +349,47 @@ export function LogBookAssistant({ section }: { section: string }) {
         return;
       }
 
+      const shell = parent.closest<HTMLElement>('.lb-main-section-shell');
+      if (!shell) {
+        setNotice('Encontré el Libro de Guardia, pero no pude identificar su contenedor de forma segura. No toqué otros controles.');
+        return;
+      }
+
       let finished = false;
-      let hostObserver: MutationObserver | null = null;
-      let contentObserver: MutationObserver | null = null;
+      let shellObserver: MutationObserver | null = null;
+      let fallbackTimer: number | null = null;
       const cleanup = () => {
-        hostObserver?.disconnect();
-        contentObserver?.disconnect();
-        window.clearTimeout(fallbackTimer);
+        shellObserver?.disconnect();
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
       };
       const fail = () => {
         if (finished) return;
         finished = true;
         cleanup();
-        setNotice('No pude confirmar que el Archivo de log terminara de cargar. No toqué otros controles; podés reintentar sin perder tus datos.');
+        setNotice('El Libro de Guardia está abierto, pero el Archivo de log todavía no aparece en esta vista. No toqué otros controles ni modifiqué tus contactos.');
       };
-      const locateArchive = (archiveHost: HTMLElement) => {
-        if (finished) return;
-        const target = findSectionToggle(destination.labels, archiveHost);
-        if (!target) return;
-        finished = true;
-        cleanup();
-        openSection(target);
-        setNotice('Te llevé al Archivo de log. Desde allí podés continuar; no se modificó ni eliminó ningún contacto.');
-      };
-      const waitForArchiveContent = (archiveHost: HTMLElement) => {
-        archiveHost.scrollIntoView({ behavior: 'auto', block: 'center' });
-        contentObserver = new MutationObserver(() => locateArchive(archiveHost));
-        contentObserver.observe(archiveHost, { childList: true, subtree: true });
-        locateArchive(archiveHost);
-      };
-      const waitForArchiveHost = () => {
-        if (finished) return;
-        const shell = parent.closest('.lb-main-section-shell');
-        const archiveHost = shell?.querySelector<HTMLElement>('[data-assistant-target="log-archive"]');
-        if (archiveHost) {
-          hostObserver?.disconnect();
-          waitForArchiveContent(archiveHost);
+      const locateArchive = () => {
+        if (finished || !shell.isConnected) return;
+        const target = findSectionToggle(destination.labels, shell);
+        if (target) {
+          finished = true;
+          cleanup();
+          openSection(target);
+          setNotice('Encontré y abrí el Archivo de log. No se modificó ni eliminó ningún contacto.');
+          return;
         }
+        // Activar el montaje diferido si el marcador está disponible.
+        const archiveHost = shell.querySelector<HTMLElement>('[data-assistant-target="log-archive"]');
+        if (archiveHost) archiveHost.scrollIntoView({ behavior: 'auto', block: 'center' });
       };
 
-      // Primero se expande el padre. Solo después se busca el marcador del montaje diferido.
+      // Observar el contenedor completo desde antes de expandirlo. Así no dependemos
+      // del orden en que React exponga el marcador y monte LiveLog.
+      shellObserver = new MutationObserver(locateArchive);
+      shellObserver.observe(shell, { childList: true, subtree: true });
+      fallbackTimer = window.setTimeout(fail, 10000);
       openSection(parent);
-      hostObserver = new MutationObserver(waitForArchiveHost);
-      hostObserver.observe(document.body, { childList: true, subtree: true });
-      const fallbackTimer = window.setTimeout(fail, 8000);
-      waitForArchiveHost();
+      locateArchive();
       return;
     }
 
