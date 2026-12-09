@@ -19,7 +19,6 @@ import { InitialSdValidation } from './components/InitialSdValidation';
 import { UserPublicProfile, openUserProfile } from './components/UserPublicProfile';
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
-import { LogBookAssistant } from './components/LogBookAssistant';
 import { fetchContestArchives, saveContestArchives, deleteContestArchive, type ContestArchiveRecord } from './services/contestArchiveSync';
 
 
@@ -1000,7 +999,6 @@ function MainApp() {
           <button type="button" onClick={() => setOnlineRosterOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-300" aria-label="Ver todos los usuarios conectados">
             <Users className="h-4 w-4" /> Usuarios en línea <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-xs font-black text-emerald-950">{visibleOnlineOperators.length}</span>
           </button>
-          <LogBookAssistant section="Inicio" />
         </div>
         {onlineRosterOpen && <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="online-roster-title">
           <section className="max-h-[80vh] w-full max-w-md overflow-hidden rounded-2xl border border-emerald-400/40 bg-slate-900 text-white shadow-2xl">

@@ -7,7 +7,7 @@ type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; creat
 type AssistantLearning = { id: string; question: string; answer: string; section: string; savedAt: string };
 const MAX_QUESTION_CHARS = 300;
 
-export function LogBookAssistant({ section }: { section: string }) {
+export function LogBookAssistant({ section, placement = 'inline' }: { section: string; placement?: 'header' | 'inline' }) {
   const [open, setOpen] = useState(false);
   const [buttonSeen, setButtonSeen] = useState(() => {
     const callsign = (localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || 'device').trim().toUpperCase();
@@ -657,7 +657,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     <>
       <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}@keyframes lbAssistantPulse{0%,100%{outline-color:#22d3ee;box-shadow:0 0 0 3px #22d3ee55,0 0 22px #22d3ee99}50%{outline-color:#facc15;box-shadow:0 0 0 5px #facc1577,0 0 28px #facc15bb}}.lb-assistant-highlight{position:relative!important;z-index:60!important;outline:3px solid #22d3ee!important;outline-offset:4px!important;animation:lbAssistantPulse 1.1s ease-in-out infinite!important;border-radius:10px!important}'}</style>
       <button type="button" onClick={() => { markAssistantButtonSeen(); setOpen(true); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
-        style={buttonSeen ? undefined : {animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
+        style={buttonSeen ? undefined : {animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className={placement === "header" ? "inline-flex min-h-9 w-auto shrink-0 items-center justify-center gap-1.5 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-2 sm:px-3 py-1.5 text-[10px] sm:text-xs font-black text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300" : "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300"}>
         <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
       </button>
       {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setOpen(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); } }}>
