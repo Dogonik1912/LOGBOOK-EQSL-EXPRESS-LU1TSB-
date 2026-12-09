@@ -36,6 +36,8 @@ export function LogBookAssistant({ section }: { section: string }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [notice, setNotice] = useState('');
   const [guidedMode, setGuidedMode] = useState(false);
+  const [guidedTarget, setGuidedTarget] = useState<{ key: string; instruction: string; event: 'input' | 'change' | 'click' } | null>(null);
+  const [guidedTargetStatus, setGuidedTargetStatus] = useState<'waiting' | 'detected' | null>(null);
   const avatarVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -281,16 +283,47 @@ export function LogBookAssistant({ section }: { section: string }) {
 
   const startGuidedHelp = () => {
     setGuidedMode(true);
+    setGuidedTarget(null);
+    setGuidedTargetStatus(null);
     setNotice('Mónica va a acompañarte paso a paso. Seguí sus indicaciones y confirmá cada avance.');
     void sendText('Sí, quiero que me acompañes paso a paso hasta resolver esta consulta. Indicame una sola acción por vez, sin dar por hecho que ya la hice.', false, true);
   };
 
   const continueGuidedHelp = (completed: boolean) => {
+    if (completed) { setGuidedTarget(null); setGuidedTargetStatus(null); }
     const prompt = completed
       ? 'Ya completé el paso anterior. Indicame solamente el siguiente paso, de a una acción por vez.'
       : 'No pude completar el paso anterior. Ayudame a resolver ese obstáculo con una sola indicación concreta y esperá mi confirmación.';
     void sendText(prompt, false);
   };
+
+  useEffect(() => {
+    if (!open || !guidedMode || !guidedTarget) return;
+    const target = document.querySelector<HTMLElement>(`[data-assistant-target="${guidedTarget.key}"]`);
+    if (!target) {
+      setNotice('Llegué al Archivo de log, pero no encuentro el control esperado en esta versión. No voy a pulsar ningún otro elemento.');
+      return;
+    }
+    const highlight = target.matches('input[type="file"]') ? target.closest<HTMLElement>('label') || target : target;
+    highlight.classList.add('lb-assistant-highlight');
+    highlight.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setGuidedTargetStatus('waiting');
+    setNotice(guidedTarget.instruction);
+    const onAction = () => {
+      if (guidedTarget.event === 'input' && target instanceof HTMLInputElement && !target.value.trim()) return;
+      setGuidedTargetStatus('detected');
+      setNotice(guidedTarget.event === 'click'
+        ? 'Detecté que pulsaste Exportar ADIF. Comprobá que el archivo .adi aparezca en las descargas; la página no puede confirmar que el navegador lo haya guardado.'
+        : guidedTarget.event === 'change'
+          ? 'Detecté que seleccionaste el archivo. Esperá el aviso de importación de LogBook antes de continuar.'
+          : 'Detecté que escribiste en el buscador y se aplicó el filtro. Revisá los resultados visibles.');
+    };
+    target.addEventListener(guidedTarget.event, onAction);
+    return () => {
+      target.removeEventListener(guidedTarget.event, onAction);
+      highlight.classList.remove('lb-assistant-highlight');
+    };
+  }, [open, guidedMode, guidedTarget]);
 
   const navigateToRelevantSection = () => {
     // Navegación limitada a encabezados de sección; nunca acciona controles de datos.
@@ -300,7 +333,8 @@ export function LogBookAssistant({ section }: { section: string }) {
     const asksDeleteQso = /\b(borr(ar|e|ado)?|elimin(ar|e|ado)?|quit(ar|e))\b/.test(source)
       && /\b(qso|contacto|registro)\b/.test(source);
     const asksArchive = /\barchivo de log\b/.test(source)
-      || (/\bexport(ar|acion)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source))
+      || (/\b(export(ar|acion)|descargar)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source))
+      || (/\b(import(ar|acion)|cargar)\b/.test(source) && /\b(adif|archivo)\b/.test(source))
       || asksDeleteQso;
 
     type NavigationTarget = { keys: string[]; labels: string[]; parentLabels?: string[] };
@@ -399,7 +433,15 @@ export function LogBookAssistant({ section }: { section: string }) {
       return;
     }
     openSection(target);
-    setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
+    if (asksArchive) {
+      const wantsImport = /\b(import(ar|acion)|cargar)\b/.test(source) && /\b(adif|archivo)\b/.test(source);
+      const wantsExport = /\b(export(ar|acion)|descargar)\b/.test(source) && /\b(adif|csv|excel)\b/.test(source);
+      const wantsSearch = /\b(buscar|encontrar|localizar|hallar)\b/.test(source) && /\b(qso|contacto|indicativo|corresponsal)\b/.test(source);
+      if (wantsImport) setGuidedTarget({ key: 'archive-import-adif', instruction: 'Este es el control correcto. Tocá «Importar ADIF» y elegí el archivo .adi o .adif. Mónica detectará la selección; no elegirá el archivo por vos.', event: 'change' });
+      else if (wantsExport) setGuidedTarget({ key: 'archive-export-adif', instruction: 'Este es el control correcto. Tocá «Exportar ADIF» para generar el archivo .adi. Mónica detectará el toque; después comprobá que el navegador lo haya guardado.', event: 'click' });
+      else if (wantsSearch) setGuidedTarget({ key: 'archive-search', instruction: 'Escribí aquí el indicativo o nombre del corresponsal. Mónica detectará la búsqueda y podrás revisar los resultados filtrados.', event: 'input' });
+      else setNotice('Ya abrí el Archivo de log. Decime si querés importar, exportar o buscar un contacto y te señalaré ese control exacto.');
+    } else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
   };
 
   const sendText = async (value: string, fromTranscription = false, forceGuided = false) => {
@@ -558,7 +600,7 @@ export function LogBookAssistant({ section }: { section: string }) {
 
   return (
     <>
-      <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}}'}</style>
+      <style>{'@keyframes lbRedGreenFlash{0%,49%{background-color:#dc2626;border-color:#fecaca;color:#fff;box-shadow:0 0 14px #ef4444,0 0 26px #ef4444aa}50%,100%{background-color:#16a34a;border-color:#bbf7d0;color:#fff;box-shadow:0 0 14px #22c55e,0 0 26px #22c55eaa}@keyframes lbAssistantPulse{0%,100%{outline-color:#22d3ee;box-shadow:0 0 0 3px #22d3ee55,0 0 22px #22d3ee99}50%{outline-color:#facc15;box-shadow:0 0 0 5px #facc1577,0 0 28px #facc15bb}}.lb-assistant-highlight{position:relative!important;z-index:60!important;outline:3px solid #22d3ee!important;outline-offset:4px!important;animation:lbAssistantPulse 1.1s ease-in-out infinite!important;border-radius:10px!important}'}</style>
       <button type="button" onClick={() => { markAssistantButtonSeen(); setOpen(true); speak(greeting); }} aria-label="Abrir asistencia virtual de LogBook" title="Asistencia virtual"
         style={buttonSeen ? undefined : {animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
         <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
@@ -567,7 +609,7 @@ export function LogBookAssistant({ section }: { section: string }) {
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className={`text-[10px] ${memorySyncStatus === "synced" ? "text-emerald-300" : memorySyncStatus === "syncing" ? "text-cyan-300" : "text-amber-300"}`}>{memorySyncStatus === "synced" ? "Memoria sincronizada entre dispositivos" : memorySyncStatus === "syncing" ? "Sincronizando memoria…" : "Memoria local · sincronización pendiente"}</p></div></div>
-            <button type="button" onClick={() => { setOpen(false); setIsSpeaking(false); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
+            <button type="button" onClick={() => { setOpen(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
           <div className="flex flex-col items-center border-b border-slate-800 bg-slate-950 px-4 py-3">
