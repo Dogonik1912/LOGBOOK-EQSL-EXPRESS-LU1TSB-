@@ -596,6 +596,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Señal distintiva del corresponsal"
+              data-assistant-target="archive-search"
               className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400"
             />
           </div>
@@ -814,6 +815,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
             <input
               type="file"
               accept=".adi,.adif,.txt"
+              data-assistant-target="archive-import-adif"
               onChange={handleFileImport}
               className="hidden"
             />
@@ -834,6 +836,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
           <button
             type="button"
             onClick={handleExportADIF}
+            data-assistant-target="archive-export-adif"
             disabled={exportQSOs.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 transition-colors cursor-pointer"
             title="Exportar a formato ADIF 3.1.8 estándar (.adi) compatible con QRZ"
