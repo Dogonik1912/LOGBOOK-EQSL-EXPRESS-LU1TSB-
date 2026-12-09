@@ -37,6 +37,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   const [notice, setNotice] = useState('');
   const [guidedMode, setGuidedMode] = useState(false);
   const [guidedTask, setGuidedTask] = useState('');
+  const [guidedStep, setGuidedStep] = useState(0);
   const [guidedTarget, setGuidedTarget] = useState<{ key: string; instruction: string; event: 'input' | 'change' | 'click' } | null>(null);
   const avatarVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -311,6 +312,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   const startGuidedHelp = () => {
     const task = [...messages].reverse().find(item => item.role === 'user')?.text || '';
     setGuidedTask(task);
+    setGuidedStep(0);
     setGuidedMode(true);
     setGuidedTarget(null);
     setNotice('Mónica va a acompañarte paso a paso para: ' + task + '. No realizará acciones de borrado ni modificará contactos.');
@@ -318,11 +320,14 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const continueGuidedHelp = (completed: boolean) => {
-    if (completed) setGuidedTarget(null);
+    if (completed) {
+      setGuidedTarget(null);
+      if (guidedStep === 2) setGuidedStep(3);
+    }
     const prompt = completed
       ? 'Ya completé el paso anterior. Indicame solamente el siguiente paso, de a una acción por vez.'
       : 'No pude completar el paso anterior. Ayudame a resolver ese obstáculo con una sola indicación concreta y esperá mi confirmación.';
-    void sendText(prompt, false);
+    void sendText(prompt, false, false, undefined, completed && guidedStep === 2 ? 3 : guidedStep);
   };
 
   useEffect(() => {
@@ -338,6 +343,7 @@ export function LogBookAssistant({ section }: { section: string }) {
     setNotice(guidedTarget.instruction);
     const onAction = () => {
       if (guidedTarget.event === 'input' && target instanceof HTMLInputElement && !target.value.trim()) return;
+      if (guidedTarget.key === 'archive-export-adif' && guidedTarget.event === 'click') setGuidedStep(2);
       setNotice(guidedTarget.event === 'click'
         ? 'Detecté que pulsaste Exportar ADIF. Comprobá que el archivo .adi aparezca en las descargas; la página no puede confirmar que el navegador lo haya guardado.'
         : guidedTarget.event === 'change'
@@ -445,7 +451,7 @@ export function LogBookAssistant({ section }: { section: string }) {
           cleanup();
           openSection(target);
           setNotice('Encontré y abrí el Archivo de log. No se modificó ni eliminó ningún contacto.');
-          if (guidedMode) guideArchiveControl();
+          if (guidedMode) { setGuidedStep(1); guideArchiveControl(); }
           return;
         }
         // Activar el montaje diferido si el marcador está disponible.
@@ -469,11 +475,11 @@ export function LogBookAssistant({ section }: { section: string }) {
       return;
     }
     openSection(target);
-    if (asksArchive) guideArchiveControl();
+    if (asksArchive) { setGuidedStep(1); guideArchiveControl(); }
     else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
   };
 
-  const sendText = async (value: string, fromTranscription = false, forceGuided = false, taskOverride?: string) => {
+  const sendText = async (value: string, fromTranscription = false, forceGuided = false, taskOverride?: string, guidedStepOverride?: number) => {
     const question = value.trim();
     if (!question || (busy && !fromTranscription)) return;
     if (question.length > MAX_QUESTION_CHARS) { await prepareShortQuestion(question); return; }
@@ -511,7 +517,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, guidedStep: guidedStepOverride ?? guidedStep, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
