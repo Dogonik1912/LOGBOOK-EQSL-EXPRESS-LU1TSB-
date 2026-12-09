@@ -557,7 +557,23 @@ function MainApp() {
   }, []);
 
   const handleImportBridgeQsos = useCallback((incoming: QSO[]) => {
-    const defaultStation = (localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    const defaultStation = (
+      localStorage.getItem('community_chat_active_callsign')
+      || localStorage.getItem('community_chat_sd')
+      || localStorage.getItem('user_callsign')
+      || getUserCallsign()
+      || ''
+    ).trim().toUpperCase();
+    const normalizeBridgeQso = (q: QSO): QSO => {
+      const normalizedMode = normalizeAdifModeSelection(q.mode, q.submode || '');
+      return {
+        ...q,
+        stationCallsign: String(q.stationCallsign || defaultStation).trim().toUpperCase(),
+        mode: String(normalizedMode.mode || q.mode || '').trim().toUpperCase(),
+        submode: String(normalizedMode.submode || q.submode || '').trim().toUpperCase() || undefined,
+      };
+    };
+    const normalizedIncoming = incoming.map(normalizeBridgeQso);
     const keyOf = (q: QSO) => [
       String(q.callsign || '').trim().toUpperCase(), q.date, q.adifTimeOn || q.time,
       String(q.band || '').trim().toUpperCase(),
@@ -567,13 +583,20 @@ function MainApp() {
       String(q.stationCallsign || defaultStation).trim().toUpperCase(),
     ].join('|');
     const known = new Set(qsos.map(keyOf));
-    const added = incoming.filter((q) => {
+    const added = normalizedIncoming.filter((q) => {
       const key = keyOf(q);
       if (known.has(key)) return false;
       known.add(key);
       return true;
     });
-    if (added.length) handleSaveQsos([...qsos, ...added]);
+    if (added.length) {
+      handleSaveQsos([...qsos, ...added]);
+      // Los contactos confirmados importados desde FT8 Bridge también se publican en Live Spot.
+      // publishQsoSpot usa spot_key único para evitar duplicados entre estaciones.
+      void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
+        added.forEach((qso) => { void publishQsoSpot(qso); });
+      }).catch((error) => console.warn('No se pudieron publicar los QSOs FT8 en Live Spot:', error));
+    }
     return added.length;
   }, [qsos, handleSaveQsos]);
 
