@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Mic, MicOff, Send, X, Loader2 } from 'lucide-react';
+import { Bot, Mic, MicOff, Send, X, Loader2, Trash2 } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
 
 type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; createdAt: string };
@@ -158,6 +158,24 @@ export function LogBookAssistant({ section }: { section: string }) {
       if (video.currentTime > 0) video.currentTime = 0;
     }
   }, [open, isSpeaking]);
+
+  const clearAssistantHistory = async () => {
+    if (!window.confirm('¿Borrar toda la conversación y los aprendizajes de Mónica?')) return;
+    setBusy(true);
+    setNotice('');
+    setInput('');
+    setGuidedMode(false);
+    setGuidedTask('');
+    setGuidedStep(0);
+    setGuidedTarget(null);
+    setIsSpeaking(false);
+    window.speechSynthesis?.cancel();
+    setMessages([]);
+    setLearnings([]);
+    const saved = await saveSharedAssistantMemory([], []);
+    setMemorySyncStatus(saved ? 'synced' : 'local');
+    setBusy(false);
+  };
 
   const getFieldContext = () => {
     const active = document.activeElement as HTMLElement | null;
@@ -644,6 +662,7 @@ export function LogBookAssistant({ section }: { section: string }) {
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className={`text-[10px] ${memorySyncStatus === "synced" ? "text-emerald-300" : memorySyncStatus === "syncing" ? "text-cyan-300" : "text-amber-300"}`}>{memorySyncStatus === "synced" ? "Memoria sincronizada entre dispositivos" : memorySyncStatus === "syncing" ? "Sincronizando memoria…" : "Memoria local · sincronización pendiente"}</p></div></div>
+            <button type="button" onClick={() => void clearAssistantHistory()} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-red-500/50 px-2 py-2 text-xs font-semibold text-red-200 hover:bg-red-950 disabled:opacity-50"><Trash2 className="h-4 w-4" /> Borrar historial</button>
             <button type="button" onClick={() => { setOpen(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); }} aria-label="Cerrar asistente" className="rounded-lg p-2 text-slate-300 hover:bg-slate-800"><X className="h-5 w-5" /></button>
           </header>
           <div className="border-b border-slate-800 px-4 py-2 text-[11px] text-slate-400">Consultas por escrito o por voz · Respuestas siempre por escrito y por audio</div>
