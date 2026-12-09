@@ -234,10 +234,6 @@ export default async function handler(req: any, res: any) {
       /\b(?:nombre|monica)\b.{0,65}\b(?:por que|origen|motivo|razon)\b/i.test(normalizedMessage);
     const languageCode = language.toLowerCase().replace('_', '-');
     const languageBase = languageCode.split('-')[0];
-    const closingQuestions: Record<string, string> = {
-      
-    };
-    const closing = closingQuestions[languageCode] || closingQuestions[languageBase] || closingQuestions.en;
     const withResolutionQuestion = (value: string) => shortText(String(value || '').replace(/(?:\s*¿Se resolvió tu duda\\?)+\s*$/gi, '').trim(), MAX_ANSWER_CHARS);
 
     if (asksNameOrigin) {
