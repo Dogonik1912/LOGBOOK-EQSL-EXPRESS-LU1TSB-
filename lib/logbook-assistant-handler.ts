@@ -266,7 +266,7 @@ return res.status(200).json({ answer: withResolutionQuestion(nameOrigins[languag
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-12).map((item: any) => ({
       role: item?.role === 'assistant' ? 'assistant' : 'user',
-      content: String(item?.text || item?.content || '').slice(0, MAX_ANSWER_CHARS),
+      content: String(item?.text || item?.content || '').replace(/\\*/g, '').slice(0, 1200),
     })).filter((item: any) => item.content) : [];
     const lastAssistantTurn = [...history].reverse().find((item: any) => item.role === 'assistant');
     const assistantAskedIfResolved = Boolean(lastAssistantTurn && /\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\b/i.test(String(lastAssistantTurn.content || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
@@ -277,7 +277,7 @@ return res.status(200).json({ answer: withResolutionQuestion(nameOrigins[languag
     }
 
     const fieldContext = String(req.body?.fieldContext || '').slice(0, 180);
-    const learnedContext = typeof req.body?.learnedContext === 'string' ? req.body.learnedContext.slice(0, 1800) : '';
+    const learnedContext = typeof req.body?.learnedContext === 'string' ? req.body.learnedContext.slice(0, 900) : '';
     const prompt = 'Idioma preferido: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '. Modo de acompañamiento paso a paso: ' + (guidedMode ? 'ACTIVO: indicá una sola acción y esperá confirmación; no avances varios pasos.' : 'INACTIVO: respondé la consulta y ofrecé acompañamiento voluntario.') + '. Aprendizajes previos de consultas resueltas en este dispositivo (referencia orientativa, verificar pertinencia): ' + (learnedContext || 'ninguno') + '. Consulta: ' + message;
     const data = await callCloudflare(accountId, token, MODEL, {
       messages: [
@@ -286,7 +286,7 @@ return res.status(200).json({ answer: withResolutionQuestion(nameOrigins[languag
         { role: 'user', content: prompt },
       ],
       temperature: 0.25,
-      max_completion_tokens: 1200,
+      max_completion_tokens: 800,
       reasoning_effort: null,
       chat_template_kwargs: { enable_thinking: false, clear_thinking: true },
     });
