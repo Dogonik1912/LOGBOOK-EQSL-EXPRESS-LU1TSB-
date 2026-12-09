@@ -152,6 +152,7 @@ export default async function handler(req: any, res: any) {
   const section = String(req.body?.section || 'LogBook').slice(0, 90);
   const language = String(req.body?.language || 'es').slice(0, 20);
   const guidedMode = req.body?.guidedMode === true;
+  const guidedTask = typeof req.body?.guidedTask === 'string' ? req.body.guidedTask.trim().slice(0, 300) : '';
   if (!ALLOWED_MODES.has(mode)) return res.status(400).json({ error: 'Solicitud no válida.' });
 
   try {
@@ -184,6 +185,11 @@ export default async function handler(req: any, res: any) {
 
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) return res.status(400).json({ error: 'Escribí una consulta para el asistente.' });
+
+    const normalizedGuidedTask = guidedTask.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    if (guidedMode && /\\b(export(ar|acion)|descargar)\\b/.test(normalizedGuidedTask)) {
+      return res.status(200).json({ answer: 'Vamos a exportar tu log, no a borrar ningún QSO. Primer paso: pulsá «Llevame al apartado». Te abriré el Archivo de log y señalaré «Exportar ADIF». No se eliminará ni modificará ningún contacto.' });
+    }
 
     // No rechazar por una clasificación rígida de palabras clave. El modelo recibe el contexto y decide con cautela; si la relación con LogBook/radio no está clara, debe preguntar antes de redirigir.
     if (mode === 'reformulate') {
