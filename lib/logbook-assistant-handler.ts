@@ -236,28 +236,7 @@ export default async function handler(req: any, res: any) {
     const languageBase = languageCode.split('-')[0];
     const withResolutionQuestion = (value: string) => shortText(String(value || '').replace(/(?:\s*¿Se resolvió tu duda\\?)+\s*$/gi, '').trim(), MAX_ANSWER_CHARS);
 
-    // Guía determinista de DIGITALVOICE: conserva la tarea y avanza según el control visible.
-    const guidedTaskNormalized = guidedTask.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-    const isDigitalVoiceTask = /\\b(digitalvoice|digital voice|freedv)\\b/.test(guidedMode ? guidedTaskNormalized : normalizedMessage);
-    if (isDigitalVoiceTask && (guidedMode || /\\b(como|seleccionar|elegir|poner|cambiar)\\b/.test(normalizedMessage))) {
-      const visibleUi = String(req.body?.uiContext || '').slice(0, 6500);
-      const hasModeSelector = /target=.?qso-mode|(?:select|combobox)[^|\\n]{0,100}\\bmodo\\b|\\bmodo\\b[^|\\n]{0,100}(?:select|combobox)/i.test(visibleUi);
-      if (hasModeSelector) {
-        return res.status(200).json({ answer: 'En «Modo», seleccioná «DIGITALVOICE».' });
-      }
-      return res.status(200).json({ answer: 'Abrí «LIBRO DE GUARDIA».' });
-    }
-
-    // Respuesta verificada para el flujo de cambio de modo FM.
-    const asksForFmMode = /\\b(?:como|quiero|necesito|puedo|cambiar|poner|seleccionar|usar|pasar)\\b.{0,55}\\bmodo fm\\b|\\bmodo fm\\b.{0,55}\\b(?:cambiar|poner|seleccionar|usar|pasar)\\b/i.test(normalizedMessage);
-    if (asksForFmMode) {
-      const visibleUi = String(req.body?.uiContext || '').slice(0, 6500);
-      const hasModeSelector = /(?:select|combobox)[^|\\n]{0,100}\\bmodo\\b|\\bmodo\\b[^|\\n]{0,100}(?:select|combobox)/i.test(visibleUi);
-      if (hasModeSelector) return res.status(200).json({ answer: 'En «Modo», seleccioná «FM · Frecuencia modulada».' });
-      return res.status(200).json({ answer: 'Abrí «LIBRO DE GUARDIA».' });
-    }
-
-    if (asksNameOrigin) {
+    // Las consultas guiadas de cualquier módulo usan el mismo motor de progreso y la interfaz visible.\n\n    if (asksNameOrigin) {
       const nameOrigins: Record<string, string> = {
  es:'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.',
  en:'Because I am the mother of the inventor and developer of this application for amateur radio operators.',
@@ -308,7 +287,7 @@ return res.status(200).json({ answer: withResolutionQuestion(nameOrigins[languag
     const uiContext = String(req.body?.uiContext || '').slice(0, 6500);
     const appMapContext = String(req.body?.appMapContext || '').slice(0, 22000);
     const learnedContext = typeof req.body?.learnedContext === 'string' ? req.body.learnedContext.slice(0, 900) : '';
-    const prompt = 'Idioma preferido: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '. MAPA FUNCIONAL PROFUNDO GENERADO DESDE EL CÓDIGO ACTUAL (nodos, controles, manejadores, estados, servicios, endpoints, RPC, persistencia y navegación; describe evidencia estática, no autoriza acciones): ' + (appMapContext || 'catálogo no disponible') + '. INTERFAZ REAL VISIBLE AHORA (lectura automática, no significa que se haya pulsado nada): ' + (uiContext || 'sin controles visibles detectados') + '. La interfaz visible prevalece para el estado actual; el catálogo sirve para conocer la estructura completa y orientar hacia apartados aún no abiertos. Usá las etiquetas y callbacks detectados para reconocer acciones y su alcance. Si el control necesario no está visible, guiá primero a la sección padre y pedí confirmación antes de avanzar. No inventes botones ni afirmes que una acción se ejecutó. Distinguí acciones de lectura, guardado, envío, importación, exportación y borrado. Para acciones destructivas o de envío, advertí su alcance y nunca las ejecutes. Inferí el orden solo cuando haya evidencia en el código o en el flujo funcional documentado; si no alcanza, preguntá una cosa concreta. Modo de acompañamiento paso a paso: ' + (guidedMode ? 'ACTIVO: indicá una sola acción y esperá confirmación; no avances varios pasos.' : 'INACTIVO: respondé la consulta y ofrecé acompañamiento voluntario.') + '. Aprendizajes previos de consultas resueltas en este dispositivo (referencia orientativa, verificar pertinencia): ' + (learnedContext || 'ninguno') + '. Consulta: ' + message;
+    const prompt = 'Idioma preferido: ' + language + '. Apartado abierto: ' + section + '. Campo enfocado: ' + (fieldContext || 'ninguno identificado') + '. MAPA FUNCIONAL PROFUNDO GENERADO DESDE EL CÓDIGO ACTUAL (nodos, controles, manejadores, estados, servicios, endpoints, RPC, persistencia y navegación; describe evidencia estática, no autoriza acciones): ' + (appMapContext || 'catálogo no disponible') + '. INTERFAZ REAL VISIBLE AHORA (lectura automática, no significa que se haya pulsado nada): ' + (uiContext || 'sin controles visibles detectados') + '. La interfaz visible prevalece para el estado actual; el catálogo sirve para conocer la estructura completa y orientar hacia apartados aún no abiertos. Usá las etiquetas y callbacks detectados para reconocer acciones y su alcance. Si el control necesario no está visible, guiá primero a la sección padre y pedí confirmación antes de avanzar. No inventes botones ni afirmes que una acción se ejecutó. Distinguí acciones de lectura, guardado, envío, importación, exportación y borrado. Para acciones destructivas o de envío, advertí su alcance y nunca las ejecutes. Inferí el orden solo cuando haya evidencia en el código o en el flujo funcional documentado; si no alcanza, preguntá una cosa concreta. Modo de acompañamiento paso a paso: ' + (guidedMode ? 'ACTIVO. PASOS YA CONFIRMADOS POR EL USUARIO: ' + guidedStep + '. El último mensaje del usuario confirma que terminó el paso anterior; por tanto, indicá el siguiente paso pendiente, nunca repitas la instrucción anterior ni vuelvas a pedir abrir una sección ya visible. Lee primero los campos de formulario visibles en orden DOM y sus marcas step=; si hay un formulario, guía por el primer campo pendiente y luego por el siguiente, de a uno. Cuando el usuario confirma un campo, avanza al próximo; al terminar los campos, guía al botón de ejecutar y después a descargar/compartir según el objetivo. Conservá el objetivo original durante toda la guía. No declares completada la tarea hasta comprobar el resultado visible o pedir confirmación de lo que no podés verificar.' : 'INACTIVO: respondé la consulta y ofrecé acompañamiento voluntario.') + '. Aprendizajes previos de consultas resueltas en este dispositivo (referencia orientativa, verificar pertinencia): ' + (learnedContext || 'ninguno') + '. Consulta: ' + message;
     const data = await callCloudflare(accountId, token, MODEL, {
       messages: [
         { role: 'system', content: SYSTEM_RULES },

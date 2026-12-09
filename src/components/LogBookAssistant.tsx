@@ -216,19 +216,28 @@ export function LogBookAssistant({ section }: { section: string }) {
     const clean = (value: string | null | undefined) => (value || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
       .filter(visible).map(node => clean(node.textContent)).filter(Boolean).slice(-18);
+    const describeControl = (node: Element) => {
+      const el = node as HTMLElement;
+      const tag = el.tagName.toLowerCase();
+      const text = clean(el.innerText || el.textContent);
+      const labelNode = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null;
+      const label = clean(labelNode?.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || (el as HTMLInputElement).placeholder);
+      const type = clean(el.getAttribute('type'));
+      const expanded = el.getAttribute('aria-expanded');
+      const disabled = (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true';
+      const target = clean(el.getAttribute('data-assistant-target'));
+      const order = clean(el.getAttribute('data-assistant-guided-order'));
+      const selected = el instanceof HTMLSelectElement ? clean(el.selectedOptions[0]?.textContent) : '';
+      const filled = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? Boolean(el.value.trim()) : false;
+      return [tag, type, label || text, selected ? 'selected=' + selected : '', filled ? 'completed' : '', order ? 'step=' + order : '', expanded ? 'expanded=' + expanded : '', disabled ? 'disabled' : '', target ? 'target=' + target : ''].filter(Boolean).join(': ');
+    };
     const controls = Array.from(document.querySelectorAll('button,[role="button"],a[href],input,select,textarea,[role="tab"],[role="menuitem"]'))
-      .filter(visible).map(node => {
-        const el = node as HTMLElement;
-        const tag = el.tagName.toLowerCase();
-        const text = clean(el.innerText || el.textContent);
-        const label = clean(el.getAttribute('aria-label') || el.getAttribute('title') || (el as HTMLInputElement).placeholder);
-        const type = clean(el.getAttribute('type'));
-        const expanded = el.getAttribute('aria-expanded');
-        const disabled = (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true';
-        const target = clean(el.getAttribute('data-assistant-target'));
-        return [tag, type, text || label, expanded ? 'expanded=' + expanded : '', disabled ? 'disabled' : '', target ? 'target=' + target : ''].filter(Boolean).join(': ');
-      }).filter(Boolean).slice(-70);
-    return ('Títulos visibles: ' + headings.join(' | ') + '\nControles visibles (solo lectura): ' + controls.join(' | ')).slice(0, 6500);
+      .filter(visible).map(describeControl).filter(Boolean).slice(-70);
+    // Los campos de formularios se enumeran aparte y en orden DOM; esto permite continuar
+    // por el siguiente campo pendiente sin depender de que el modelo recuerde nombres de botones.
+    const formControls = Array.from(document.querySelectorAll('input:not([type="hidden"]),select,textarea'))
+      .filter(visible).map(describeControl).filter(Boolean).slice(0, 35);
+    return ('Títulos visibles: ' + headings.join(' | ') + '\nCampos de formulario visibles en orden: ' + (formControls.join(' | ') || 'ninguno') + '\nControles visibles (solo lectura): ' + controls.join(' | ')).slice(0, 9500);
   };
 
   // Recupera módulos de toda la aplicación según la consulta, en vez de enviar siempre
@@ -404,7 +413,7 @@ export function LogBookAssistant({ section }: { section: string }) {
   };
 
   const continueGuidedHelp = (completed: boolean) => {
-    const nextStep = completed ? Math.min(3, guidedStep + 1) : guidedStep;
+    const nextStep = completed ? Math.min(20, guidedStep + 1) : guidedStep;
     if (completed) {
       setGuidedTarget(null);
       setGuidedStep(nextStep);
@@ -777,8 +786,8 @@ export function LogBookAssistant({ section }: { section: string }) {
               <div className={message.role === 'user' ? 'ml-8 rounded-xl bg-cyan-950/70 p-3 text-sm text-cyan-50' : 'mr-5 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm leading-relaxed text-slate-100'}>{message.text.replace(/\*/g, '')}</div>
               {message.role === 'assistant' && index === messages.length - 1 && <div className="mr-5 flex flex-wrap gap-2">
                 {!guidedMode ? <button type="button" onClick={startGuidedHelp} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Acompañame paso a paso</button> : <>
-                  {guidedStep < 3 && <button type="button" onClick={() => continueGuidedHelp(true)} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Ya hice este paso</button>}
-                  {guidedStep < 3 && <button type="button" onClick={() => continueGuidedHelp(false)} disabled={busy} className="rounded-lg border border-amber-400/60 bg-amber-950 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-900 disabled:opacity-50">Necesito ayuda</button>}
+                  {guidedStep < 20 && <button type="button" onClick={() => continueGuidedHelp(true)} disabled={busy} className="rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 hover:bg-emerald-900 disabled:opacity-50">Ya hice este paso</button>}
+                  {guidedStep < 20 && <button type="button" onClick={() => continueGuidedHelp(false)} disabled={busy} className="rounded-lg border border-amber-400/60 bg-amber-950 px-3 py-2 text-xs font-bold text-amber-100 hover:bg-amber-900 disabled:opacity-50">Necesito ayuda</button>}
                   {guidedStep === 0 && <button type="button" onClick={navigateToRelevantSection} disabled={busy} className="rounded-lg border border-cyan-400/60 bg-cyan-950 px-3 py-2 text-xs font-bold text-cyan-100 hover:bg-cyan-900 disabled:opacity-50">Llevame al apartado</button>}
                   <button type="button" onClick={() => { setGuidedMode(false); setNotice('Acompañamiento finalizado. Podés volver a iniciarlo cuando quieras.'); }} className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200">Terminar guía</button>
                 </>}
