@@ -346,15 +346,25 @@ export function LogBookAssistant({ section }: { section: string }) {
         return;
       }
       openSection(parent);
-      window.setTimeout(() => {
+      // LiveLog está montado de forma diferida dentro del Libro de Guardia.
+      // Esperar a que React lo monte y aparezca su encabezado; no pedir al usuario
+      // que se desplace manualmente ni pulsar controles que no sean el encabezado.
+      let attempts = 0;
+      const locateArchive = () => {
+        attempts += 1;
         const target = findSectionToggle(destination.labels);
-        if (!target) {
-          setNotice('Abrí el Libro de Guardia. El Archivo de log no apareció todavía; desplazate dentro de esa sección y te sigo guiando.');
+        if (target) {
+          openSection(target);
+          setNotice('Te llevé al Archivo de log. Allí podés localizar el QSO. No se modificó ni eliminó ningún contacto.');
           return;
         }
-        openSection(target);
-        setNotice('Te llevé al Archivo de log. Allí podés localizar el QSO. No se modificó ni eliminó ningún contacto.');
-      }, 250);
+        if (attempts < 12) {
+          window.setTimeout(locateArchive, 200);
+          return;
+        }
+        setNotice('Abrí el Libro de Guardia, pero el encabezado del Archivo de log no llegó a estar disponible. No toqué otros controles. Podés cerrar Mónica y avisarme para revisar la carga de esa sección.');
+      };
+      window.setTimeout(locateArchive, 200);
       return;
     }
 
