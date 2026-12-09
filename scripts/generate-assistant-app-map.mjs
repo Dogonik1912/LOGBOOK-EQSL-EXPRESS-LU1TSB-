@@ -97,7 +97,7 @@ for (const file of sourceFiles) {
     props.length ? 'Componentes integrados: ' + props.join(', ') : ''
   ].filter(Boolean).join(' | ');
   const isCoreSource = rel(file) === 'src/App.tsx' || /src\/(types|hooks|contexts|utils|constants|config)\//.test(rel(file));
-  if (isComponent || isCoreSource || apiCalls.length || rpc.length || services.length || handlerNames.length) records.push({ order: renderOrder.indexOf(name), path: rel(file), text: detail.slice(0, 1500) });
+  if (isComponent || isCoreSource || apiCalls.length || rpc.length || services.length || handlerNames.length || rel(file).startsWith('src/') || rel(file).startsWith('api/') || rel(file).startsWith('lib/')) records.push({ order: renderOrder.indexOf(name), path: rel(file), text: detail.slice(0, 1500) });
   const matches = [...source.matchAll(/(?:import\s*\{[^}]*\bLogBookAssistant\b[^}]*\}\s*from|<LogBookAssistant\b)/g)];
   if (matches.length) entryPoints.push(rel(file) + ': ' + matches.length + ' referencia(s)');
 }
@@ -112,7 +112,7 @@ let output = 'MAPA FUNCIONAL PROFUNDO DE LOGBOOK — generado automáticamente e
   + records.map(r => r.text).join('\n') + '\n'
   + 'Inventario: ' + componentCount + ' componentes; ' + apiCount + ' archivos API; ' + serviceCount + ' servicios; ' + libCount + ' manejadores/lib.\n'
   + entryAudit + '\n' + headerAudit;
-if (output.length > 120000) output = output.slice(0, 120000) + '\n[Índice técnico abreviado; la recuperación por consulta prioriza los módulos pertinentes.]';
+if (output.length > 300000) output = output.slice(0, 300000) + '\n[Índice técnico abreviado; la recuperación por consulta prioriza los módulos pertinentes.]';
 const outDir = path.join(root, 'src/generated');
 await mkdir(outDir, { recursive: true });
 await writeFile(path.join(outDir, 'assistant-app-map.ts'), 'export const assistantAppMap = ' + JSON.stringify(output) + ';\n', 'utf8');
