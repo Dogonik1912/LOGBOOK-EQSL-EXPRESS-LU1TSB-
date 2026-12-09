@@ -231,6 +231,52 @@ export function LogBookAssistant({ section }: { section: string }) {
     return ('Títulos visibles: ' + headings.join(' | ') + '\nControles visibles (solo lectura): ' + controls.join(' | ')).slice(0, 6500);
   };
 
+  // Recupera módulos de toda la aplicación según la consulta, en vez de enviar siempre
+  // el mismo fragmento inicial del mapa (que dejaba fuera apartados posteriores).
+  const getRelevantAssistantMap = (question: string) => {
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const stopWords = new Set(['como','para','quiero','puedo','hacer','donde','esta','este','eso','una','uno','del','las','los','por','que','con','sin','desde','sobre','ayuda','app','logbook']);
+    const tokens = [...new Set(normalize(question + ' ' + section).match(/[a-z0-9]{3,}/g) || [])].filter(token => !stopWords.has(token));
+    const lines = assistantAppMap.split('\\n');
+    const fixed = lines.filter(line => /^(MAPA FUNCIONAL|Inventario:|Accesos a la asistencia|Regla:)/.test(line));
+    const entries = lines.filter(line => line.includes(' [') && line.includes(' | '));
+    const ranked = entries.map((line, index) => {
+      const normalizedLine = normalize(line);
+      let score = 0;
+      for (const token of tokens) {
+        if (normalizedLine.includes(token)) score += token.length >= 7 ? 4 : 2;
+      }
+      const sectionTokens = normalize(section).match(/[a-z0-9]{3,}/g) || [];
+      if (sectionTokens.some(token => normalizedLine.includes(token))) score += 3;
+      return { line, score, index };
+    }).filter(item => item.score > 0)
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(0, 18);
+    const selected = ranked.map(item => item.line);
+    const context = [
+      ...fixed,
+      'MÓDULOS MÁS RELACIONADOS CON LA CONSULTA ACTUAL (recuperados del inventario completo):',
+      ...(selected.length ? selected : entries.slice(0, 8)),
+      'El inventario completo se analiza en cada consulta; estos son los nodos priorizados para esta pregunta.'
+    ].join('\\n');
+    return context.slice(0, 17500);
+  };
+
+  // La voz recibe una versión fonética separada: nunca modifica el texto visible ni los valores guardados.
+  const normalizeTechnicalSpeech = (value: string, languageCode: string) => {
+    const lang = languageCode.toLowerCase().replace('_', '-').split('-')[0];
+    const pronunciations: Record<string, Record<string, string>> = {
+      es: { DIGITALVOICE: 'digital voice', FT8: 'efe te ocho', ADIF: 'a dif', FREEDV: 'free de vi', JTDX: 'ye te de equis', 'WSJT-X': 'doble u ese jota te equis' },
+      en: { DIGITALVOICE: 'digital voice', FT8: 'F T eight', ADIF: 'A diff', FREEDV: 'free D V', JTDX: 'J T D X', 'WSJT-X': 'W S J T X' },
+      pt: { DIGITALVOICE: 'digital voice', FT8: 'efe tê oito', ADIF: 'a dif', FREEDV: 'free dê vê', JTDX: 'jota tê dê xis' },
+      fr: { DIGITALVOICE: 'digital voice', FT8: 'effe té huit', ADIF: 'a dif', FREEDV: 'free dé vé' },
+      de: { DIGITALVOICE: 'digital voice', FT8: 'eff te acht', ADIF: 'a dif', FREEDV: 'free dee fau' },
+    };
+    const dictionary = pronunciations[lang] || pronunciations.en;
+    return Object.entries(dictionary).sort((a, b) => b[0].length - a[0].length)
+      .reduce((text, [term, spoken]) => text.replace(new RegExp('\\\\b' + term.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\  const speechLanguageTags: Record<string, string> = {') + '\\\\b', 'gi'), spoken), value);
+  };
+
   const speechLanguageTags: Record<string, string> = {
     es: 'es-ES', en: 'en-US', pt: 'pt-PT', 'pt-br': 'pt-BR', fr: 'fr-FR',
     de: 'de-DE', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', ru: 'ru-RU',
@@ -580,7 +626,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), appMapContext: assistantAppMap, language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, guidedStep: guidedStepOverride ?? guidedStep, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), appMapContext: getRelevantAssistantMap(question), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, guidedStep: guidedStepOverride ?? guidedStep, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');

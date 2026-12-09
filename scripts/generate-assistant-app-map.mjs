@@ -85,7 +85,7 @@ let output = 'MAPA FUNCIONAL PROFUNDO DE LOGBOOK — generado automáticamente e
   + records.map(r => r.text).join('\n') + '\n'
   + 'Inventario: ' + componentCount + ' componentes; ' + apiCount + ' archivos API; ' + serviceCount + ' servicios; ' + libCount + ' manejadores/lib.\n'
   + entryAudit + '\n' + headerAudit;
-if (output.length > 24000) output = output.slice(0, 24000) + '\n[Índice abreviado por límite de contexto; prioriza el módulo pertinente y la interfaz visible.]';
+if (output.length > 120000) output = output.slice(0, 120000) + '\n[Índice técnico abreviado; la recuperación por consulta prioriza los módulos pertinentes.]';
 const outDir = path.join(root, 'src/generated');
 await mkdir(outDir, { recursive: true });
 await writeFile(path.join(outDir, 'assistant-app-map.ts'), 'export const assistantAppMap = ' + JSON.stringify(output) + ';\n', 'utf8');
