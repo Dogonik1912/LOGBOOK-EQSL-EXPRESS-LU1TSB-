@@ -382,6 +382,13 @@ export function LogBookAssistant({ section }: { section: string }) {
     setNotice(guidedTarget.instruction);
     const onAction = () => {
       if (guidedTarget.event === 'input' && target instanceof HTMLInputElement && !target.value.trim()) return;
+      if (guidedTarget.key === 'qso-mode' && target instanceof HTMLSelectElement) {
+        if (target.value !== 'DIGITALVOICE') return;
+        setGuidedStep(3);
+        setGuidedTarget(null);
+        setNotice('Modo DIGITALVOICE seleccionado.');
+        return;
+      }
       if (guidedTarget.key === 'archive-export-adif' && guidedTarget.event === 'click') setGuidedStep(2);
       setNotice(guidedTarget.event === 'click'
         ? 'Detecté que pulsaste Exportar ADIF. Comprobá que el archivo .adi aparezca en las descargas; la página no puede confirmar que el navegador lo haya guardado.'
@@ -413,6 +420,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       ...(asksArchive ? [{ keys: ['archivo de log', 'adif', 'exportar', 'qso', 'contacto', 'registro'], labels: ['ARCHIVO DE LOG'], parentLabels: ['LIBRO DE GUARDIA'] }] : []),
       { keys: ['ft8 bridge', 'ft8-jtdx', 'jtdx'], labels: ['LIBRO DE GUARDIA'] },
       { keys: ['eqsl', 'tarjeta electronica', 'tarjetas recibidas'], labels: ['EQSL POST'] },
+      { keys: ['digitalvoice', 'digital voice', 'freedv', 'modo digital'], labels: ['LIBRO DE GUARDIA'] },
       { keys: ['libro de guardia', 'nuevo qso', 'registrar qso', 'contacto', 'qso'], labels: ['LIBRO DE GUARDIA'] },
       { keys: ['lb comunicacion', 'comunicacion', 'ptt', 'sala de voz', 'microfono', 'modulacion'], labels: ['LB MODULACION'] },
       { keys: ['eventos', 'concursos', 'agenda'], labels: ['EVENTOS Y CONCURSOS'] },
@@ -514,8 +522,23 @@ export function LogBookAssistant({ section }: { section: string }) {
       return;
     }
     openSection(target);
+    const isDigitalVoice = /\\b(digitalvoice|digital voice|freedv|modo digital)\\b/.test(source);
     if (asksArchive) { setGuidedStep(1); guideArchiveControl(); }
-    else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
+    else if (isDigitalVoice) {
+      setTimeout(() => {
+        const modeSelect = document.querySelector<HTMLSelectElement>('[data-assistant-target="qso-mode"]');
+        if (!modeSelect) {
+          setNotice('Abrí «LIBRO DE GUARDIA» para mostrar el formulario de QSO.');
+          return;
+        }
+        if (!Array.from(modeSelect.options).some(option => option.value === 'DIGITALVOICE')) {
+          setNotice('DIGITALVOICE no está disponible en la identidad de 11 metros. Está incluido en los modos de Radioafición.');
+          return;
+        }
+        setGuidedStep(1);
+        setGuidedTarget({ key: 'qso-mode', instruction: 'En «Modo», seleccioná «DIGITALVOICE».', event: 'change' });
+      }, 250);
+    } else setNotice('Te llevé a la sección correcta. Seguimos desde ahí, una acción por vez.');
     if (guidedMode) setIsMinimized(true);
   };
 
