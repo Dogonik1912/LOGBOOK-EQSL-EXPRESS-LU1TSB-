@@ -225,6 +225,16 @@ export function exportAdifFile(qsos: QSO[], operatorCallsign: string): string {
     '<EOH>',
   ].join('\r\n');
   const records = qsos.filter((q) => !/11\s*metros|11m/i.test(String(q.band || '')))
-    .map((q) => qsoToAdifRecord(q, operatorCallsign));
+    .map((q) => {
+      try {
+        return qsoToAdifRecord(q, operatorCallsign);
+      } catch (error) {
+        const callsign = String(q.callsign || 'SIN INDICATIVO').trim().toUpperCase();
+        const band = String(q.band || 'sin banda').trim();
+        const frequency = String(q.frequency || 'sin frecuencia').trim();
+        const detail = error instanceof Error ? error.message : 'Dato incompatible con ADIF.';
+        throw new Error(`${detail} QSO: ${callsign} · Banda: ${band} · Frecuencia: ${frequency} MHz.`);
+      }
+    });
   return header + '\r\n' + records.join('\r\n') + '\r\n';
 }
