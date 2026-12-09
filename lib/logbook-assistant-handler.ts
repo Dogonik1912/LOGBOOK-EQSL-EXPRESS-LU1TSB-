@@ -236,19 +236,25 @@ export default async function handler(req: any, res: any) {
     const languageBase = languageCode.split('-')[0];
     const withResolutionQuestion = (value: string) => shortText(String(value || '').replace(/(?:\s*¿Se resolvió tu duda\\?)+\s*$/gi, '').trim(), MAX_ANSWER_CHARS);
 
-    // Respuesta verificada para el flujo de cambio de modo: evita que el modelo invente ajustes de estación.
-    const asksForFmMode = /\b(?:como|quiero|necesito|puedo|cambiar|poner|seleccionar|usar|pasar)\b.{0,55}\bmodo fm\b|\bmodo fm\b.{0,55}\b(?:cambiar|poner|seleccionar|usar|pasar)\b/i.test(normalizedMessage);
+    // Guía determinista de DIGITALVOICE: conserva la tarea y avanza según el control visible.
+    const guidedTaskNormalized = guidedTask.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const isDigitalVoiceTask = /\\b(digitalvoice|digital voice|freedv)\\b/.test(guidedTaskNormalized || normalizedMessage);
+    if (isDigitalVoiceTask && (guidedMode || /\\b(como|seleccionar|elegir|poner|cambiar)\\b/.test(normalizedMessage))) {
+      const visibleUi = String(req.body?.uiContext || '').slice(0, 6500);
+      const hasModeSelector = /target=.?qso-mode|(?:select|combobox)[^|\\n]{0,100}\\bmodo\\b|\\bmodo\\b[^|\\n]{0,100}(?:select|combobox)/i.test(visibleUi);
+      if (hasModeSelector) {
+        return res.status(200).json({ answer: 'En «Modo», seleccioná «DIGITALVOICE».' });
+      }
+      return res.status(200).json({ answer: 'Abrí «LIBRO DE GUARDIA».' });
+    }
+
+    // Respuesta verificada para el flujo de cambio de modo FM.
+    const asksForFmMode = /\\b(?:como|quiero|necesito|puedo|cambiar|poner|seleccionar|usar|pasar)\\b.{0,55}\\bmodo fm\\b|\\bmodo fm\\b.{0,55}\\b(?:cambiar|poner|seleccionar|usar|pasar)\\b/i.test(normalizedMessage);
     if (asksForFmMode) {
       const visibleUi = String(req.body?.uiContext || '').slice(0, 6500);
-      const hasModeSelector = /(?:select|combobox)[^|\n]{0,100}\bmodo\b|\bmodo\b[^|\n]{0,100}(?:select|combobox)/i.test(visibleUi);
-      const hasCollapsedLogbook = /LIBRO DE GUARDIA[^|\n]{0,100}expanded=false/i.test(visibleUi);
-      if (hasModeSelector) {
-        return res.status(200).json({ answer: 'En «Modo», seleccioná «FM · Frecuencia modulada».' });
-      }
-      if (hasCollapsedLogbook) {
-        return res.status(200).json({ answer: 'Abrí «LIBRO DE GUARDIA».' });
-      }
-      return res.status(200).json({ answer: 'En el formulario de «LIBRO DE GUARDIA», seleccioná «FM · Frecuencia modulada» en «Modo».' });
+      const hasModeSelector = /(?:select|combobox)[^|\\n]{0,100}\\bmodo\\b|\\bmodo\\b[^|\\n]{0,100}(?:select|combobox)/i.test(visibleUi);
+      if (hasModeSelector) return res.status(200).json({ answer: 'En «Modo», seleccioná «FM · Frecuencia modulada».' });
+      return res.status(200).json({ answer: 'Abrí «LIBRO DE GUARDIA».' });
     }
 
     if (asksNameOrigin) {
