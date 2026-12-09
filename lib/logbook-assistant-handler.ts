@@ -237,11 +237,11 @@ export default async function handler(req: any, res: any) {
     const withResolutionQuestion = (value: string) => shortText(String(value || '').replace(/(?:\s*¿Se resolvió tu duda\\?)+\s*$/gi, '').trim(), MAX_ANSWER_CHARS);
 
     // Respuesta verificada para el flujo de cambio de modo: evita que el modelo invente ajustes de estación.
-    const asksForFmMode = /\\b(?:como|quiero|necesito|puedo|cambiar|poner|seleccionar|usar|pasar)\\b.{0,55}\\bmodo fm\\b|\\bmodo fm\\b.{0,55}\\b(?:cambiar|poner|seleccionar|usar|pasar)\\b/i.test(normalizedMessage);
+    const asksForFmMode = /\b(?:como|quiero|necesito|puedo|cambiar|poner|seleccionar|usar|pasar)\b.{0,55}\bmodo fm\b|\bmodo fm\b.{0,55}\b(?:cambiar|poner|seleccionar|usar|pasar)\b/i.test(normalizedMessage);
     if (asksForFmMode) {
       const visibleUi = String(req.body?.uiContext || '').slice(0, 6500);
-      const hasModeSelector = /(?:select|combobox)[^|\\n]{0,100}\\bmodo\\b|\\bmodo\\b[^|\\n]{0,100}(?:select|combobox)/i.test(visibleUi);
-      const hasCollapsedLogbook = /LIBRO DE GUARDIA[^|\\n]{0,100}expanded=false/i.test(visibleUi);
+      const hasModeSelector = /(?:select|combobox)[^|\n]{0,100}\bmodo\b|\bmodo\b[^|\n]{0,100}(?:select|combobox)/i.test(visibleUi);
+      const hasCollapsedLogbook = /LIBRO DE GUARDIA[^|\n]{0,100}expanded=false/i.test(visibleUi);
       if (hasModeSelector) {
         return res.status(200).json({ answer: 'En el formulario de LIBRO DE GUARDIA, abrí el selector «Modo» y elegí «FM · Frecuencia modulada». Eso cambia el modo del QSO que estás cargando; no modifica una configuración general de estación.' });
       }
