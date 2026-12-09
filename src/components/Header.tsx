@@ -12,7 +12,6 @@ import { LanguageSelector } from './LanguageSelector';
 import { countryForCallsign, flagForCallsign } from '../services/callsignCountry';
 import { openUserProfile } from './UserPublicProfile';
 import { getUtcNow, syncUtcClock } from '../services/utcClock';
-import { LogBookAssistant } from './LogBookAssistant';
 
 type AccountIdentity = { callsign: string; identity_type: 'ham' | '11m'; is_primary: boolean };
 type OnlineIdentity = { callsign: string; room: 'ham' | '11m' };
@@ -1342,8 +1341,6 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
           </div>
-
-          <LogBookAssistant section="Encabezado" placement="header" />
 
           {/* Botón para desplegar la brújula */}
           <button
