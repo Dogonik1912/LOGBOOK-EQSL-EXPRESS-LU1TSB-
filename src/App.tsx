@@ -996,11 +996,13 @@ function MainApp() {
 
       {/* Contenido Principal */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setOnlineRosterOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-300" aria-label="Ver todos los usuarios conectados">
+        <div className="mb-3 flex w-full items-center gap-2">
+          <button type="button" onClick={() => setOnlineRosterOpen(true)} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-emerald-400/60 bg-emerald-950 px-3 py-2 text-xs font-bold text-emerald-100 shadow-sm hover:bg-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-300" aria-label="Ver todos los usuarios conectados">
             <Users className="h-4 w-4" /> Usuarios en línea <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-xs font-black text-emerald-950">{visibleOnlineOperators.length}</span>
-          <LogBookAssistant section="Inicio" />
           </button>
+          <div className="min-w-0 flex-1">
+            <LogBookAssistant section="Inicio" />
+          </div>
         </div>
         {onlineRosterOpen && <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-labelledby="online-roster-title">
           <section className="max-h-[80vh] w-full max-w-md overflow-hidden rounded-2xl border border-emerald-400/40 bg-slate-900 text-white shadow-2xl">
