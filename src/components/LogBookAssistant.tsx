@@ -1,3 +1,4 @@
+import { assistantAppMap } from '../generated/assistant-app-map';
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Mic, MicOff, Send, X, Loader2, Trash2 } from 'lucide-react';
 import { supabase } from '../services/supabaseClient';
@@ -536,7 +537,7 @@ export function LogBookAssistant({ section }: { section: string }) {
       const learnedContext = JSON.stringify(learnings.slice(-6));
       const response = await fetch('/api/logbook-assistant', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, guidedStep: guidedStepOverride ?? guidedStep, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
+        body: JSON.stringify({ mode: 'chat', section, fieldContext: getFieldContext(), uiContext: getLiveUiContext(), appMapContext: assistantAppMap, language, message: question, guidedMode: guidedMode || forceGuided, guidedTask: taskOverride || guidedTask, guidedStep: guidedStepOverride ?? guidedStep, history: messages.slice(-6).map(item => ({ role: item.role, text: item.text.replace(/\*/g, '').slice(0, 1200) })), learnedContext: learnedContext.slice(0, 900) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo obtener una respuesta.');
