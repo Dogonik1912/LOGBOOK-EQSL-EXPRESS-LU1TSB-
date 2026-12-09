@@ -236,7 +236,9 @@ export default async function handler(req: any, res: any) {
     const languageBase = languageCode.split('-')[0];
     const withResolutionQuestion = (value: string) => shortText(String(value || '').replace(/(?:\s*¿Se resolvió tu duda\\?)+\s*$/gi, '').trim(), MAX_ANSWER_CHARS);
 
-    // Las consultas guiadas de cualquier módulo usan el mismo motor de progreso y la interfaz visible.\n\n    if (asksNameOrigin) {
+    // Las consultas guiadas de cualquier módulo usan el mismo motor de progreso y la interfaz visible.
+
+    if (asksNameOrigin) {
       const nameOrigins: Record<string, string> = {
  es:'Porque soy la madre del inventor y desarrollador de esta aplicación para radioaficionados.',
  en:'Because I am the mother of the inventor and developer of this application for amateur radio operators.',
