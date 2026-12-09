@@ -266,7 +266,7 @@ return res.status(200).json({ answer: withResolutionQuestion(nameOrigins[languag
 
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-12).map((item: any) => ({
       role: item?.role === 'assistant' ? 'assistant' : 'user',
-      content: String(item?.text || item?.content || '').replace(/\\*/g, '').slice(0, 1200),
+      content: String(item?.text || item?.content || '').replace(/\*/g, '').slice(0, 1200),
     })).filter((item: any) => item.content) : [];
     const lastAssistantTurn = [...history].reverse().find((item: any) => item.role === 'assistant');
     const assistantAskedIfResolved = Boolean(lastAssistantTurn && /\b(?:se resolvio tu duda|se soluciono tu problema|te sirvio la respuesta|quedo resuelta tu consulta)\b/i.test(String(lastAssistantTurn.content || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()));
