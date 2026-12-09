@@ -186,8 +186,8 @@ export default async function handler(req: any, res: any) {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (!message) return res.status(400).json({ error: 'Escribí una consulta para el asistente.' });
 
-    const normalizedGuidedTask = guidedTask.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
-    if (guidedMode && /\\b(export(ar|acion)|descargar)\\b/.test(normalizedGuidedTask)) {
+    const normalizedGuidedTask = guidedTask.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (guidedMode && /\b(export(ar|acion)|descargar)\b/.test(normalizedGuidedTask)) {
       return res.status(200).json({ answer: 'Vamos a exportar tu log, no a borrar ningún QSO. Primer paso: pulsá «Llevame al apartado». Te abriré el Archivo de log y señalaré «Exportar ADIF». No se eliminará ni modificará ningún contacto.' });
     }
 
