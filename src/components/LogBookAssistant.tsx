@@ -37,7 +37,6 @@ export function LogBookAssistant({ section }: { section: string }) {
   const [notice, setNotice] = useState('');
   const [guidedMode, setGuidedMode] = useState(false);
   const [guidedTarget, setGuidedTarget] = useState<{ key: string; instruction: string; event: 'input' | 'change' | 'click' } | null>(null);
-  const [guidedTargetStatus, setGuidedTargetStatus] = useState<'waiting' | 'detected' | null>(null);
   const avatarVideoRef = useRef<HTMLVideoElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -284,13 +283,12 @@ export function LogBookAssistant({ section }: { section: string }) {
   const startGuidedHelp = () => {
     setGuidedMode(true);
     setGuidedTarget(null);
-    setGuidedTargetStatus(null);
     setNotice('Mónica va a acompañarte paso a paso. Seguí sus indicaciones y confirmá cada avance.');
     void sendText('Sí, quiero que me acompañes paso a paso hasta resolver esta consulta. Indicame una sola acción por vez, sin dar por hecho que ya la hice.', false, true);
   };
 
   const continueGuidedHelp = (completed: boolean) => {
-    if (completed) { setGuidedTarget(null); setGuidedTargetStatus(null); }
+    if (completed) setGuidedTarget(null);
     const prompt = completed
       ? 'Ya completé el paso anterior. Indicame solamente el siguiente paso, de a una acción por vez.'
       : 'No pude completar el paso anterior. Ayudame a resolver ese obstáculo con una sola indicación concreta y esperá mi confirmación.';
@@ -307,11 +305,9 @@ export function LogBookAssistant({ section }: { section: string }) {
     const highlight = target.matches('input[type="file"]') ? target.closest<HTMLElement>('label') || target : target;
     highlight.classList.add('lb-assistant-highlight');
     highlight.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setGuidedTargetStatus('waiting');
     setNotice(guidedTarget.instruction);
     const onAction = () => {
       if (guidedTarget.event === 'input' && target instanceof HTMLInputElement && !target.value.trim()) return;
-      setGuidedTargetStatus('detected');
       setNotice(guidedTarget.event === 'click'
         ? 'Detecté que pulsaste Exportar ADIF. Comprobá que el archivo .adi aparezca en las descargas; la página no puede confirmar que el navegador lo haya guardado.'
         : guidedTarget.event === 'change'
@@ -608,7 +604,7 @@ export function LogBookAssistant({ section }: { section: string }) {
         style={buttonSeen ? undefined : {animation:"lbRedGreenFlash 0.8s steps(1,end) infinite"}} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-gradient-to-r from-cyan-950 via-sky-900 to-blue-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-cyan-300">
         <Bot className="h-5 w-5" /> <span>ASISTENCIA VIRTUAL</span>
       </button>
-      {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setOpen(false); setIsSpeaking(false); window.speechSynthesis?.cancel(); } }}>
+      {open && <div className="fixed inset-0 z-[180] flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setOpen(false); setIsSpeaking(false); setGuidedTarget(null); window.speechSynthesis?.cancel(); } }}>
         <section role="dialog" aria-modal="true" aria-label="Mónica, asistenta virtual de LogBook" className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-cyan-300/50 bg-slate-950 text-white shadow-2xl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3">
             <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-cyan-300" /><div><h2 className="text-sm font-black text-cyan-100">Mónica · Asistenta LogBook</h2><p className="text-[10px] text-slate-400">Apartado: {section}</p><p className={`text-[10px] ${memorySyncStatus === "synced" ? "text-emerald-300" : memorySyncStatus === "syncing" ? "text-cyan-300" : "text-amber-300"}`}>{memorySyncStatus === "synced" ? "Memoria sincronizada entre dispositivos" : memorySyncStatus === "syncing" ? "Sincronizando memoria…" : "Memoria local · sincronización pendiente"}</p></div></div>
