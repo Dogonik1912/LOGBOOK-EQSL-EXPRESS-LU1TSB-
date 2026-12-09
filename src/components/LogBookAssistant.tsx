@@ -277,9 +277,6 @@ export function LogBookAssistant({ section }: { section: string }) {
       .reduce((spokenText, [term, spoken]) => spokenText.replace(new RegExp('\\b' + term + '\\b', 'gi'), spoken), value);
   };
 
-  const speechLanguageTags: Record<string, string> = {') + '\\\\b', 'gi'), spoken), value);
-  };
-
   const speechLanguageTags: Record<string, string> = {
     es: 'es-ES', en: 'en-US', pt: 'pt-PT', 'pt-br': 'pt-BR', fr: 'fr-FR',
     de: 'de-DE', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', ru: 'ru-RU',
