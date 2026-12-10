@@ -714,6 +714,11 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       }
     }
     setBand(newBand);
+    if (newBand === '11 metros') {
+      recipientCheckRequestId.current += 1;
+      if (recipientCheckTimer.current) clearTimeout(recipientCheckTimer.current);
+      setRecipientEmailAvailability('idle');
+    }
     if (newBand !== '11 metros') localStorage.setItem('logbook_ham_band', newBand);
     const found = HAM_BANDS.find((b) => b.name === newBand);
     if (found) setFrequency(found.defaultFreq);
