@@ -6,6 +6,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { QSO, HAM_BANDS, HAM_MODES } from '../types';
 import { normalizeAdifModeSelection, bandForFrequency } from '../services/adif';
+import { getInitialAppLanguage } from '../services/appLanguage';
 import { loadLLOTAReferences, LLOTAReference } from '../services/llotaReferences';
 import { supabase } from '../services/supabaseClient';
 import { getUtcNow } from '../services/utcClock';
@@ -1424,7 +1425,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
 
           <div>
             <label className="block text-xs font-semibold text-slate-400 mb-1">
-              Modo <span className="text-rose-500">*</span>
+              <span data-no-translate>{['en', 'en-us'].includes(getInitialAppLanguage()) ? 'Mode' : 'Modo'}</span> <span className="text-rose-500">*</span>
             </label>
             <select
               required
