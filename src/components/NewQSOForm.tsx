@@ -637,11 +637,14 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   const checkRecipientEmailAvailability = async (targetCallsign: string): Promise<boolean | null> => {
     const cleanTarget = targetCallsign.trim().toUpperCase();
     const token = (localStorage.getItem('community_chat_identity_token') || '').trim();
-    if (band === '11 metros' || !supabase || !token || cleanTarget.length < 3) return null;
+    if (!supabase || !token || cleanTarget.length < 3) return null;
     const registeredIdentity = getRegisteredStationIdentity();
-    const senderCallsign = isAmateurRadioCallsign(hamStationCallsign)
-      ? hamStationCallsign.trim().toUpperCase()
-      : isAmateurRadioCallsign(registeredIdentity) ? registeredIdentity.trim().toUpperCase() : '';
+    const activeIdentity = (localStorage.getItem('community_chat_active_callsign') || '').trim().toUpperCase();
+    const senderCallsign = band === '11 metros'
+      ? (activeIdentity || cbStationCallsign || registeredIdentity).trim().toUpperCase()
+      : isAmateurRadioCallsign(hamStationCallsign)
+        ? hamStationCallsign.trim().toUpperCase()
+        : isAmateurRadioCallsign(registeredIdentity) ? registeredIdentity.trim().toUpperCase() : '';
     if (!senderCallsign) return null;
     try {
       const { data, error } = await supabase.rpc('lookup_community_eqsl_email', {
@@ -665,7 +668,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       setIsExpanded(true);
       setCallsign(targetCallsign);
       setRecipientRegistration('checking');
-      setRecipientEmailAvailability(band === '11 metros' ? 'idle' : 'checking');
+      setRecipientEmailAvailability('checking');
       const recipientRequest = ++recipientCheckRequestId.current;
       void Promise.all([checkRecipientRegistration(targetCallsign), checkRecipientEmailAvailability(targetCallsign)]).then(([registered, emailAvailable]) => {
         if (recipientRequest === recipientCheckRequestId.current) {
@@ -843,7 +846,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const cleanUpper = upper.trim();
     setCallsign(upper);
     setRecipientRegistration(cleanUpper.length >= 3 ? 'checking' : 'idle');
-    setRecipientEmailAvailability(cleanUpper.length >= 3 && band !== '11 metros' ? 'checking' : 'idle');
+    setRecipientEmailAvailability(cleanUpper.length >= 3 ? 'checking' : 'idle');
     const recipientRequest = ++recipientCheckRequestId.current;
     if (recipientCheckTimer.current) clearTimeout(recipientCheckTimer.current);
     if (cleanUpper.length >= 3) {
