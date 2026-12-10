@@ -358,7 +358,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       const activeProfileCallsign = (localStorage.getItem('community_chat_active_callsign') || verifiedCallsign).trim().toUpperCase();
       if (supabase && verifiedOnThisDevice && activeProfileCallsign) {
         void supabase.rpc('lookup_community_eqsl_email', { p_callsign: activeProfileCallsign, p_token: identityToken, p_target_callsign: activeProfileCallsign }).then(({ data, error }) => {
-          if (!error && data?.ok) { setProfileEmailEnabled(true); setProfileEmail(String(data.email || '').trim()); }
+          if (!error && data?.ok) { const savedEmail = String(data.email || '').trim(); setProfileEmailEnabled(true); setProfileEmail(savedEmail); setProfileEmailSaved(Boolean(savedEmail)); setProfileEmailStatus(savedEmail ? 'Guardado correctamente.' : ''); }
         }, () => {});
       }
       setQraOperator('');
