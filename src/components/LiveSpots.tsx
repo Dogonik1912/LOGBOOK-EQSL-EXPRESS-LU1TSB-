@@ -36,36 +36,111 @@ type WeeklyWinner = {
   country: string | null; votes: number; published_at: string;
 };
 
-export async function publishQsoSpot(qso: QSO, source = 'LOGBOOK') {
-  if (!supabase) return;
+type LiveSpotPayload = {
+  spot_key: string; callsign: string; station_callsign: string; qso_date: string;
+  qso_time: string; band: string; frequency: string; mode: string; country: string | null;
+  source: string; llota_reference?: string; llota_reference_name?: string | null;
+};
+const PENDING_LIVE_SPOTS_KEY = 'logbook_pending_live_qso_spots_v1';
+
+const readPendingLiveSpots = (): LiveSpotPayload[] => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PENDING_LIVE_SPOTS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.spot_key === 'string') : [];
+  } catch { return []; }
+};
+
+const writePendingLiveSpots = (items: LiveSpotPayload[]) => {
+  try { localStorage.setItem(PENDING_LIVE_SPOTS_KEY, JSON.stringify(items.slice(-2000))); }
+  catch (error) { console.warn('[LogBook spots] No se pudo guardar la cola local de spots:', error); }
+};
+
+const queuePendingLiveSpots = (items: LiveSpotPayload[]) => {
+  if (!items.length) return;
+  const current = readPendingLiveSpots();
+  const byKey = new Map(current.map((item) => [item.spot_key, item]));
+  items.forEach((item) => byKey.set(item.spot_key, item));
+  writePendingLiveSpots(Array.from(byKey.values()));
+};
+
+const removePendingLiveSpots = (keys: string[]) => {
+  if (!keys.length) return;
+  const removed = new Set(keys);
+  writePendingLiveSpots(readPendingLiveSpots().filter((item) => !removed.has(item.spot_key)));
+};
+
+const makeLiveSpotPayload = (qso: QSO, source = 'LOGBOOK'): LiveSpotPayload | null => {
   const ownCall = (qso.stationCallsign || getUserCallsign() || '').trim().toUpperCase();
   const remoteCall = String(qso.callsign || '').trim().toUpperCase();
-  // Nunca publicar un contacto consigo mismo.
-  if (!ownCall || !remoteCall || ownCall === remoteCall || !qso.date || !qso.time) return;
-  // Se admiten todas las bandas y modos, incluso contactos sin frecuencia o modo informado.
+  if (!ownCall || !remoteCall || ownCall === remoteCall || !qso.date) return null;
+
+  const rawTime = String(qso.time || qso.adifTimeOn || '').trim();
+  const timeMatch = rawTime.match(/^(\\d{2}):(\\d{2})(?::(\\d{2}))?$/);
+  const compactTime = rawTime.match(/^(\\d{2})(\\d{2})(\\d{2})?$/);
+  const qsoTime = timeMatch
+    ? (timeMatch[3] ? `${timeMatch[1]}:${timeMatch[2]}:${timeMatch[3]}` : `${timeMatch[1]}:${timeMatch[2]}`)
+    : compactTime ? `${compactTime[1]}:${compactTime[2]}${compactTime[3] ? ':' + compactTime[3] : ''}` : '';
+  if (!qsoTime) return null;
+
   const band = String(qso.band || 'Sin banda').trim();
   const frequencyNumber = Number(String(qso.frequency || '').trim().replace(',', '.'));
   const normalizedFrequency = Number.isFinite(frequencyNumber) && frequencyNumber > 0
     ? frequencyNumber.toFixed(3)
     : '—';
   const mode = String(qso.mode || '').trim().toUpperCase();
-  // Clave simétrica para reconocer el mismo contacto independientemente de quién lo publique.
   const [firstCall, secondCall] = [ownCall, remoteCall].sort((a, b) => a.localeCompare(b));
-  const spotKey = [firstCall, secondCall, qso.date, qso.time, band.toLowerCase(), normalizedFrequency, mode].join('|');
-  const { error } = await supabase.from('live_qso_spots').upsert({
+  const spotKey = [firstCall, secondCall, qso.date, qsoTime, band.toLowerCase(), normalizedFrequency, mode].join('|');
+  return {
     spot_key: spotKey,
     callsign: remoteCall,
     station_callsign: ownCall,
     qso_date: qso.date,
-    qso_time: qso.time,
+    qso_time: qsoTime,
     band,
     frequency: normalizedFrequency,
     mode,
     source,
     country: countryForCallsign(remoteCall, qso.country, isElevenMeterSpot(band, normalizedFrequency)),
     ...(qso.llotaReference ? { llota_reference: qso.llotaReference, llota_reference_name: qso.llotaReferenceName || null } : {}),
-  }, { onConflict: 'spot_key' });
-  if (error) console.warn('No se pudo publicar el spot en vivo:', error.message);
+  };
+};
+
+export async function publishQsoSpots(items: Array<{ qso: QSO; source?: string }>) {
+  const spots = items.map(({ qso, source }) => makeLiveSpotPayload(qso, source || 'LOGBOOK')).filter((item): item is LiveSpotPayload => Boolean(item));
+  if (!spots.length) return;
+  if (!supabase) {
+    queuePendingLiveSpots(spots);
+    return;
+  }
+  for (let offset = 0; offset < spots.length; offset += 50) {
+    const batch = spots.slice(offset, offset + 50);
+    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key' });
+    if (error) {
+      queuePendingLiveSpots(spots.slice(offset));
+      console.warn('[LogBook spots] No se pudieron publicar todos los spots; quedan en cola para reintento:', error.message);
+      return;
+    }
+    removePendingLiveSpots(batch.map((spot) => spot.spot_key));
+  }
+}
+
+export async function publishQsoSpot(qso: QSO, source = 'LOGBOOK') {
+  await publishQsoSpots([{ qso, source }]);
+}
+
+export async function flushPendingQsoSpots() {
+  if (!supabase) return;
+  const pending = readPendingLiveSpots();
+  if (!pending.length) return;
+  for (let offset = 0; offset < pending.length; offset += 50) {
+    const batch = pending.slice(offset, offset + 50);
+    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key' });
+    if (error) {
+      console.warn('[LogBook spots] Sigue pendiente la publicación de spots:', error.message);
+      return;
+    }
+    removePendingLiveSpots(batch.map((spot) => spot.spot_key));
+  }
 }
 
 const continentForSpot = (spot: Spot): string => {
@@ -276,7 +351,7 @@ export const LiveSpots: React.FC = () => {
 
   const loadSpots = async () => {
     if (!supabase) { setErrorMessage('La conexión compartida no está configurada.'); setLoading(false); return; }
-    const { data, error } = await supabase.from('live_qso_spots').select('*').order('created_at', { ascending: false }).limit(50);
+    const { data, error } = await supabase.from('live_qso_spots').select('*').order('created_at', { ascending: false }).limit(1000);
     if (error) { setErrorMessage('Falta configurar la tabla compartida de spots en Supabase.'); setLoading(false); return; }
     // Ocultar registros históricos inválidos que muestran una estación contactándose a sí misma.
     setSpots(((data || []) as Spot[]).filter((spot) => {
