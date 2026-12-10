@@ -255,29 +255,52 @@ function MainApp() {
     return [];
   });
 
-  // Recupera en Live Spot los QSO de FT8 Bridge que ya estaban guardados
-  // en el log local del usuario, incluso si nunca llegaron al archivo remoto.
-  const bridgeSpotBackfillSeen = useRef(new Set<string>());
+  // Publicar en Live Spot todos los QSO reales del Libro de Guardia,
+  // incluidos los ya guardados, importados, satelitales y de LB COMUNICACIÓN.
+  // Las respuestas recíprocas de eQSL no son contactos nuevos y quedan excluidas.
+  const liveSpotBackfillSeen = useRef(new Set<string>());
   useEffect(() => {
-    const bridgeQsos = qsos.filter((qso) =>
-      /Importado desde LogBook FT8 Bridge|FT8-JTDX-Logbook/i.test(
-        `${qso.notes || ''} ${qso.adifComment || ''} ${qso.adifNotes || ''}`
-      )
-    );
-    const pending = bridgeQsos.filter((qso) => {
-      const key = qso.id || [
-        qso.stationCallsign || '', qso.callsign, qso.date, qso.adifTimeOn || qso.time,
+    const pending = qsos.flatMap((qso) => {
+      const notes = `${qso.notes || ''} ${qso.adifComment || ''} ${qso.adifNotes || ''}`;
+      if (/Respuesta recíproca a eQSL recibida de/i.test(notes)) return [];
+      const key = [
+        qso.id || '', qso.stationCallsign || '', qso.callsign, qso.date, qso.adifTimeOn || qso.time,
         qso.band, qso.frequency, qso.mode,
       ].join('|');
-      if (bridgeSpotBackfillSeen.current.has(key)) return false;
-      bridgeSpotBackfillSeen.current.add(key);
-      return true;
+      if (liveSpotBackfillSeen.current.has(key)) return [];
+      liveSpotBackfillSeen.current.add(key);
+      const source = /Importado desde LogBook FT8 Bridge|FT8-JTDX-Logbook/i.test(notes)
+        ? 'FT8-JTDX-Logbook'
+        : qso.satelliteName || /QSO vía satélite/i.test(notes)
+          ? 'SATELITAL'
+          : /LB MODULACION/i.test(notes)
+            ? 'LB-COMUNICACION'
+            : 'LOGBOOK';
+      return [{ qso, source }];
     });
     if (!pending.length) return;
-    void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
-      pending.forEach((qso) => { void publishQsoSpot(qso, 'FT8-JTDX-Logbook'); });
-    }).catch((error) => console.warn('No se pudieron recuperar los QSO FT8 del log local en Live Spot:', error));
+    void import('./components/LiveSpots').then(({ publishQsoSpots }) => {
+      void publishQsoSpots(pending);
+    }).catch((error) => console.warn('No se pudieron publicar los QSO del log local en Live Spot:', error));
   }, [qsos]);
+
+  // Reintentar automáticamente los spots que quedaron pendientes por falta de conexión.
+  useEffect(() => {
+    let active = true;
+    const flush = () => {
+      void import('./components/LiveSpots').then(({ flushPendingQsoSpots }) => {
+        if (active) void flushPendingQsoSpots();
+      }).catch((error) => console.warn('No se pudo reintentar la cola de Live Spot:', error));
+    };
+    flush();
+    window.addEventListener('online', flush);
+    const retry = window.setInterval(flush, 60_000);
+    return () => {
+      active = false;
+      window.removeEventListener('online', flush);
+      window.clearInterval(retry);
+    };
+  }, []);
 
   // IndexedDB mantiene una segunda copia persistente del log para poder
   // recuperarlo si localStorage se borra, se corrompe o el navegador lo bloquea.
@@ -1211,7 +1234,7 @@ function MainApp() {
           setIsReplyModalOpen(false);
           setReplyData(null);
         }}
-        onSaveQSO={(qso) => handleAddQSO(qso, false, true)}
+        onSaveQSO={(qso) => handleAddQSO(qso, false, false)}
       /></Suspense>}
 
 
