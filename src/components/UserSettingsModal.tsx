@@ -1078,6 +1078,16 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             </section>
           )}
 
+          {profileEmailEnabled && (
+            <section className="rounded-xl border border-cyan-400/40 bg-cyan-950/20 p-3.5 space-y-2" aria-labelledby="profile-eqsl-email-title">
+              <h3 id="profile-eqsl-email-title" className="text-xs font-black uppercase tracking-wider text-cyan-200">MAIL / CORREO ELECTRÓNICO</h3>
+              <input id="profile-eqsl-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} placeholder="tu-correo@ejemplo.com" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+              <p className="text-[11px] leading-relaxed text-slate-400">Opcional. Permitirá que otros operadores de tu misma categoría de identidad en LogBook encuentren tu correo al preparar una eQSL.</p>
+              <button type="button" onClick={() => void handleSaveProfileEmail()} disabled={profileEmailBusy} className="flex min-h-[42px] w-full items-center justify-center rounded-lg bg-cyan-700 px-3 py-2 text-xs font-black text-white hover:bg-cyan-600 disabled:opacity-50">{profileEmailBusy ? 'GUARDANDO…' : 'GUARDAR CORREO ELECTRÓNICO'}</button>
+              {profileEmailStatus && <p role="status" className="text-xs text-emerald-300">{profileEmailStatus}</p>}
+            </section>
+          )}
+
           <section className="rounded-xl border border-sky-400/40 bg-sky-950/30 p-3.5 space-y-2" aria-labelledby="open-own-public-profile">
             <div>
               <h3 id="open-own-public-profile" className="text-sm font-black text-sky-200">Perfil público</h3>
@@ -1343,15 +1353,6 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             </button>
             {gridSearchError && <p role="status" className="text-xs text-amber-300">{gridSearchError}</p>}
             {gridLocator.trim() && isValidMaidenheadLocator(gridLocator) && <p className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm font-bold text-emerald-200">Grid Locator calculado: {gridLocator.toUpperCase()}</p>}
-             {profileEmailEnabled && (
-               <div className="mt-4 space-y-2 border-t border-cyan-500/20 pt-3">
-                 <label htmlFor="profile-eqsl-email" className="block text-xs font-bold uppercase tracking-wider text-cyan-200">MAIL / CORREO ELECTRÓNICO</label>
-                 <input id="profile-eqsl-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} placeholder="tu-correo@ejemplo.com" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
-                 <p className="text-[11px] leading-relaxed text-slate-400">Opcional. Permitirá que otros radioaficionados de LogBook encuentren tu correo al preparar una eQSL. Solo se comparte dentro del directorio de identidades de radioaficionados.</p>
-                 <button type="button" onClick={() => void handleSaveProfileEmail()} disabled={profileEmailBusy} className="flex min-h-[42px] w-full items-center justify-center rounded-lg bg-cyan-700 px-3 py-2 text-xs font-black text-white hover:bg-cyan-600 disabled:opacity-50">{profileEmailBusy ? 'GUARDANDO…' : 'GUARDAR CORREO ELECTRÓNICO'}</button>
-                 {profileEmailStatus && <p role="status" className="text-xs text-emerald-300">{profileEmailStatus}</p>}
-               </div>
-             )}
           </section>
 
           <div className="pt-2 border-t border-slate-800">
