@@ -834,7 +834,7 @@ function MainApp() {
         qslSent: false,
         qslRcvd: false,
       };
-      handleAddQSO(qso, false, false);
+      handleAddQSO(qso, false, true);
       // No informar éxito hasta comprobar que el QSO quedó en el archivo local.
       let saved = false;
       try {
