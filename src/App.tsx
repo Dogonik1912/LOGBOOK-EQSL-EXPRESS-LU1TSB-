@@ -153,6 +153,26 @@ const loadQsoBackup = async (): Promise<QSO[] | null> => {
   }
 };
 function MainApp() {
+  // Evita que el gesto Atrás/deslizar desde el borde del navegador saque al
+  // usuario de LogBook accidentalmente. Los modales conservan su propio
+  // historial: al cerrarlos, esta entrada de protección se repone.
+  useEffect(() => {
+    const appUrl = window.location.href;
+    const guardState = { logbookNavigationGuard: true };
+    const restoreGuard = () => {
+      try {
+        if (window.location.href !== appUrl) {
+          window.history.replaceState(guardState, '', appUrl);
+        }
+        window.history.pushState(guardState, '', appUrl);
+      } catch (error) {
+        console.warn('No se pudo restaurar la protección de navegación de LogBook:', error);
+      }
+    };
+    window.history.pushState(guardState, '', appUrl);
+    window.addEventListener('popstate', restoreGuard);
+    return () => window.removeEventListener('popstate', restoreGuard);
+  }, []);
   const [onlineOperators, setOnlineOperators] = useState<Array<{callsign:string; room:'ham'|'11m'}>>([]);
   const [onlineIdentities, setOnlineIdentities] = useState<Array<{callsign:string; identity_type:'ham'|'11m'}>>([]);
   const [onlineActiveRoom, setOnlineActiveRoom] = useState<'ham'|'11m'>(() => localStorage.getItem('community_chat_active_room') === '11m' ? '11m' : 'ham');
