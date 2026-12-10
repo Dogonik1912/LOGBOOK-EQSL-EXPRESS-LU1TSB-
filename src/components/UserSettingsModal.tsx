@@ -47,6 +47,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const [profileEmailStatus, setProfileEmailStatus] = useState('');
   const [profileEmailSaved, setProfileEmailSaved] = useState(false);
   const [profileEmailEnabled, setProfileEmailEnabled] = useState(false);
+  const [profileEmailCallsign, setProfileEmailCallsign] = useState('');
   const gridMapRef = useRef<HTMLDivElement>(null);
   const gridMapInstanceRef = useRef<any>(null);
   const gridMapMarkerRef = useRef<any>(null);
@@ -354,12 +355,31 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         }, () => { setIsAdminActor(false); setIsAccessMonitorAdmin(false); });
       }
       setGridLocator((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
-      setProfileEmail(''); setProfileEmailEnabled(false); setProfileEmailStatus(''); setProfileEmailSaved(false);
-      const activeProfileCallsign = (localStorage.getItem('community_chat_active_callsign') || verifiedCallsign).trim().toUpperCase();
-      if (supabase && verifiedOnThisDevice && activeProfileCallsign) {
-        void supabase.rpc('lookup_community_eqsl_email', { p_callsign: activeProfileCallsign, p_token: identityToken, p_target_callsign: activeProfileCallsign }).then(({ data, error }) => {
-          if (!error && data?.ok) { const savedEmail = String(data.email || '').trim(); setProfileEmailEnabled(true); setProfileEmail(savedEmail); setProfileEmailSaved(Boolean(savedEmail)); setProfileEmailStatus(savedEmail ? 'Guardado correctamente.' : ''); }
-        }, () => {});
+      setProfileEmail(''); setProfileEmailEnabled(false); setProfileEmailStatus(''); setProfileEmailSaved(false); setProfileEmailCallsign('');
+      const requestedProfileCallsign = (localStorage.getItem('community_chat_active_callsign') || verifiedCallsign).trim().toUpperCase();
+      if (supabase && verifiedOnThisDevice && requestedProfileCallsign) {
+        void supabase.rpc('community_account_identities', { p_token: identityToken }).then(async ({ data: identities, error: identityError }) => {
+          if (identityError || !Array.isArray(identities)) return;
+          const selectedIdentity = identities.find((item: any) => String(item?.callsign || '').trim().toUpperCase() === requestedProfileCallsign)
+            || identities.find((item: any) => String(item?.callsign || '').trim().toUpperCase() === verifiedCallsign)
+            || identities.find((item: any) => item?.is_primary === true);
+          const selectedCallsign = String(selectedIdentity?.callsign || '').trim().toUpperCase();
+          const selectedType = String(selectedIdentity?.identity_type || '');
+          if (!selectedCallsign || !['ham', '11m'].includes(selectedType)) return;
+          setProfileEmailCallsign(selectedCallsign);
+          setProfileEmailEnabled(true);
+          const { data: emailData, error: emailError } = await supabase.rpc('lookup_community_eqsl_email', {
+            p_callsign: selectedCallsign, p_token: identityToken, p_target_callsign: selectedCallsign,
+          });
+          if (!emailError && emailData?.ok) {
+            const savedEmail = String(emailData.email || '').trim();
+            setProfileEmail(savedEmail);
+            setProfileEmailSaved(Boolean(savedEmail));
+            setProfileEmailStatus(savedEmail ? 'Guardado correctamente.' : '');
+          } else {
+            setProfileEmailStatus('No se pudo consultar el correo guardado. Podés intentar guardar uno nuevo.');
+          }
+        }).catch(() => {});
       }
       setQraOperator('');
       setQraOperatorSaved(false);
@@ -945,7 +965,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
   const handleSaveProfileEmail = async () => {
     const token = localStorage.getItem('community_chat_identity_token') || '';
-    const activeCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    const activeCallsign = (profileEmailCallsign || localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
     const email = profileEmail.trim().toLowerCase();
     if (!supabase || !token || !activeCallsign || !profileEmailEnabled) { setProfileEmailStatus('Seleccioná tu identidad activa de radioaficionados o 11 metros para guardar este correo.'); return; }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setProfileEmailStatus('Ingresá una dirección de correo válida.'); return; }
