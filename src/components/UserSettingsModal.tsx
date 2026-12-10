@@ -42,6 +42,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
   const profilePhotoInputRef = useRef<HTMLInputElement>(null);
   const [callsign, setCallsign] = useState('');
   const [gridLocator, setGridLocator] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileEmailBusy, setProfileEmailBusy] = useState(false);
+  const [profileEmailStatus, setProfileEmailStatus] = useState('');
+  const [profileEmailEnabled, setProfileEmailEnabled] = useState(false);
   const gridMapRef = useRef<HTMLDivElement>(null);
   const gridMapInstanceRef = useRef<any>(null);
   const gridMapMarkerRef = useRef<any>(null);
@@ -348,6 +352,13 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
         }, () => { setIsAdminActor(false); setIsAccessMonitorAdmin(false); });
       }
       setGridLocator((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
+      setProfileEmail(''); setProfileEmailEnabled(false); setProfileEmailStatus('');
+      const activeProfileCallsign = (localStorage.getItem('community_chat_active_callsign') || verifiedCallsign).trim().toUpperCase();
+      if (supabase && verifiedOnThisDevice && activeProfileCallsign) {
+        void supabase.rpc('lookup_community_eqsl_email', { p_callsign: activeProfileCallsign, p_token: identityToken, p_target_callsign: activeProfileCallsign }).then(({ data, error }) => {
+          if (!error && data?.ok) { setProfileEmailEnabled(true); setProfileEmail(String(data.email || '').trim()); }
+        }).catch(() => {});
+      }
       setQraOperator('');
       setQraOperatorSaved(false);
       if (supabase && verifiedOnThisDevice) {
@@ -923,6 +934,22 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     } finally { setCallsignSaveBusy(false); }
   };
 
+  const handleSaveProfileEmail = async () => {
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    const activeCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+    const email = profileEmail.trim().toLowerCase();
+    if (!supabase || !token || !activeCallsign || !profileEmailEnabled) { setProfileEmailStatus('Seleccioná tu identidad de radioaficionado para guardar este correo.'); return; }
+    if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { setProfileEmailStatus('Ingresá una dirección de correo válida.'); return; }
+    setProfileEmailBusy(true); setProfileEmailStatus('Guardando…');
+    try {
+      const { data, error } = await supabase.rpc('save_community_eqsl_email', { p_callsign: activeCallsign, p_token: token, p_email: email || null });
+      if (error || !data?.ok) throw new Error(data?.reason === 'ham_identity_required' ? 'Esta función está disponible únicamente con identidad de radioaficionado.' : 'No se pudo guardar el correo. Intentá nuevamente.');
+      setProfileEmailStatus(email ? 'Correo guardado en el directorio eQSL.' : 'Correo retirado del directorio eQSL.');
+      window.dispatchEvent(new Event('user-profile-updated')); onUpdate();
+    } catch (error) { setProfileEmailStatus(error instanceof Error ? error.message : 'No se pudo guardar el correo.'); }
+    finally { setProfileEmailBusy(false); }
+  };
+
   const handleSaveGridLocator = async () => {
     const normalizedGrid = gridLocator.trim().toUpperCase();
     if (normalizedGrid && !isValidMaidenheadLocator(normalizedGrid)) {
@@ -1316,6 +1343,15 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             </button>
             {gridSearchError && <p role="status" className="text-xs text-amber-300">{gridSearchError}</p>}
             {gridLocator.trim() && isValidMaidenheadLocator(gridLocator) && <p className="rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm font-bold text-emerald-200">Grid Locator calculado: {gridLocator.toUpperCase()}</p>}
+             {profileEmailEnabled && (
+               <div className="mt-4 space-y-2 border-t border-cyan-500/20 pt-3">
+                 <label htmlFor="profile-eqsl-email" className="block text-xs font-bold uppercase tracking-wider text-cyan-200">MAIL / CORREO ELECTRÓNICO</label>
+                 <input id="profile-eqsl-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={profileEmail} onChange={(event) => setProfileEmail(event.target.value)} placeholder="tu-correo@ejemplo.com" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+                 <p className="text-[11px] leading-relaxed text-slate-400">Opcional. Permitirá que otros radioaficionados de LogBook encuentren tu correo al preparar una eQSL. Solo se comparte dentro del directorio de identidades de radioaficionados.</p>
+                 <button type="button" onClick={() => void handleSaveProfileEmail()} disabled={profileEmailBusy} className="flex min-h-[42px] w-full items-center justify-center rounded-lg bg-cyan-700 px-3 py-2 text-xs font-black text-white hover:bg-cyan-600 disabled:opacity-50">{profileEmailBusy ? 'GUARDANDO…' : 'GUARDAR CORREO ELECTRÓNICO'}</button>
+                 {profileEmailStatus && <p role="status" className="text-xs text-emerald-300">{profileEmailStatus}</p>}
+               </div>
+             )}
           </section>
 
           <div className="pt-2 border-t border-slate-800">
