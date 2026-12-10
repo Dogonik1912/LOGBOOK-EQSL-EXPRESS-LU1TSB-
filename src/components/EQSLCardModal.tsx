@@ -787,7 +787,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     const recipientCallsign = String(qso.callsign || '').trim().toUpperCase();
     const qsoIsHam = !/11\s*metros?|11\s*m\b|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) &&
       !(Number(String(qso.frequency || '').replace(',', '.')) >= 26.965 && Number(String(qso.frequency || '').replace(',', '.')) <= 27.999);
-    if (!targetEmail && qsoIsHam && supabase && senderIdentityToken && senderCallsign && recipientCallsign) {
+    if (!targetEmail && supabase && senderIdentityToken && senderCallsign && recipientCallsign) {
       try {
         const { data } = await supabase.rpc('lookup_community_eqsl_email', {
           p_callsign: senderCallsign, p_token: senderIdentityToken, p_target_callsign: recipientCallsign,
@@ -825,7 +825,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       const body = encodeURIComponent(
         `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${qsoDetails}\n${getShareInvitation()[1]} ${receivedCardLink}`
       );
-      if (qsoIsHam && supabase && senderIdentityToken) {
+      if (supabase && senderIdentityToken) {
         try { await supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }); } catch { /* El borrador de correo sigue disponible si el directorio no responde. */ }
       }
       requestChatInvitation('send');
@@ -849,7 +849,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${getShareInvitation()[1]} ${receivedCardLink}`
     );
     const mailto = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
-    if (qsoIsHam && supabase && senderIdentityToken) {
+    if (supabase && senderIdentityToken) {
       try { await supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }); } catch { /* El borrador de correo sigue disponible si el directorio no responde. */ }
     }
     requestChatInvitation('send');
