@@ -357,7 +357,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       if (supabase && verifiedOnThisDevice && activeProfileCallsign) {
         void supabase.rpc('lookup_community_eqsl_email', { p_callsign: activeProfileCallsign, p_token: identityToken, p_target_callsign: activeProfileCallsign }).then(({ data, error }) => {
           if (!error && data?.ok) { setProfileEmailEnabled(true); setProfileEmail(String(data.email || '').trim()); }
-        }).catch(() => {});
+        }, () => {});
       }
       setQraOperator('');
       setQraOperatorSaved(false);
