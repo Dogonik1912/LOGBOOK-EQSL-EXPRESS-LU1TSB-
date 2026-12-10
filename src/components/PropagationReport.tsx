@@ -597,7 +597,7 @@ export const PropagationReport: React.FC = () => {
     ].join('\\n');
     setShowShareOptions(false);
     setShowPropagationEmail(false);
-    window.location.assign('mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent(labels.title + ' · Para ' + callsign) + '&body=' + encodeURIComponent(shareText));
+    window.location.assign('mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent('LogBook eQSL EXPRESS · Propagación DX · Para ' + callsign) + '&body=' + encodeURIComponent(shareText));
   };
 
   useEffect(() => {
