@@ -357,29 +357,33 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       setGridLocator((localStorage.getItem('user_grid_locator') || '').trim().toUpperCase());
       setProfileEmail(''); setProfileEmailEnabled(false); setProfileEmailStatus(''); setProfileEmailSaved(false); setProfileEmailCallsign('');
       const requestedProfileCallsign = (localStorage.getItem('community_chat_active_callsign') || verifiedCallsign).trim().toUpperCase();
-      if (supabase && verifiedOnThisDevice && requestedProfileCallsign) {
-        void supabase.rpc('community_account_identities', { p_token: identityToken }).then(async ({ data: identities, error: identityError }) => {
-          if (identityError || !Array.isArray(identities)) return;
-          const selectedIdentity = identities.find((item: any) => String(item?.callsign || '').trim().toUpperCase() === requestedProfileCallsign)
-            || identities.find((item: any) => String(item?.callsign || '').trim().toUpperCase() === verifiedCallsign)
-            || identities.find((item: any) => item?.is_primary === true);
-          const selectedCallsign = String(selectedIdentity?.callsign || '').trim().toUpperCase();
-          const selectedType = String(selectedIdentity?.identity_type || '');
-          if (!selectedCallsign || !['ham', '11m'].includes(selectedType)) return;
-          setProfileEmailCallsign(selectedCallsign);
-          setProfileEmailEnabled(true);
-          const { data: emailData, error: emailError } = await supabase.rpc('lookup_community_eqsl_email', {
-            p_callsign: selectedCallsign, p_token: identityToken, p_target_callsign: selectedCallsign,
-          });
-          if (!emailError && emailData?.ok) {
-            const savedEmail = String(emailData.email || '').trim();
-            setProfileEmail(savedEmail);
-            setProfileEmailSaved(Boolean(savedEmail));
-            setProfileEmailStatus(savedEmail ? 'Guardado correctamente.' : '');
-          } else {
-            setProfileEmailStatus('No se pudo consultar el correo guardado. Podés intentar guardar uno nuevo.');
-          }
-        }).catch(() => {});
+      const emailClient = supabase;
+      if (emailClient && verifiedOnThisDevice && requestedProfileCallsign) {
+        void (async () => {
+          try {
+            const { data: identities, error: identityError } = await emailClient.rpc('community_account_identities', { p_token: identityToken });
+            if (identityError || !Array.isArray(identities)) return;
+            const selectedIdentity = identities.find((item: any) => String(item?.callsign || '').trim().toUpperCase() === requestedProfileCallsign)
+              || identities.find((item: any) => String(item?.callsign || '').trim().toUpperCase() === verifiedCallsign)
+              || identities.find((item: any) => item?.is_primary === true);
+            const selectedCallsign = String(selectedIdentity?.callsign || '').trim().toUpperCase();
+            const selectedType = String(selectedIdentity?.identity_type || '');
+            if (!selectedCallsign || !['ham', '11m'].includes(selectedType)) return;
+            setProfileEmailCallsign(selectedCallsign);
+            setProfileEmailEnabled(true);
+            const { data: emailData, error: emailError } = await emailClient.rpc('lookup_community_eqsl_email', {
+              p_callsign: selectedCallsign, p_token: identityToken, p_target_callsign: selectedCallsign,
+            });
+            if (!emailError && emailData?.ok) {
+              const savedEmail = String(emailData.email || '').trim();
+              setProfileEmail(savedEmail);
+              setProfileEmailSaved(Boolean(savedEmail));
+              setProfileEmailStatus(savedEmail ? 'Guardado correctamente.' : '');
+            } else {
+              setProfileEmailStatus('No se pudo consultar el correo guardado. Podés intentar guardar uno nuevo.');
+            }
+          } catch { /* Mantener Ajustes utilizables si el directorio no responde. */ }
+        })();
       }
       setQraOperator('');
       setQraOperatorSaved(false);
