@@ -932,13 +932,6 @@ export const LiveLog: React.FC<LiveLogProps> = ({
                <button type="button" onClick={() => chooseDeliveryMethod('eqsl_post')} className="rounded-lg bg-amber-500 px-2 py-3 text-sm font-extrabold text-slate-950 hover:bg-amber-400">eQSL POST</button>
               <button type="button" onClick={() => setShowMailFields(true)} className="rounded-lg bg-indigo-700 px-2 py-3 text-sm font-bold text-white hover:bg-indigo-600">MAIL</button>
             </div>
-            {activeLog === 'ham' && <button
-              type="button"
-              onClick={() => { setTqslGuideStep(0); setShowTqslGuide(true); }}
-              className="mt-3 w-full rounded-lg border border-cyan-400/50 bg-cyan-950/60 px-3 py-3 text-center text-xs font-extrabold leading-5 text-cyan-200 hover:bg-cyan-900"
-            >
-              CERTIFICADO PERSONAL LoTW / TQSL · SOLICITAR CON ARRL
-            </button>}
             {showMailFields && <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
               <label className="mb-1 block text-xs font-semibold text-slate-300">Correo del corresponsal</label>
               <input type="email" value={deliveryEmail} onChange={(e) => setDeliveryEmail(e.target.value)} placeholder="correo@ejemplo.com" className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white" />
