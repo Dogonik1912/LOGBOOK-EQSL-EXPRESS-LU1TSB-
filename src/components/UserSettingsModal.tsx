@@ -61,6 +61,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
   const [qraOperator, setQraOperator] = useState('');
   const [qraOperatorSaved, setQraOperatorSaved] = useState(false);
+  const [qraOperatorStatus, setQraOperatorStatus] = useState('');
   const [qraOperatorBusy, setQraOperatorBusy] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const [isVerifiedCallsign, setIsVerifiedCallsign] = useState(false);
@@ -362,12 +363,15 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       }
       setQraOperator('');
       setQraOperatorSaved(false);
+      setQraOperatorStatus('');
       if (supabase && verifiedOnThisDevice) {
         void supabase.rpc('community_profile_qra_status', { p_callsigns: [verifiedCallsign] }).then(({ data, error }) => {
           if (!error && Array.isArray(data)) {
             const qraRow = data.find((row: any) => String(row.callsign || '').trim().toUpperCase() === verifiedCallsign);
-            setQraOperator(String(qraRow?.qra_operator || '').trim());
-            setQraOperatorSaved(Boolean(qraRow?.accepted));
+            const savedOperatorName = String(qraRow?.qra_operator || '').trim();
+            setQraOperator(savedOperatorName);
+            setQraOperatorSaved(Boolean(savedOperatorName));
+            setQraOperatorStatus('');
           }
         }, () => {});
       }
@@ -818,16 +822,20 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
       return;
     }
     setQraOperatorBusy(true);
+    setQraOperatorSaved(false);
+    setQraOperatorStatus('Guardando…');
     try {
       const { data, error } = await supabase.rpc('save_community_profile_qra_operator', {
         p_callsign: callsign, p_token: token, p_qra_operator: value,
       });
       if (error || !data?.ok) {
-        window.alert('No se pudo guardar el nombre de operador. Verificá tu conexión e intentá nuevamente.');
+        setQraOperatorSaved(false);
+        setQraOperatorStatus('No se pudo guardar. Verificá tu conexión e intentá nuevamente.');
         return;
       }
       setQraOperator(String(data.qra_operator || ''));
-      setQraOperatorSaved(Boolean(data.accepted));
+      setQraOperatorSaved(true);
+      setQraOperatorStatus('Guardado correctamente.');
       window.dispatchEvent(new Event('user-profile-updated'));
       window.dispatchEvent(new CustomEvent('community-profile-name-updated', { detail: { callsign, name: String(data.qra_operator || '') } }));
     } finally {
@@ -1076,8 +1084,9 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             <section className="rounded-xl border border-emerald-500/35 bg-slate-950/70 p-3.5 space-y-2" aria-labelledby="operator-name-title">
               <h3 id="operator-name-title" className="text-xs font-bold uppercase tracking-wider text-emerald-300">NOMBRE/OPERADOR</h3>
               <label htmlFor="operator-name" className="block text-xs text-slate-300">Este nombre aparecerá debajo de tu SD o indicativo en Usuarios en sala y en tu perfil público. Es opcional y podés modificarlo cuando quieras.</label>
-              <input id="operator-name" type="text" maxLength={80} value={qraOperator} onChange={(event) => setQraOperator(event.target.value)} placeholder="Nombre y apellido" autoComplete="name" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
-              <button type="button" onClick={() => void handleAcceptQraOperator()} disabled={qraOperatorBusy} className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">{qraOperatorBusy ? 'Guardando…' : 'GUARDAR NOMBRE/OPERADOR'}</button>
+              <input id="operator-name" type="text" maxLength={80} value={qraOperator} onChange={(event) => { setQraOperator(event.target.value); setQraOperatorSaved(false); setQraOperatorStatus(''); }} placeholder="Nombre y apellido" autoComplete="name" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+              <button type="button" onClick={() => void handleAcceptQraOperator()} disabled={qraOperatorBusy} className={`flex min-h-[42px] w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-bold text-white transition-colors disabled:opacity-50 ${qraOperatorBusy ? 'bg-amber-700' : qraOperatorSaved ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-emerald-800 hover:bg-emerald-700'}`}>{qraOperatorBusy ? 'GUARDANDO…' : qraOperatorSaved ? 'NOMBRE GUARDADO' : 'GUARDAR NOMBRE/OPERADOR'}</button>
+              {qraOperatorStatus && <p role="status" className={`text-xs ${qraOperatorSaved ? 'text-emerald-300' : qraOperatorBusy ? 'text-amber-300' : 'text-rose-300'}`}>{qraOperatorStatus}</p>}
             </section>
           )}
 
