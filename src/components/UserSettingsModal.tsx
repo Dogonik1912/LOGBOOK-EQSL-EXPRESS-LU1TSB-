@@ -944,7 +944,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     try {
       const { data, error } = await supabase.rpc('save_community_eqsl_email', { p_callsign: activeCallsign, p_token: token, p_email: email || null });
       if (error || !data?.ok) throw new Error(data?.reason === 'ham_identity_required' ? 'Esta función está disponible únicamente con identidad de radioaficionado.' : 'No se pudo guardar el correo. Intentá nuevamente.');
-      setProfileEmailStatus(email ? 'Correo guardado en el directorio eQSL.' : 'Correo retirado del directorio eQSL.');
+      setProfileEmailStatus(email ? 'Guardado correctamente.' : 'Correo retirado correctamente.');
       window.dispatchEvent(new Event('user-profile-updated')); onUpdate();
     } catch (error) { setProfileEmailStatus(error instanceof Error ? error.message : 'No se pudo guardar el correo.'); }
     finally { setProfileEmailBusy(false); }
@@ -1082,9 +1082,9 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
             <section className="rounded-xl border border-cyan-400/40 bg-cyan-950/20 p-3.5 space-y-2" aria-labelledby="profile-eqsl-email-title">
               <h3 id="profile-eqsl-email-title" className="text-xs font-black uppercase tracking-wider text-cyan-200">MAIL / CORREO ELECTRÓNICO</h3>
               <input id="profile-eqsl-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={profileEmail} onChange={(event) => { setProfileEmail(event.target.value); setProfileEmailStatus(''); }} placeholder="tu-correo@ejemplo.com" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
-              <p className="text-[11px] leading-relaxed text-slate-400">Opcional. Permitirá que otros operadores de tu misma categoría de identidad en LogBook encuentren tu correo al preparar una eQSL.</p>
-              <button type="button" onClick={() => void handleSaveProfileEmail()} disabled={profileEmailBusy} className={`flex min-h-[42px] w-full items-center justify-center rounded-lg px-3 py-2 text-xs font-black text-white transition-colors disabled:opacity-50 ${profileEmailBusy ? 'bg-amber-700' : profileEmailStatus.startsWith('Correo guardado en el directorio') || profileEmailStatus.startsWith('Correo retirado del directorio') ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-cyan-700 hover:bg-cyan-600'}`}>{profileEmailBusy ? 'GUARDANDO…' : profileEmailStatus.startsWith('Correo guardado en el directorio') ? '✓ CORREO GUARDADO' : profileEmailStatus.startsWith('Correo retirado del directorio') ? '✓ CORREO RETIRADO' : 'GUARDAR CORREO ELECTRÓNICO'}</button>
-              {profileEmailStatus && <p role="status" className={`text-xs ${profileEmailStatus.startsWith('Correo guardado en el directorio') || profileEmailStatus.startsWith('Correo retirado del directorio') ? 'text-emerald-300' : profileEmailStatus === 'Guardando…' ? 'text-amber-300' : 'text-rose-300'}`}>{profileEmailStatus}</p>}
+              <p className="text-[11px] leading-relaxed text-slate-400">Opcional. Permitirá que otros operadores de tu misma categoría de identidad en LogBook encuentren tu correo al preparar una eQSL. La dirección queda visible y podés reescribirla y guardarla nuevamente cuando quieras.</p>
+              <button type="button" onClick={() => void handleSaveProfileEmail()} disabled={profileEmailBusy} className={`flex min-h-[42px] w-full items-center justify-center rounded-lg px-3 py-2 text-xs font-black text-white transition-colors disabled:opacity-50 ${profileEmailBusy ? 'bg-amber-700' : profileEmailStatus === 'Guardado correctamente.' || profileEmailStatus === 'Correo retirado correctamente.' ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-cyan-700 hover:bg-cyan-600'}`}>{profileEmailBusy ? 'GUARDANDO…' : profileEmailStatus === 'Guardado correctamente.' ? 'CORREO GUARDADO' : profileEmailStatus === 'Correo retirado correctamente.' ? 'CORREO RETIRADO' : 'GUARDAR CORREO ELECTRÓNICO'}</button>
+              {profileEmailStatus && <p role="status" className={`text-xs ${profileEmailStatus === 'Guardado correctamente.' || profileEmailStatus === 'Correo retirado correctamente.' ? 'text-emerald-300' : profileEmailStatus === 'Guardando…' ? 'text-amber-300' : 'text-rose-300'}`}>{profileEmailStatus}</p>}
             </section>
           )}
 
