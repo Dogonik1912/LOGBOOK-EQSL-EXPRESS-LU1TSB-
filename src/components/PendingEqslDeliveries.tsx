@@ -5,7 +5,8 @@ import { deliverEqslJob, EQSL_QUEUE_EVENT, listEqslDeliveryJobs, retryPendingEqs
 export const PendingEqslDeliveries: React.FC = () => {
   const [jobs, setJobs] = useState<EqslDeliveryJob[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedSignature, setDismissedSignature] = useState(() => localStorage.getItem('logbook_eqsl_pending_notice_dismissed') || '');
+  const jobsSignature = jobs.map(job => job.id).sort().join('|');
   const refresh = useCallback(() => { void listEqslDeliveryJobs().then(setJobs).catch(error => console.warn('Cola eQSL:', error)); }, []);
 
   useEffect(() => {
@@ -23,10 +24,10 @@ export const PendingEqslDeliveries: React.FC = () => {
     try { await deliverEqslJob(job.id, true); } finally { setBusy(null); refresh(); }
   };
 
-  if (!jobs.length || dismissed) return null;
+  if (!jobs.length || dismissedSignature === jobsSignature) return null;
   const attention = jobs.filter(job => job.status === 'needs_confirmation');
   return <section role="status" aria-live="polite" className="mx-3 mb-3 rounded-xl border border-amber-400/50 bg-amber-50 p-3 text-slate-900 shadow-sm">
-    <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2 font-bold text-sm"><AlertTriangle className="h-5 w-5 text-amber-600" /> {jobs.length} eQSL pendiente(s) de entrega</div><button type="button" onClick={() => setDismissed(true)} aria-label="Cerrar aviso de eQSL pendientes" title="Cerrar aviso" className="shrink-0 rounded-full p-1 text-slate-600 hover:bg-amber-100"><X className="h-5 w-5" /></button></div>
+    <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2 font-bold text-sm"><AlertTriangle className="h-5 w-5 text-amber-600" /> {jobs.length} eQSL pendiente(s) de entrega</div><button type="button" onClick={() => { localStorage.setItem('logbook_eqsl_pending_notice_dismissed', jobsSignature); setDismissedSignature(jobsSignature); }} aria-label="Cerrar aviso de eQSL pendientes" title="Cerrar aviso" className="shrink-0 rounded-full p-1 text-slate-600 hover:bg-amber-100"><X className="h-5 w-5" /></button></div>
     <p className="mt-1 text-xs text-slate-700">{attention.length ? 'Algunos envíos automáticos fallaron. Autorizá manualmente cada reintento.' : 'Se conservaron en este dispositivo y se enviarán automáticamente cuando vuelva la conexión.'}</p>
     {!navigator.onLine && <p className="mt-2 flex items-center gap-1 text-xs text-slate-600"><WifiOff className="h-3.5 w-3.5" /> Sin conexión: tus eQSL siguen guardadas.</p>}
     <ul className="mt-2 space-y-2">{jobs.map(job => <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 p-2 text-xs">
