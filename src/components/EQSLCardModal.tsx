@@ -785,8 +785,6 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     const senderIdentityToken = localStorage.getItem('community_chat_identity_token') || '';
     const senderCallsign = String(myCallsign || '').trim().toUpperCase();
     const recipientCallsign = String(qso.callsign || '').trim().toUpperCase();
-    const qsoIsHam = !/11\s*metros?|11\s*m\b|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) &&
-      !(Number(String(qso.frequency || '').replace(',', '.')) >= 26.965 && Number(String(qso.frequency || '').replace(',', '.')) <= 27.999);
     if (!targetEmail && supabase && senderIdentityToken && senderCallsign && recipientCallsign) {
       try {
         const { data } = await supabase.rpc('lookup_community_eqsl_email', {
