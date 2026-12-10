@@ -264,10 +264,10 @@ function MainApp() {
     if (!supabase || !token || !qsos.length) return;
     const records = qsos.filter((qso) =>
       qso.qslSent === true &&
-      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(qso.email || '').trim()) &&
-      /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\\/[A-Z0-9]{1,5})?$/i.test(String(qso.callsign || '').trim()) &&
-      /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\\/[A-Z0-9]{1,5})?$/i.test(String(qso.stationCallsign || '').trim()) &&
-      !/11\\s*metros?|11\\s*m\\b|27\\s*mhz|banda ciudadana|\\bcb\\b/i.test(String(qso.band || '')) &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(qso.email || '').trim()) &&
+      /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\/[A-Z0-9]{1,5})?$/i.test(String(qso.callsign || '').trim()) &&
+      /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\/[A-Z0-9]{1,5})?$/i.test(String(qso.stationCallsign || '').trim()) &&
+      !/11\s*metros?|11\s*m\b|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) &&
       !(Number(String(qso.frequency || '').replace(',', '.')) >= 26.965 && Number(String(qso.frequency || '').replace(',', '.')) <= 27.999)
     ).map((qso) => ({ callsign: qso.callsign, stationCallsign: qso.stationCallsign, email: qso.email, qslSent: true }));
     const signature = records.map((item) => [item.stationCallsign,item.callsign,item.email].join('|')).sort().join('~');
