@@ -826,7 +826,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
         `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${qsoDetails}\n${getShareInvitation()[1]} ${receivedCardLink}`
       );
       if (qsoIsHam && supabase && senderIdentityToken) {
-        void supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }).catch(() => {});
+        try { await supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }); } catch { /* El borrador de correo sigue disponible si el directorio no responde. */ }
       }
       requestChatInvitation('send');
       window.location.href = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
