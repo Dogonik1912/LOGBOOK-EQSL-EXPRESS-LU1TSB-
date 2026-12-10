@@ -1454,7 +1454,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
               )}
             </select>
             <label className="mt-2 block text-xs font-semibold text-slate-400">
-              Banda
+              <span data-no-translate>{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage()) ? 'Band' : 'Banda'}</span>
               <select
                 required
                 aria-label="Banda"
