@@ -63,10 +63,28 @@ export const LiveLog: React.FC<LiveLogProps> = ({
   const [deliveryPickerQso, setDeliveryPickerQso] = useState<QSO | null>(null);
   const [exportPickerQso, setExportPickerQso] = useState<QSO | null>(null);
   const [deliveryEmail, setDeliveryEmail] = useState('');
+  const [qrzClipboardStatus, setQrzClipboardStatus] = useState('');
   const [showMailFields, setShowMailFields] = useState(false);
   const [showTqslGuide, setShowTqslGuide] = useState(false);
   const [tqslGuideStep, setTqslGuideStep] = useState(0);
   const openDeliveryPicker = (qso: QSO) => { setDeliveryPickerQso(qso); setDeliveryEmail(qso.email || ''); setShowMailFields(false); };
+  const pasteQrzEmail = async () => {
+    setQrzClipboardStatus('');
+    try {
+      if (!navigator.clipboard?.readText) throw new Error('clipboard-unavailable');
+      const copiedText = (await navigator.clipboard.readText()).trim();
+      const emailMatch = copiedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+      if (!emailMatch) {
+        setQrzClipboardStatus('No se encontró una dirección de correo en el portapapeles. Copiá el email desde QRZ y volvé a pulsar aquí.');
+        return;
+      }
+      setDeliveryEmail(emailMatch[0]);
+      setQrzClipboardStatus('Correo pegado. Verificá la dirección antes de continuar.');
+    } catch {
+      setQrzClipboardStatus('El navegador no permitió leer el portapapeles. Copiá el correo en QRZ y pegalo en el campo de arriba.');
+    }
+  };
+
   const chooseDeliveryMethod = (method: 'email' | 'whatsapp' | 'telegram' | 'tiktok' | 'eqsl_post') => {
     if (!deliveryPickerQso) return;
     if (method === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail.trim())) return;
@@ -925,6 +943,8 @@ export const LiveLog: React.FC<LiveLogProps> = ({
               <label className="mb-1 block text-xs font-semibold text-slate-300">Correo del corresponsal</label>
               <input type="email" value={deliveryEmail} onChange={(e) => setDeliveryEmail(e.target.value)} placeholder="correo@ejemplo.com" className="w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white" />
               {activeLog === 'ham' && deliveryPickerQso.callsign && <a href={`https://www.qrz.com/db/${encodeURIComponent(deliveryPickerQso.callsign.trim().toUpperCase())}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200"><ExternalLink className="h-3.5 w-3.5" /> Abrir perfil en QRZ</a>}
+              <button type="button" onClick={pasteQrzEmail} className="mt-2 w-full rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-900/60">PEGAR EMAIL COPIADO DE QRZ</button>
+              {qrzClipboardStatus && <p role="status" className="mt-2 text-[11px] leading-4 text-slate-300">{qrzClipboardStatus}</p>}
               <button type="button" onClick={() => chooseDeliveryMethod('email')} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryEmail.trim())} className="mt-3 w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">SELECCIONAR MAIL</button>
             </div>}
           </div>
