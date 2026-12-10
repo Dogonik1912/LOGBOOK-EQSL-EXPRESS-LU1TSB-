@@ -142,6 +142,9 @@ export const PropagationReport: React.FC = () => {
   const [uiLanguage, setUiLanguage] = useState<AppLanguage>(() => getInitialAppLanguage());
   const [open, setOpen] = useState(false);
   const [showShareOptions, setShowShareOptions] = useState(false);
+  const [showPropagationEmail, setShowPropagationEmail] = useState(false);
+  const [propagationRecipientCallsign, setPropagationRecipientCallsign] = useState('');
+  const [propagationRecipientEmail, setPropagationRecipientEmail] = useState('');
   const [shareLanguage, setShareLanguage] = useState<string>('auto');
   const chooseShareLanguage = (value: string) => setShareLanguage(value);
   const guestInvitation = guestInvitationCopy[uiLanguage] || guestInvitationCopy.en;
@@ -566,8 +569,37 @@ export const PropagationReport: React.FC = () => {
       window.location.assign('https://t.me/share/url?url=' + encodeURIComponent(shareUrl) + '&text=' + encodeURIComponent(shareText.replace('\n' + shareUrl, '')));
       return;
     }
-    window.location.assign('mailto:?subject=' + encodeURIComponent(labels.title) + '&body=' + encodedText);
-  };;
+    // El correo se prepara desde el formulario de destinatario para incluir el indicativo elegido.
+    return;
+  };
+
+  const openPropagationRecipientQrz = () => {
+    const callsign = propagationRecipientCallsign.trim().toUpperCase();
+    if (!callsign) return;
+    window.open('https://www.qrz.com/db/' + encodeURIComponent(callsign), '_blank', 'noopener,noreferrer');
+  };
+
+  const sendPropagationEmail = () => {
+    const callsign = propagationRecipientCallsign.trim().toUpperCase();
+    const email = propagationRecipientEmail.trim();
+    if (!callsign || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return;
+    const recipientLanguage: AppLanguage = shareLanguage === 'auto' ? (uiLanguage || getInitialAppLanguage()) : shareLanguage as AppLanguage;
+    const labels = (copy[recipientLanguage] || copy.en);
+    const shareUrl = window.location.origin + '/?shared=propagation&lang=' + encodeURIComponent(recipientLanguage);
+    const shareText = [
+      labels.title,
+      labels.station + ': ' + (stationIdentity.selectedCallsign || '—'),
+      labels.mode + ': ' + (stationIdentity.selectedType === '11m' ? '11 m' : 'Amateur radio'),
+      labels.grid + ': ' + (stationIdentity.grid || '—'),
+      labels.solar + ': ' + (sfi === null ? '—' : Math.round(sfi)),
+      labels.kp + ': ' + (kp === null ? '—' : kp.toFixed(1)),
+      labels.reports + ': ' + dxReports.length,
+      shareUrl,
+    ].join('\\n');
+    setShowShareOptions(false);
+    setShowPropagationEmail(false);
+    window.location.assign('mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent(labels.title + ' · Para ' + callsign) + '&body=' + encodeURIComponent(shareText));
+  };
 
   useEffect(() => {
     if (open && stationIdentity.selectedType === 'ham' && stationIdentity.selectedCallsign) void refreshDx();
@@ -977,8 +1009,19 @@ export const PropagationReport: React.FC = () => {
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => sharePropagation('whatsapp')} className="rounded-lg bg-green-600 px-4 py-3 text-sm font-bold text-white hover:bg-green-500">WhatsApp</button>
                 <button type="button" onClick={() => sharePropagation('telegram')} className="rounded-lg bg-sky-600 px-4 py-3 text-sm font-bold text-white hover:bg-sky-500">Telegram</button>
-                <button type="button" onClick={() => sharePropagation('email')} className="rounded-lg bg-slate-700 px-4 py-3 text-sm font-bold text-white hover:bg-slate-600">Correo electrónico</button>
+                <button type="button" onClick={() => { setShowPropagationEmail(value => !value); setPropagationRecipientCallsign(''); setPropagationRecipientEmail(''); }} className="rounded-lg bg-slate-700 px-4 py-3 text-sm font-bold text-white hover:bg-slate-600">Correo electrónico</button>
               </div>
+              {showPropagationEmail && <div className="space-y-3 rounded-lg border border-cyan-300/20 bg-slate-900 p-3">
+                <label className="block text-xs font-bold text-slate-200">¿A qué señal distintiva desea enviar la propagación?
+                  <input type="text" value={propagationRecipientCallsign} onChange={event => setPropagationRecipientCallsign(event.target.value.toUpperCase().replace(/[^A-Z0-9/]/g, ''))} placeholder="Ej.: LU1ABC" autoCapitalize="characters" className="mt-1 min-h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm font-mono text-white" />
+                </label>
+                <button type="button" onClick={openPropagationRecipientQrz} disabled={!propagationRecipientCallsign.trim()} className="w-full rounded-lg border border-cyan-400/50 bg-cyan-950/50 px-3 py-2.5 text-sm font-bold text-cyan-100 disabled:opacity-40">Abrir perfil de esa señal en QRZ.com</button>
+                <p className="text-[11px] leading-relaxed text-slate-400">En QRZ.com, copiá el correo que esté publicado y pegalo aquí. Si el titular lo mantiene privado, QRZ no lo mostrará.</p>
+                <label className="block text-xs font-bold text-slate-200">Correo electrónico del destinatario
+                  <input type="email" value={propagationRecipientEmail} onChange={event => setPropagationRecipientEmail(event.target.value)} placeholder="correo@ejemplo.com" className="mt-1 min-h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm text-white" />
+                </label>
+                <button type="button" onClick={sendPropagationEmail} disabled={!propagationRecipientCallsign.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(propagationRecipientEmail.trim())} className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-40">Continuar al correo electrónico</button>
+              </div>}
             </div>}
           </div>
           <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex max-w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-bold text-slate-100 transition hover:bg-white/10 disabled:opacity-60">
