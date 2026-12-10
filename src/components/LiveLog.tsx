@@ -73,7 +73,7 @@ export const LiveLog: React.FC<LiveLogProps> = ({
     try {
       if (!navigator.clipboard?.readText) throw new Error('clipboard-unavailable');
       const copiedText = (await navigator.clipboard.readText()).trim();
-      const emailMatch = copiedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+      const emailMatch = copiedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
       if (!emailMatch) {
         setQrzClipboardStatus('No se encontró una dirección de correo en el portapapeles. Copiá el email desde QRZ y volvé a pulsar aquí.');
         return;
