@@ -15,6 +15,7 @@ import { Send, Waves, ExternalLink, RadioTower, Users, X } from 'lucide-react';
 import { persistProfileContacts } from './services/profileContacts';
 import { startAutomaticUiTranslation } from './services/appLanguage';
 import { getUserCallsign } from './services/qrzService';
+import { supabase } from './services/supabaseClient';
 import { getUtcNow } from './services/utcClock';
 import { InitialSdValidation } from './components/InitialSdValidation';
 import { UserPublicProfile, openUserProfile } from './components/UserPublicProfile';
@@ -254,6 +255,36 @@ function MainApp() {
     }
     return [];
   });
+
+  // Recupera correos de eQSL anteriores únicamente desde QSO que ya constan
+  // como enviados y que conservan email + indicativo propio explícito.
+  const historicalEmailBackfillSignature = useRef('');
+  useEffect(() => {
+    const token = localStorage.getItem('community_chat_identity_token') || '';
+    if (!supabase || !token || !qsos.length) return;
+    const records = qsos.filter((qso) =>
+      qso.qslSent === true &&
+      /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(qso.email || '').trim()) &&
+      /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\\/[A-Z0-9]{1,5})?$/i.test(String(qso.callsign || '').trim()) &&
+      /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:\\/[A-Z0-9]{1,5})?$/i.test(String(qso.stationCallsign || '').trim()) &&
+      !/11\\s*metros?|11\\s*m\\b|27\\s*mhz|banda ciudadana|\\bcb\\b/i.test(String(qso.band || '')) &&
+      !(Number(String(qso.frequency || '').replace(',', '.')) >= 26.965 && Number(String(qso.frequency || '').replace(',', '.')) <= 27.999)
+    ).map((qso) => ({ callsign: qso.callsign, stationCallsign: qso.stationCallsign, email: qso.email, qslSent: true }));
+    const signature = records.map((item) => [item.stationCallsign,item.callsign,item.email].join('|')).sort().join('~');
+    if (!records.length || signature === historicalEmailBackfillSignature.current) return;
+    historicalEmailBackfillSignature.current = signature;
+    void (async () => {
+      for (let index = 0; index < records.length; index += 500) {
+        const { error } = await supabase.rpc('backfill_community_eqsl_emails', {
+          p_token: token, p_records: records.slice(index, index + 500),
+        });
+        if (error) {
+          historicalEmailBackfillSignature.current = '';
+          break;
+        }
+      }
+    })();
+  }, [qsos]);
 
   // Publicar en Live Spot todos los QSO reales del Libro de Guardia,
   // incluidos los ya guardados, importados, satelitales y de LB COMUNICACIÓN.
