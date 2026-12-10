@@ -1212,10 +1212,10 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       <div className="mt-2 mb-2 flex items-center justify-between gap-2">
         <div className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-emerald-500/40 bg-slate-950 px-2 py-1.5 text-[11px] font-bold text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"/> UTC SINCRONIZADA</div>
          <label className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-300">
-           <span>Horario</span>
+           <span data-no-translate>{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? 'Time' : 'Horario'}</span>
            <select aria-label="Tipo de horario del Libro de Guardia" value={timeMode} onChange={(event) => handleTimeModeChange(event.target.value as 'UTC' | 'LOCAL')} className="cursor-pointer border-0 bg-transparent text-xs font-bold text-white outline-none">
-             <option value="UTC" className="bg-slate-900">UTC</option>
-             <option value="LOCAL" className="bg-slate-900">Hora local</option>
+             <option value="UTC" className="bg-slate-900"><span>UTC</span>{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? ' time' : ''}</option>
+             <option value="LOCAL" className="bg-slate-900">{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? 'Local time' : 'Hora local'}</option>
            </select>
          </label>
         <button
