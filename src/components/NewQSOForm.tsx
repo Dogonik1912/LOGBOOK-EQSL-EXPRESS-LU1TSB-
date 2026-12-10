@@ -782,7 +782,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       CX: 'Uruguay', CE: 'Chile', CA: 'Chile', CB: 'Chile', OA: 'Perú', CP: 'Bolivia',
       ZP: 'Paraguay', HK: 'Colombia', YV: 'Venezuela', HC: 'Ecuador', TG: 'Guatemala',
       TI: 'Costa Rica', HP: 'Panamá', HR: 'Honduras', YS: 'El Salvador', YN: 'Nicaragua',
-      XE: 'México', W: 'Estados Unidos', K: 'Estados Unidos', N: 'Estados Unidos',
+      XE: 'México', W: 'Estados Unidos', K: 'Estados Unidos', KC: 'Estados Unidos', N: 'Estados Unidos',
       VE: 'Canadá', VA: 'Canadá', G: 'Reino Unido', M: 'Reino Unido', F: 'Francia',
       DL: 'Alemania', I: 'Italia', JA: 'Japón', VK: 'Australia', ZL: 'Nueva Zelanda'
     };
@@ -1208,7 +1208,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         </button>
       </div>
       {isExpanded && <div className={"lb-qso-form-content " + (contestMode ? "p-2 sm:p-3 pt-0" : "p-5 sm:p-6 pt-0")}>
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mt-2 mb-2 flex items-center justify-between gap-2">
         <div className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-emerald-500/40 bg-slate-950 px-2 py-1.5 text-[11px] font-bold text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"/> UTC SINCRONIZADA</div>
          <label className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-300">
            <span>Horario</span>
