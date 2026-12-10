@@ -1214,7 +1214,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
          <label className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[11px] font-semibold text-slate-300">
            <span data-no-translate>{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? 'Time' : 'Horario'}</span>
            <select aria-label="Tipo de horario del Libro de Guardia" value={timeMode} onChange={(event) => handleTimeModeChange(event.target.value as 'UTC' | 'LOCAL')} className="cursor-pointer border-0 bg-transparent text-xs font-bold text-white outline-none">
-             <option value="UTC" className="bg-slate-900"><span>UTC</span>{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? ' time' : ''}</option>
+             <option value="UTC" className="bg-slate-900">{'UTC' + (['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? ' time' : '')}</option>
              <option value="LOCAL" className="bg-slate-900">{['en', 'en-us', 'en-gb', 'en-uk'].includes(getInitialAppLanguage().toLowerCase()) ? 'Local time' : 'Hora local'}</option>
            </select>
          </label>
