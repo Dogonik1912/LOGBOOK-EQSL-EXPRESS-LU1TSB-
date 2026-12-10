@@ -346,3 +346,13 @@
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0; }
 }
+
+
+/* Evita que el rebote horizontal del navegador convierta un deslizamiento
+   accidental en una navegación fuera de LogBook. El desplazamiento vertical
+   y los controles horizontales internos siguen funcionando. */
+html,
+body,
+#root {
+  overscroll-behavior-x: none;
+}
