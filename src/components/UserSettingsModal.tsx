@@ -947,13 +947,13 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
     const token = localStorage.getItem('community_chat_identity_token') || '';
     const activeCallsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
     const email = profileEmail.trim().toLowerCase();
-    if (!supabase || !token || !activeCallsign || !profileEmailEnabled) { setProfileEmailStatus('Seleccioná tu identidad de radioaficionado para guardar este correo.'); return; }
+    if (!supabase || !token || !activeCallsign || !profileEmailEnabled) { setProfileEmailStatus('Seleccioná tu identidad activa de radioaficionados o 11 metros para guardar este correo.'); return; }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setProfileEmailStatus('Ingresá una dirección de correo válida.'); return; }
     setProfileEmailSaved(false);
     setProfileEmailBusy(true); setProfileEmailStatus('Guardando…');
     try {
       const { data, error } = await supabase.rpc('save_community_eqsl_email', { p_callsign: activeCallsign, p_token: token, p_email: email || null });
-      if (error || !data?.ok) throw new Error(data?.reason === 'ham_identity_required' ? 'Esta función está disponible únicamente con identidad de radioaficionado.' : 'No se pudo guardar el correo. Intentá nuevamente.');
+      if (error || !data?.ok) throw new Error(data?.reason === 'supported_identity_required' ? 'Seleccioná una identidad de radioaficionados o 11 metros.' : 'No se pudo guardar el correo. Intentá nuevamente.');
       setProfileEmailSaved(Boolean(email));
       setProfileEmailStatus(email ? 'Guardado correctamente.' : 'Correo retirado correctamente.');
       window.dispatchEvent(new Event('user-profile-updated')); onUpdate();
