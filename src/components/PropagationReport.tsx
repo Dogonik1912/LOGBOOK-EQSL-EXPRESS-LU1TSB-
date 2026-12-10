@@ -698,6 +698,26 @@ export const PropagationReport: React.FC = () => {
       if(!document.querySelector('link[data-logbook-leaflet-css]')){const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';css.dataset.logbookLeafletCss='true';document.head.appendChild(css);}
       if(!mapInstanceRef.current){mapInstanceRef.current=L.map(mapElementRef.current,{worldCopyJump:true,scrollWheelZoom:true}).setView([15,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'}).addTo(mapInstanceRef.current);mapLayersRef.current=L.layerGroup().addTo(mapInstanceRef.current);}
       const map=mapInstanceRef.current,layers=mapLayersRef.current;layers.clearLayers();
+      map.off('popupopen');
+      map.on('popupopen', (event:any) => {
+        const button = event.popup?.getElement?.()?.querySelector('[data-map-share-station]') as HTMLButtonElement | null;
+        if (!button) return;
+        button.addEventListener('click', async () => {
+          const callsign = String(button.dataset.mapShareStation || '').trim().toUpperCase();
+          if (!callsign) return;
+          const shareUrl = window.location.origin + '/?shared=propagation';
+          const shareData = { title: 'LogBook eQSL EXPRESS', text: 'Conocé LogBook eQSL EXPRESS. Estación DX: ' + callsign + '.', url: shareUrl };
+          if (typeof navigator.share === 'function') {
+            try { await navigator.share(shareData); return; }
+            catch (error) { if ((error as Error)?.name === 'AbortError') return; }
+          }
+          try {
+            await navigator.clipboard.writeText(shareData.text + '\\n' + shareUrl);
+            window.alert('Enlace de LogBook copiado. Ya podés compartirlo con ' + callsign + '.');
+          } catch { window.prompt('Copiá el enlace para compartir LogBook:', shareUrl); }
+        }, { once: true });
+      });
+      const mapStationShareButton = (callsign:string) => '<br><button type="button" data-map-share-station="' + esc(callsign) + '" style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#059669;color:#fff;font-weight:700;border:0;cursor:pointer">Compartir LogBook eQSL EXPRESS</button>';
       const state=(r:typeof mapRegions[number])=>{const h=(new Date().getUTCHours()+Math.round(r.lon/15)+24)%24,day=h>=7&&h<19;if(kp!==null&&kp>=5)return{label:'Mala',color:'#ef4444'};if(sfi!==null&&sfi>=120&&day&&(kp===null||kp<4))return{label:'Buena',color:'#22c55e'};return{label:'Media',color:'#f59e0b'};};
       mapRegions.forEach(r=>{const st=state(r);L.circle([r.lat,r.lon],{radius:r.radius,color:st.color,weight:1.5,fillColor:st.color,fillOpacity:.19,opacity:.75}).bindTooltip(r.name+' · Propagación orientativa: '+st.label).addTo(layers);});
       if(showGreyLine){
@@ -724,8 +744,8 @@ export const PropagationReport: React.FC = () => {
            .bindTooltip('Contacto registrado · ' + esc(contact.callsign) + ' ↔ ' + esc(contact.station_callsign) + ' · ' + esc(contact.band) + ' · ' + esc(contact.mode))
            .bindPopup('<b>CONTACTO REGISTRADO</b><br>' + esc(contact.callsign) + ' ↔ ' + esc(contact.station_callsign) + '<br>Banda: ' + esc(contact.band) + '<br>Frecuencia: ' + esc(contact.frequency) + ' MHz<br>Modo: ' + esc(contact.mode) + '<br>Fecha UTC: ' + esc(contact.qso_date) + ' ' + esc(contact.qso_time) + ((firstApprox || secondApprox) ? '<br><i>Ubicación aproximada por capital: falta Grid Locator de una o ambas estaciones.</i>' : '<br>Ubicaciones por Grid Locator'))
            .addTo(layers);
-         L.circleMarker([first.lat, first.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#f472b6', fillOpacity: opacity, opacity }).bindTooltip(esc(contact.callsign) + (firstApprox ? ' · ubicación aproximada' : '')).addTo(layers);
-         L.circleMarker([second.lat, second.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#f472b6', fillOpacity: opacity, opacity }).bindTooltip(esc(contact.station_callsign) + (secondApprox ? ' · ubicación aproximada' : '')).addTo(layers);
+         L.circleMarker([first.lat, first.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#f472b6', fillOpacity: opacity, opacity }).bindTooltip(esc(contact.callsign) + (firstApprox ? ' · ubicación aproximada' : '')).bindPopup('<b>ESTACIÓN · ' + esc(contact.callsign) + '</b>' + (firstApprox ? '<br>Ubicación aproximada' : '<br>Ubicación por Grid Locator') + mapStationShareButton(contact.callsign)).addTo(layers);
+         L.circleMarker([second.lat, second.lon], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#f472b6', fillOpacity: opacity, opacity }).bindTooltip(esc(contact.station_callsign) + (secondApprox ? ' · ubicación aproximada' : '')).bindPopup('<b>ESTACIÓN · ' + esc(contact.station_callsign) + '</b>' + (secondApprox ? '<br>Ubicación aproximada' : '<br>Ubicación por Grid Locator') + mapStationShareButton(contact.station_callsign)).addTo(layers);
        });
       visibleExternalSpots.forEach(spot => {
         const p = { lat: Number(spot.dxLat), lon: Number(spot.dxLon) };
@@ -738,12 +758,12 @@ export const PropagationReport: React.FC = () => {
         const opacity = Math.max(0, 1 - ageSeconds / 3600);
         if (opacity <= 0) return;
         const sourcesText = (spot.sources || []).map(source => sourceLabels[source] || source).join(' + ');
-        const popup = '<b>ACTIVIDAD DX · ' + esc(spot.dxCall) + '</b><br>Banda: ' + esc(spot.band) + '<br>Modo: ' + esc(spot.mode) + '<br>Frecuencia: ' + (spot.frequency ? (spot.frequency / 1e6).toFixed(3) + ' MHz' : '—') + '<br>Reporteros: ' + Number(spot.reporterCount || 0) + '<br>Actividad: ' + esc(sourcesText) + '<br>Último reporte: ' + new Date(Number(spot.lastSeen) * 1000).toISOString().slice(11, 16) + ' UTC' + (spot.latestComment ? '<br>Comentario: ' + esc(spot.latestComment) : '');
+        const popup = '<b>ACTIVIDAD DX · ' + esc(spot.dxCall) + '</b><br>Banda: ' + esc(spot.band) + '<br>Modo: ' + esc(spot.mode) + '<br>Frecuencia: ' + (spot.frequency ? (spot.frequency / 1e6).toFixed(3) + ' MHz' : '—') + '<br>Reporteros: ' + Number(spot.reporterCount || 0) + '<br>Actividad: ' + esc(sourcesText) + '<br>Último reporte: ' + new Date(Number(spot.lastSeen) * 1000).toISOString().slice(11, 16) + ' UTC' + (spot.latestComment ? '<br>Comentario: ' + esc(spot.latestComment) : '') + mapStationShareButton(spot.dxCall);
         L.circleMarker([p.lat, p.lon], { radius: 7, color: '#fff', weight: 1.5, fillColor: color, fillOpacity: opacity, opacity }).bindTooltip(esc(spot.dxCall) + ' · ' + esc(spot.band) + ' · ' + esc(spot.mode)).bindPopup(popup).addTo(layers);
       });
       visibleDxReports.forEach(report=>{const p=maidenheadToLatLon(report.receiverLocator);if(!p)return;
         if(showDxPaths&&ownGeo)L.polyline(greatCirclePath(ownGeo,p),{color:'#38bdf8',weight:2,opacity:.72,dashArray:'5 5'}).bindTooltip('Ruta de recepción · círculo máximo').addTo(layers);
-        L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#06b6d4',fillOpacity:1}).bindPopup('<b>DX reportado · PSK Reporter</b><br>TX: '+esc(report.senderCallsign)+'<br>Receptor: '+esc(report.receiverCallsign)+'<br>Locator: '+esc(report.receiverLocator||'')+'<br>Frecuencia: '+(report.frequency?(report.frequency/1e6).toFixed(3)+' MHz':'—')+'<br>UTC: '+(report.flowStartSeconds?new Date(report.flowStartSeconds*1000).toISOString().slice(11,16):'—')).addTo(layers);});
+        L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#06b6d4',fillOpacity:1}).bindPopup('<b>DX reportado · PSK Reporter</b><br>TX: '+esc(report.senderCallsign)+'<br>Receptor: '+esc(report.receiverCallsign)+'<br>Locator: '+esc(report.receiverLocator||'')+'<br>Frecuencia: '+(report.frequency?(report.frequency/1e6).toFixed(3)+' MHz':'—')+'<br>UTC: '+(report.flowStartSeconds?new Date(report.flowStartSeconds*1000).toISOString().slice(11,16):'—')+mapStationShareButton(report.receiverCallsign)).addTo(layers);});
       const reg=mapRegions.find(x=>x.name===ownContinent);
       if(mapZone==='world')map.setView([15,0],2);else if(ownGeo&&mapZone==='zone')map.setView([ownGeo.lat,ownGeo.lon],5);else if(ownGeo&&mapZone==='continent'&&reg)map.fitBounds([[reg.bounds.south,reg.bounds.west],[reg.bounds.north,reg.bounds.east]]);else if(ownGeo)map.setView([ownGeo.lat,ownGeo.lon],4);
       window.setTimeout(()=>map.invalidateSize(),100);
