@@ -850,7 +850,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     );
     const mailto = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
     if (qsoIsHam && supabase && senderIdentityToken) {
-      void supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }).catch(() => {});
+      try { await supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }); } catch { /* El borrador de correo sigue disponible si el directorio no responde. */ }
     }
     requestChatInvitation('send');
     if (mailWindow && !mailWindow.closed) mailWindow.location.href = mailto;
