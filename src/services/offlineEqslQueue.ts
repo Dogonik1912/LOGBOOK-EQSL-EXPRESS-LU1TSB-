@@ -72,11 +72,16 @@ const updateJob = async (job: EqslDeliveryJob) => transact<void>('readwrite', (s
   request.onerror = () => reject(new Error('No se pudo actualizar el envío eQSL.'));
 });
 
-const removeJob = async (id: string) => transact<void>('readwrite', (store, resolve, reject) => {
+export const removeEqslDeliveryJob = async (id: string) => transact<void>('readwrite', (store, resolve, reject) => {
   const request = store.delete(id);
   request.onsuccess = () => resolve(undefined);
   request.onerror = () => reject(new Error('No se pudo retirar el envío confirmado.'));
 });
+
+export const updateEqslDeliveryJob = async (job: EqslDeliveryJob) => {
+  await updateJob({ ...job, status: 'needs_confirmation', lastError: undefined, attempts: 0 });
+  changed();
+};
 
 export const deliverEqslJob = async (id: string, manual = false): Promise<boolean> => {
   const job = (await listEqslDeliveryJobs()).find(item => item.id === id);
@@ -109,7 +114,7 @@ export const deliverEqslJob = async (id: string, manual = false): Promise<boolea
       });
       if (!answered.ok) throw new Error('La respuesta llegó al buzón, pero no se pudo actualizar la eQSL original.');
     }
-    await removeJob(id);
+    await removeEqslDeliveryJob(id);
     changed();
     window.dispatchEvent(new Event('eqsl-pending-count-updated'));
     return true;
