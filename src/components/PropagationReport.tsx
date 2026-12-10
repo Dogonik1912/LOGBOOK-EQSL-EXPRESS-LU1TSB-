@@ -584,16 +584,15 @@ export const PropagationReport: React.FC = () => {
     const email = propagationRecipientEmail.trim();
     if (!callsign || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return;
     const recipientLanguage: AppLanguage = shareLanguage === 'auto' ? (uiLanguage || getInitialAppLanguage()) : shareLanguage as AppLanguage;
-    const labels = (copy[recipientLanguage] || copy.en);
     const shareUrl = window.location.origin + '/?shared=propagation&lang=' + encodeURIComponent(recipientLanguage);
     const shareText = [
-      labels.title,
-      labels.station + ': ' + (stationIdentity.selectedCallsign || '—'),
-      labels.mode + ': ' + (stationIdentity.selectedType === '11m' ? '11 m' : 'Amateur radio'),
-      labels.grid + ': ' + (stationIdentity.grid || '—'),
-      labels.solar + ': ' + (sfi === null ? '—' : Math.round(sfi)),
-      labels.kp + ': ' + (kp === null ? '—' : kp.toFixed(1)),
-      labels.reports + ': ' + dxReports.length,
+      'LogBook eQSL EXPRESS · Centro Mundial de Propagación DX',
+      'Estación: ' + (stationIdentity.selectedCallsign || '—'),
+      'Modalidad: ' + (stationIdentity.selectedType === '11m' ? '11 m' : 'Radioafición'),
+      'Grid Locator: ' + (stationIdentity.grid || '—'),
+      'Flujo solar (SFI): ' + (sfi === null ? '—' : Math.round(sfi)),
+      'Índice geomagnético (Kp): ' + (kp === null ? '—' : kp.toFixed(1)),
+      'Informes DX: ' + dxReports.length,
       shareUrl,
     ].join('\\n');
     setShowShareOptions(false);
