@@ -776,14 +776,22 @@ function MainApp() {
     const saveRoomQso = (event: Event) => {
       const detail = (event as CustomEvent).detail || {};
       const callsign = String(detail.callsign || '').trim().toUpperCase();
-      const stationCallsign = String(detail.stationCallsign || '').trim().toUpperCase();
       const validHamCall = (value: string) => /^[A-Z0-9]{1,3}[0-9][A-Z]{1,7}(?:[/][A-Z0-9]{1,5})?$/.test(value);
       if (detail.room !== 'ham' || !validHamCall(callsign)) {
         window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign, error: 'Solo se pueden registrar aquí contactos válidos de Radioaficionados.' } }));
         return;
       }
-      if (!validHamCall(stationCallsign)) {
-        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign, error: 'No se encontró un indicativo propio válido para guardar el QSO.' } }));
+      // La identidad activa de LB puede ser una SD o un alias de sala.
+      // Para el campo STATION_CALLSIGN se usa primero la identidad del Libro de Guardia.
+      const stationCandidates = [
+        localStorage.getItem('user_callsign'),
+        getUserCallsign(),
+        detail.stationCallsign,
+        DEFAULT_CALLSIGN,
+      ].map((value) => String(value || '').trim().toUpperCase());
+      const stationCallsign = stationCandidates.find(validHamCall) || '';
+      if (!stationCallsign) {
+        window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign, error: 'No se encontró un indicativo de radioaficionado válido en tu Libro de Guardia.' } }));
         return;
       }
       const now = getUtcNow();
@@ -804,7 +812,25 @@ function MainApp() {
         qslRcvd: false,
       };
       handleAddQSO(qso, false, false);
-      window.dispatchEvent(new CustomEvent('logbook-qso-saved', { detail: { callsign } }));
+      // No informar éxito hasta comprobar que el QSO quedó en el archivo local.
+      let saved = false;
+      try {
+        const stored = JSON.parse(localStorage.getItem('logbook_qsos') || '[]');
+        saved = Array.isArray(stored) && stored.some((item: QSO) =>
+          String(item.callsign || '').trim().toUpperCase() === callsign &&
+          String(item.stationCallsign || '').trim().toUpperCase() === stationCallsign &&
+          item.date === qso.date && item.time === qso.time &&
+          item.band === '70cm' && item.frequency === '432.200' &&
+          String(item.mode || '').trim().toUpperCase() === 'DIGITALVOICE'
+        );
+      } catch (error) {
+        console.error('No se pudo verificar el QSO de LB en Archivo de log:', error);
+      }
+      window.dispatchEvent(new CustomEvent('logbook-qso-saved', {
+        detail: saved
+          ? { callsign }
+          : { callsign, error: 'El contacto no pudo verificarse en Archivo de log. No se informó como guardado.' }
+      }));
     };
     window.addEventListener('logbook-save-room-qso', saveRoomQso);
     return () => window.removeEventListener('logbook-save-room-qso', saveRoomQso);
