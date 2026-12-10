@@ -650,7 +650,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
         p_target_callsign: cleanTarget,
       });
       if (error || data?.ok !== true) return null;
-      return typeof data.email === 'string' && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(data.email.trim());
+      return typeof data.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim());
     } catch {
       return null;
     }
