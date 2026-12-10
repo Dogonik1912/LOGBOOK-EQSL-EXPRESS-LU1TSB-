@@ -717,7 +717,7 @@ export const PropagationReport: React.FC = () => {
           } catch { window.prompt('Copiá el enlace para compartir LogBook:', shareUrl); }
         }, { once: true });
       });
-      const mapStationShareButton = (callsign:string) => '<br><button type="button" data-map-share-station="' + esc(callsign) + '" style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#059669;color:#fff;font-weight:700;border:0;cursor:pointer">Compartir LogBook eQSL EXPRESS</button>';
+      const mapStationShareButton = (callsign:string) => '<br><button type="button" data-map-share-station="' + esc(callsign) + '" style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#059669;color:#fff;font-weight:700;border:0;cursor:pointer">Compartir LogBook eQSL EXPRESS</button><br><a href="https://www.qrz.com/db/' + encodeURIComponent(callsign.trim().toUpperCase()) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:7px;padding:7px 10px;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none">Consultar correo en QRZ</a>';
       const state=(r:typeof mapRegions[number])=>{const h=(new Date().getUTCHours()+Math.round(r.lon/15)+24)%24,day=h>=7&&h<19;if(kp!==null&&kp>=5)return{label:'Mala',color:'#ef4444'};if(sfi!==null&&sfi>=120&&day&&(kp===null||kp<4))return{label:'Buena',color:'#22c55e'};return{label:'Media',color:'#f59e0b'};};
       mapRegions.forEach(r=>{const st=state(r);L.circle([r.lat,r.lon],{radius:r.radius,color:st.color,weight:1.5,fillColor:st.color,fillOpacity:.19,opacity:.75}).bindTooltip(r.name+' · Propagación orientativa: '+st.label).addTo(layers);});
       if(showGreyLine){
