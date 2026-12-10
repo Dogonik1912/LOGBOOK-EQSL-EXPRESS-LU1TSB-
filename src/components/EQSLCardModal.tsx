@@ -12,6 +12,7 @@ import { ShareLanguageSelector } from './ShareLanguageSelector';
 import { enqueueEqslDelivery, deliverEqslJob } from '../services/offlineEqslQueue';
 import { publishQsoSpot } from './LiveSpots';
 import { loadLLOTAReferences } from '../services/llotaReferences';
+import { supabase } from '../services/supabaseClient';
 import { 
   X, 
   Download, 
@@ -781,6 +782,19 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   const handleSendEmail = async () => {
     if (!isQsoValidForEQSL()) return;
     let targetEmail = String(qso.email || '').trim();
+    const senderIdentityToken = localStorage.getItem('community_chat_identity_token') || '';
+    const senderCallsign = String(myCallsign || '').trim().toUpperCase();
+    const recipientCallsign = String(qso.callsign || '').trim().toUpperCase();
+    const qsoIsHam = !/11\s*metros?|11\s*m\b|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || '')) &&
+      !(Number(String(qso.frequency || '').replace(',', '.')) >= 26.965 && Number(String(qso.frequency || '').replace(',', '.')) <= 27.999);
+    if (!targetEmail && qsoIsHam && supabase && senderIdentityToken && senderCallsign && recipientCallsign) {
+      try {
+        const { data } = await supabase.rpc('lookup_community_eqsl_email', {
+          p_callsign: senderCallsign, p_token: senderIdentityToken, p_target_callsign: recipientCallsign,
+        });
+        if (data?.ok && typeof data.email === 'string') targetEmail = data.email.trim();
+      } catch { /* Si el directorio no responde, se solicita el correo manualmente. */ }
+    }
 
     // En el Libro de guardia el correo puede no haberse cargado al registrar
     // el QSO. No dejar el botón sin respuesta: pedir el destinatario y validar.
@@ -811,6 +825,9 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       const body = encodeURIComponent(
         `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${qsoDetails}\n${getShareInvitation()[1]} ${receivedCardLink}`
       );
+      if (qsoIsHam && supabase && senderIdentityToken) {
+        void supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }).catch(() => {});
+      }
       requestChatInvitation('send');
       window.location.href = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
       return;
@@ -832,6 +849,9 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       `📻 ${getShareInvitation()[0]} (${myCallsign}).\n${getShareInvitation()[1]} ${receivedCardLink}`
     );
     const mailto = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
+    if (qsoIsHam && supabase && senderIdentityToken) {
+      void supabase.rpc('record_community_eqsl_recipient_email', { p_sender_callsign: senderCallsign, p_token: senderIdentityToken, p_recipient_callsign: recipientCallsign, p_email: targetEmail }).catch(() => {});
+    }
     requestChatInvitation('send');
     if (mailWindow && !mailWindow.closed) mailWindow.location.href = mailto;
     else window.location.href = mailto;
