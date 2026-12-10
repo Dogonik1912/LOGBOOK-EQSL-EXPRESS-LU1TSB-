@@ -152,7 +152,7 @@ begin
       or (exists(select 1 from public.community_call_signs c where upper(btrim(c.callsign))=v_recipient) and v_recipient ~ '^(DOGON1K|[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4})$'))
       then return jsonb_build_object('ok',false,'reason','11m_recipient_required'); end if;
   else return jsonb_build_object('ok',false,'reason','supported_identity_required'); end if;
-  if length(v_email)>254 or v_email !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then return jsonb_build_object('ok',false,'reason','invalid_email'); end if;
+  if length(v_email)>254 or v_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then return jsonb_build_object('ok',false,'reason','invalid_email'); end if;
   select exists(select 1 from public.community_eqsl_email_directory d where d.callsign=v_recipient and d.is_primary) into v_primary_exists;
   insert into public.community_eqsl_email_directory(callsign,email,source,submitted_by,is_primary,updated_at)
     values(v_recipient,v_email,'eqsl_mailto',v_sender,not v_primary_exists,now())
