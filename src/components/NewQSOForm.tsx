@@ -613,6 +613,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
   }, []);
   const [validationError, setValidationError] = useState('');
   const [recipientRegistration, setRecipientRegistration] = useState<'idle' | 'checking' | 'registered' | 'not_registered'>('idle');
+  const [recipientEmailAvailability, setRecipientEmailAvailability] = useState<'idle' | 'checking' | 'available'>('idle');
   const recipientCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recipientCheckRequestId = useRef(0);
 
@@ -633,6 +634,28 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     }
   };
 
+  const checkRecipientEmailAvailability = async (targetCallsign: string): Promise<boolean | null> => {
+    const cleanTarget = targetCallsign.trim().toUpperCase();
+    const token = (localStorage.getItem('community_chat_identity_token') || '').trim();
+    if (band === '11 metros' || !supabase || !token || cleanTarget.length < 3) return null;
+    const registeredIdentity = getRegisteredStationIdentity();
+    const senderCallsign = isAmateurRadioCallsign(hamStationCallsign)
+      ? hamStationCallsign.trim().toUpperCase()
+      : isAmateurRadioCallsign(registeredIdentity) ? registeredIdentity.trim().toUpperCase() : '';
+    if (!senderCallsign) return null;
+    try {
+      const { data, error } = await supabase.rpc('lookup_community_eqsl_email', {
+        p_callsign: senderCallsign,
+        p_token: token,
+        p_target_callsign: cleanTarget,
+      });
+      if (error || data?.ok !== true) return null;
+      return typeof data.email === 'string' && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(data.email.trim());
+    } catch {
+      return null;
+    }
+  };
+
   // Acceso directo desde el Directorio: reutiliza este mismo formulario y sus vías de envío.
   useEffect(() => {
     const handleDirectoryEQSL = (event: Event) => {
@@ -642,10 +665,12 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
       setIsExpanded(true);
       setCallsign(targetCallsign);
       setRecipientRegistration('checking');
+      setRecipientEmailAvailability(band === '11 metros' ? 'idle' : 'checking');
       const recipientRequest = ++recipientCheckRequestId.current;
-      void checkRecipientRegistration(targetCallsign).then((registered) => {
+      void Promise.all([checkRecipientRegistration(targetCallsign), checkRecipientEmailAvailability(targetCallsign)]).then(([registered, emailAvailable]) => {
         if (recipientRequest === recipientCheckRequestId.current) {
           setRecipientRegistration(registered === null ? 'idle' : registered ? 'registered' : 'not_registered');
+          setRecipientEmailAvailability(emailAvailable === true ? 'available' : 'idle');
         }
       });
       setValidationError('');
@@ -813,13 +838,15 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const cleanUpper = upper.trim();
     setCallsign(upper);
     setRecipientRegistration(cleanUpper.length >= 3 ? 'checking' : 'idle');
+    setRecipientEmailAvailability(cleanUpper.length >= 3 && band !== '11 metros' ? 'checking' : 'idle');
     const recipientRequest = ++recipientCheckRequestId.current;
     if (recipientCheckTimer.current) clearTimeout(recipientCheckTimer.current);
     if (cleanUpper.length >= 3) {
       recipientCheckTimer.current = setTimeout(() => {
-        void checkRecipientRegistration(cleanUpper).then((registered) => {
+        void Promise.all([checkRecipientRegistration(cleanUpper), checkRecipientEmailAvailability(cleanUpper)]).then(([registered, emailAvailable]) => {
           if (recipientRequest === recipientCheckRequestId.current) {
             setRecipientRegistration(registered === null ? 'idle' : registered ? 'registered' : 'not_registered');
+            setRecipientEmailAvailability(emailAvailable === true ? 'available' : 'idle');
           }
         });
       }, 450);
@@ -1298,6 +1325,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 className={`w-full px-3 py-2 bg-slate-950 border rounded-xl text-lg font-mono font-black text-amber-300 uppercase tracking-widest placeholder:text-slate-600 focus:outline-hidden focus:border-amber-400 focus:ring-1 focus:ring-amber-400 ${requiredInputClass(callsign, validCallsignForDisplay)}`}
               />
               {recipientRegistration === 'registered' && <p className="mt-1 text-[11px] font-semibold text-emerald-400">Usuario registrado en la app</p>}
+              {recipientEmailAvailability === 'available' && <p className="mt-1 text-[11px] font-semibold text-emerald-400">MAIL DISPONIBLE</p>}
               {contestDuplicate && <p role="alert" className="mt-1 animate-pulse text-xs font-black text-rose-400">DUPLICADO EN ESTE CONCURSO</p>}
               {recipientRegistration === 'not_registered' && <p className="mt-1 text-[11px] font-semibold text-rose-400">Usuario no registrado en la app</p>}
               {recipientRegistration === 'checking' && <p className="mt-1 text-[10px] text-slate-400">Comprobando registro…</p>}
