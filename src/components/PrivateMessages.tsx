@@ -511,6 +511,7 @@ export const PrivateMessages: React.FC = () => {
         const reasons: Record<string, string> = {
           forbidden: 'El servidor no pudo validar la identidad de tu indicativo en los mensajes privados.',
           recipient_not_found: 'El servidor no encuentra registrado el indicativo destinatario para mensajes privados.',
+          category_mismatch: 'No se pueden enviar mensajes entre radioaficionados y usuarios de 11 metros. Elegí un indicativo de tu misma categoría.',
           invalid_recipient: 'El indicativo destinatario no es válido para una conversación privada.',
           invalid_body: 'El mensaje está vacío o supera el límite permitido.',
           unknown: 'El servidor rechazó el envío sin indicar el motivo.',
