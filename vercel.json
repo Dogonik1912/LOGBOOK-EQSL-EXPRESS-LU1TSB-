@@ -46,6 +46,7 @@
     { "source": "/api/events-sync", "destination": "/api/events?__route=sync" },
     { "source": "/api/contest-archives", "destination": "/api/events?__route=contest-archives" },
     { "source": "/api/eqsl-share", "destination": "/api/communications?__route=eqsl-share" },
+    { "source": "/api/live-spot-sync", "destination": "/api/communications?__route=live-spot-sync" },
     { "source": "/api/eqsl-inbox", "destination": "/api/communications?__route=eqsl-inbox" },
     { "source": "/api/logbook-assistant", "destination": "/api/communications?__route=assistant" },
     { "source": "/api/llota-references", "destination": "/api/communications?__route=llota-references" },
