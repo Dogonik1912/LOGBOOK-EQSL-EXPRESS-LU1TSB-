@@ -582,7 +582,7 @@ export const PropagationReport: React.FC = () => {
   const sendPropagationEmail = () => {
     const callsign = propagationRecipientCallsign.trim().toUpperCase();
     const email = propagationRecipientEmail.trim();
-    if (!callsign || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return;
+    if (!callsign || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
     const recipientLanguage: AppLanguage = shareLanguage === 'auto' ? (uiLanguage || getInitialAppLanguage()) : shareLanguage as AppLanguage;
     const shareUrl = window.location.origin + '/?shared=propagation&lang=' + encodeURIComponent(recipientLanguage);
     const shareText = [
@@ -737,7 +737,7 @@ export const PropagationReport: React.FC = () => {
           sendButton?.addEventListener('click', () => {
             const target = (formHost.querySelector('[data-map-email-callsign]') as HTMLInputElement | null)?.value.trim().toUpperCase().replace(/[^A-Z0-9/]/g, '') || '';
             const email = (formHost.querySelector('[data-map-email-address]') as HTMLInputElement | null)?.value.trim() || '';
-            if (!target || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { window.alert('Ingresá una señal distintiva y un correo electrónico válido.'); return; }
+            if (!target || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { window.alert('Ingresá una señal distintiva y un correo electrónico válido.'); return; }
             const language = shareLanguage === 'auto' ? (uiLanguage || getInitialAppLanguage()) : shareLanguage as AppLanguage;
             const shareUrl = window.location.origin + '/?shared=propagation&lang=' + encodeURIComponent(language);
             const body = ['LogBook eQSL EXPRESS · Centro Mundial de Propagación DX','Estación: ' + (stationIdentity.selectedCallsign || '—'),'Destinatario: ' + target,'Modalidad: ' + (stationIdentity.selectedType === '11m' ? '11 m' : 'Radioafición'),'Grid Locator: ' + (stationIdentity.grid || '—'),'Flujo solar (SFI): ' + (sfi === null ? '—' : Math.round(sfi)),'Índice geomagnético (Kp): ' + (kp === null ? '—' : kp.toFixed(1)),'Informes DX: ' + dxReports.length,shareUrl].join('\\n');
@@ -1067,7 +1067,7 @@ export const PropagationReport: React.FC = () => {
                 <label className="block text-xs font-bold text-slate-200">Correo electrónico del destinatario
                   <input type="email" value={propagationRecipientEmail} onChange={event => setPropagationRecipientEmail(event.target.value)} placeholder="correo@ejemplo.com" className="mt-1 min-h-10 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-sm text-white" />
                 </label>
-                <button type="button" onClick={sendPropagationEmail} disabled={!propagationRecipientCallsign.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(propagationRecipientEmail.trim())} className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-40">Continuar al correo electrónico</button>
+                <button type="button" onClick={sendPropagationEmail} disabled={!propagationRecipientCallsign.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(propagationRecipientEmail.trim())} className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-40">Continuar al correo electrónico</button>
               </div>}
             </div>}
           </div>
