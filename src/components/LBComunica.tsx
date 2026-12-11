@@ -558,6 +558,7 @@ export const LBComunica: React.FC = () => {
     };
   }, [sessionActive, activeCallsign, deviceToken, room]);
   const [connection, setConnection] = useState<'idle'|'connecting'|'connected'|'error'>('idle');
+  const [networkUnstable, setNetworkUnstable] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [channelGeneration,setChannelGeneration] = useState(0);
   const channelReconnectAttemptRef = useRef(0);
   const [mobileListOpen, setMobileListOpen] = useState(false);
@@ -767,6 +768,17 @@ export const LBComunica: React.FC = () => {
     return data;
   };
 
+  useEffect(() => {
+    const handleOffline = () => setNetworkUnstable(true);
+    const handleOnline = () => {
+      const peers = Array.from(peerMapRef.current.values());
+      setNetworkUnstable(peers.some(entry => entry.pc.connectionState !== 'connected'));
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => { window.removeEventListener('offline', handleOffline); window.removeEventListener('online', handleOnline); };
+  }, []);
+
   const saveRoomTxLimit = async (nextSeconds:number) => {
     if (!roomTxAdmin || !supabase || !deviceToken) return;
     setRoomTxSaving(true);
@@ -804,6 +816,7 @@ export const LBComunica: React.FC = () => {
       if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
     }
     lbAudioDiag('signal-send-failed', { kind:payload.kind, room, status:lastStatus });
+    setNetworkUnstable(true);
     throw new Error('No se pudo entregar la señal WebRTC (' + lastStatus + ').');
   };
 
@@ -1050,6 +1063,8 @@ export const LBComunica: React.FC = () => {
         if (entry.disconnectTimer) clearTimeout(entry.disconnectTimer);
         entry.disconnectTimer = undefined;
         entry.iceRestartAttempted = false;
+        const peers = Array.from(peerMapRef.current.values());
+        if (navigator.onLine && peers.every(peer => peer.pc.connectionState === 'connected' || peer.pc === pc)) setNetworkUnstable(false);
         return;
       }
       if (state === 'disconnected') {
@@ -1057,12 +1072,14 @@ export const LBComunica: React.FC = () => {
         if (!entry.disconnectTimer) entry.disconnectTimer = setTimeout(() => {
           entry.disconnectTimer = undefined;
           if (pc.connectionState === 'disconnected' || pc.iceConnectionState === 'disconnected') {
+            setNetworkUnstable(true);
             void restartIceConnection();
           }
         }, 4000);
         return;
       }
       if (state === 'failed') {
+        setNetworkUnstable(true);
         void restartIceConnection();
         return;
       }
@@ -2024,6 +2041,7 @@ export const LBComunica: React.FC = () => {
                       </details>}
                     </div> : <span className="text-[10px] opacity-75">{connection==='connected'?'Esperando operadores…':'Conectando con la sala…'}</span>}
                   </div>
+                  {networkUnstable && <div role="alert" aria-live="assertive" className="order-0 md:col-span-2 w-full rounded-lg border border-amber-300 bg-amber-950 px-3 py-2 text-center text-xs font-bold text-amber-100 shadow-md">⚠ Tu conexión de red es inestable. Puede haber cortes o retrasos en el audio. Comprueba tu conexión a Internet o cambia de red.</div>}
                   {participants.some(participant=>participant.status==='Transmitiendo') && <div role="status" aria-live="polite" className={'order-0 md:col-span-2 flex w-full flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-left '+(panelLight?'border-red-300 bg-red-50 text-red-950':'border-red-400/40 bg-red-950/50 text-red-100')}>
                     <span className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide"><span className="h-2 w-2 animate-pulse rounded-full bg-red-500"/>EN EL AIRE</span>
                     {participants.filter(participant=>participant.status==='Transmitiendo').map(participant=><span key={'tx-'+participant.callsign} className="inline-flex items-center gap-1.5 rounded-full border border-current/25 bg-black/5 px-2.5 py-1 text-xs font-extrabold"><span aria-label="Bandera del país">{flagForCallsign(participant.callsign,undefined,isElevenMeters)}</span><button type="button" onClick={()=>openParticipantProfile(participant.callsign)} className="cursor-pointer underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-sky-400" aria-label={'Ver perfil público de '+participant.callsign} title={'Ver perfil público de '+participant.callsign}>{participant.callsign}</button></span>)}
