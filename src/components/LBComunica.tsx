@@ -653,6 +653,9 @@ export const LBComunica: React.FC = () => {
   const micGainRef=useRef<GainNode|null>(null);
   const processedMicRef=useRef<MediaStream|null>(null);
   const pendingIceRef = useRef<Map<string,RTCIceCandidateInit[]>>(new Map());
+  // Serializa la señalización por pareja/sesión y evita publicar dos veces la misma pista.
+  const signalQueueRef = useRef<Map<string,Promise<void>>>(new Map());
+  const outgoingPeerSetupRef = useRef<Map<string,Promise<void>>>(new Map());
   const sessionRef = useRef('');
   const talkingRef = useRef(false);
   const beginningRef = useRef(false);
@@ -827,6 +830,7 @@ export const LBComunica: React.FC = () => {
     entry.audio.remove();
     peerMapRef.current.delete(key);
     pendingIceRef.current.delete(key);
+    outgoingPeerSetupRef.current.delete(key);
   };
 
   const closeAllPeers = () => {
@@ -1107,6 +1111,41 @@ export const LBComunica: React.FC = () => {
     return pc;
   };
 
+  const ensureOutgoingPeer = (peerId:string, sessionId:string, callsign:string, transmitStream:MediaStream):Promise<void> => {
+    const key=peerId+':'+sessionId;
+    const pending=outgoingPeerSetupRef.current.get(key);
+    if(pending)return pending;
+    const setup=(async()=>{
+      const outgoing=await createPeer(peerId,sessionId,callsign);
+      if(sessionRef.current!==sessionId || !talkingRef.current && !beginningRef.current)return;
+      const tracks=transmitStream.getAudioTracks().filter(track=>track.readyState==='live');
+      if(!tracks.length)throw new Error('No hay pista de micrófono activa para '+callsign);
+      for(const track of tracks){
+        if(outgoing.getSenders().some(sender=>sender.track?.id===track.id))continue;
+        const sender=outgoing.addTrack(track,transmitStream);
+        lbAudioDiag('audio-tx-track-published',{
+          room,callsign:activeCallsign,peer:callsign,trackId:track.id,
+          readyState:track.readyState,enabled:track.enabled,muted:track.muted,
+          source:processedMicRef.current===transmitStream?'processed':'microphone',
+          senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null,
+        });
+      }
+      applyDiagnosticCodecPreferences(outgoing,activeCallsign,room,peerId,sessionId);
+      if(outgoing.signalingState!=='stable')return;
+      const offer=await outgoing.createOffer();
+      await outgoing.setLocalDescription(offer);
+      logWebRtcNegotiation(outgoing,'local-offer',peerId,sessionId,callsign,room);
+      await sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'offer',description:outgoing.localDescription?.toJSON()});
+    })().catch(error=>{
+      lbAudioDiag('peer-outgoing-setup-failed',{room,callsign,peer:callsign,session:sessionId.slice(0,8),error:String(error).slice(0,180)});
+      closePeer(key);
+      throw error;
+    });
+    outgoingPeerSetupRef.current.set(key,setup);
+    void setup.finally(()=>{if(outgoingPeerSetupRef.current.get(key)===setup)outgoingPeerSetupRef.current.delete(key);}).catch(()=>{});
+    return setup;
+  };
+
   const acceptSignal = async (payload: Signal) => {
     if (payload.to !== deviceToken || payload.from === deviceToken) return;
     lbAudioDiag('signal-received', { kind:payload.kind, room, callsign:payload.callsign, from:payload.from.slice(0,8), session:payload.sessionId.slice(0,8) });
@@ -1121,15 +1160,7 @@ export const LBComunica: React.FC = () => {
         if (!talkingRef.current && !beginningRef.current) return;
         const transmitStream = processedMicRef.current || streamRef.current;
         if (!transmitStream || !sessionRef.current) return;
-        const outgoingKey = payload.from + ':' + sessionRef.current;
-        if (peerMapRef.current.has(outgoingKey)) return;
-        const outgoing = await createPeer(payload.from,sessionRef.current, String(payload.callsign||''));
-        transmitStream.getAudioTracks().forEach(track=>{const sender=outgoing.addTrack(track,transmitStream);lbAudioDiag('audio-tx-track-published',{room,callsign:activeCallsign,peer:payload.callsign,trackId:track.id,readyState:track.readyState,enabled:track.enabled,muted:track.muted,source:processedMicRef.current===transmitStream?'processed':'microphone',senderTrackId:sender.track?.id||null,settings:track.getSettings?.()||null});});
-        applyDiagnosticCodecPreferences(outgoing, activeCallsign, room, payload.from, sessionRef.current);
-        const offer = await outgoing.createOffer();
-        await outgoing.setLocalDescription(offer);
-        logWebRtcNegotiation(outgoing, 'local-offer-response-to-request', payload.from, sessionRef.current, activeCallsign, room);
-        await sendSignal({from:deviceToken,to:payload.from,callsign:activeCallsign,sessionId:sessionRef.current,kind:'offer',description:outgoing.localDescription?.toJSON()});
+        await ensureOutgoingPeer(payload.from,sessionRef.current,String(payload.callsign||''),transmitStream);
       } else if (payload.kind === 'offer' && payload.description) {
         const pc = await createPeer(payload.from,payload.sessionId,payload.callsign);
         // Resolve simultaneous offers deterministically: one side is polite and rolls back;
@@ -1281,26 +1312,28 @@ export const LBComunica: React.FC = () => {
       sessionRef.current=sessionId;
       const presence=channelRef.current.presenceState?.()||{};
       const peers=Object.entries(presence) as Array<[string,Participant[]]>;
-      for(const [peerId,values] of peers){
-        if(peerId===deviceToken) continue;
-        const participant=values?.find(value=>value?.callsign);
-        if(!participant?.callsign) continue;
-        const pc=await createPeer(peerId,sessionId,String(participant.callsign));
-        if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
-        const sender=pc.addTrack(micTrack,transmitStream);
-        lbAudioDiag('audio-tx-track-published',{
-          room,callsign:activeCallsign,peer:participant.callsign,trackId:micTrack.id,
-          readyState:micTrack.readyState,enabled:micTrack.enabled,muted:micTrack.muted,
-          source:'microphone',senderTrackId:sender.track?.id||null,
-          settings:micTrack.getSettings?.()||null,
-        });
-        applyDiagnosticCodecPreferences(pc,activeCallsign,room,peerId,sessionId);
-        const offer=await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        logWebRtcNegotiation(pc,'local-offer',peerId,sessionId,String(participant.callsign),room);
-        await sendSignal({from:deviceToken,to:peerId,callsign:activeCallsign,sessionId,kind:'offer',description:pc.localDescription?.toJSON()});
-        if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
-      }
+      const peerTargets=peers
+        .filter(([peerId,values])=>peerId!==deviceToken && !!values?.find(value=>value?.callsign)?.callsign)
+        .map(([peerId,values])=>({peerId,callsign:String(values.find(value=>value?.callsign)!.callsign)}));
+      // Una estación inaccesible no debe cancelar la transmisión hacia las demás.
+      // Se negocian hasta cuatro enlaces en paralelo para no bloquear el PTT en salas concurridas.
+      let nextPeer=0;
+      const failedPeers:string[]=[];
+      const setupWorker=async()=>{
+        while(nextPeer<peerTargets.length){
+          const target=peerTargets[nextPeer++];
+          if(!pttIntentRef.current || !activeLeaseRef.current || sessionRef.current!==sessionId)return;
+          try{
+            await ensureOutgoingPeer(target.peerId,sessionId,target.callsign,transmitStream);
+          }catch(error){
+            failedPeers.push(target.callsign);
+            lbAudioDiag('peer-isolated-failure',{room,callsign:activeCallsign,peer:target.callsign,session:sessionId.slice(0,8),error:String(error).slice(0,160)});
+          }
+        }
+      };
+      await Promise.all(Array.from({length:Math.min(4,peerTargets.length)},()=>setupWorker()));
+      if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
+      if(failedPeers.length)setPttError('No se pudo establecer audio con: '+Array.from(new Set(failedPeers)).join(', ')+'. La transmisión continúa con las demás estaciones.');
       if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
       talkingRef.current=true;
       startLocalTransmitMeter(stream);
@@ -1646,7 +1679,14 @@ export const LBComunica: React.FC = () => {
           setParticipants(current => current.map(p => ({ ...p, operatorName: '' })));
         }
       })
-      .on('broadcast',{event:'signal'},({payload}:{payload:Signal})=>{if(mounted)void acceptSignal(payload);})
+      .on('broadcast',{event:'signal'},({payload}:{payload:Signal})=>{
+        if(!mounted)return;
+        const signalKey=payload.from+':'+payload.sessionId;
+        const previous=signalQueueRef.current.get(signalKey)||Promise.resolve();
+        const queued=previous.catch(()=>{}).then(()=>acceptSignal(payload));
+        signalQueueRef.current.set(signalKey,queued);
+        void queued.finally(()=>{if(signalQueueRef.current.get(signalKey)===queued)signalQueueRef.current.delete(signalKey);}).catch(()=>{});
+      })
       .on('broadcast',{event:'talker-state'},({payload}:{payload:any})=>{
         if (!mounted || payload?.room !== room || !payload?.callsign) return;
         const call=String(payload.callsign).toUpperCase();
