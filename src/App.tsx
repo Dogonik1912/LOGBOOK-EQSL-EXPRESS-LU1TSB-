@@ -926,7 +926,7 @@ function MainApp() {
       const token = localStorage.getItem('community_chat_identity_token') || '';
       if (token && updatedQSO.id) {
         const card = {
-          from: String(updatedQSO.stationCallsign || '').trim().toUpperCase(),
+          from: String(updatedQSO.stationCallsign || localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase(),
           to: String(updatedQSO.callsign || '').trim().toUpperCase(),
           date: updatedQSO.date,
           time: updatedQSO.time,
@@ -944,8 +944,12 @@ function MainApp() {
         };
         void fetch('/api/eqsl-share', {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-active-callsign': String(updatedQSO.stationCallsign || '').trim().toUpperCase() },
-          body: JSON.stringify({ clientDeliveryId: updatedQSO.id, card }),
+          headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-active-callsign': String(updatedQSO.stationCallsign || localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase() },
+          body: JSON.stringify({ clientDeliveryId: updatedQSO.id, previousCard: {
+            from: String(previousQSO.stationCallsign || localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase(),
+            to: String(previousQSO.callsign || '').trim().toUpperCase(), date: previousQSO.date, time: previousQSO.time,
+            band: previousQSO.band, frequency: previousQSO.frequency, mode: previousQSO.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : previousQSO.mode,
+          }, card }),
         }).then(async (response) => {
           if (response.status === 404 || response.status === 409) return;
           if (!response.ok) throw new Error((await response.json()).error || 'No se pudo actualizar la tarjeta eQSL.');
