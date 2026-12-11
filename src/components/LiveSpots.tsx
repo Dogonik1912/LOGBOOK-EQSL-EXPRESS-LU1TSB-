@@ -37,7 +37,7 @@ type WeeklyWinner = {
 };
 
 type LiveSpotPayload = {
-  spot_key: string; callsign: string; station_callsign: string; qso_date: string;
+  spot_key: string; source_qso_id?: string; callsign: string; station_callsign: string; qso_date: string;
   qso_time: string; band: string; frequency: string; mode: string; country: string | null;
   source: string; llota_reference?: string; llota_reference_name?: string | null;
 };
@@ -87,11 +87,18 @@ const makeLiveSpotPayload = (qso: QSO, source = 'LOGBOOK'): LiveSpotPayload | nu
   const normalizedFrequency = Number.isFinite(frequencyNumber) && frequencyNumber > 0
     ? frequencyNumber.toFixed(3)
     : '—';
+  const normalizedBand = band.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const bandIs11m = /11\\s*metros|11\\s*m|27\\s*mhz|banda ciudadana|\\bcb\\b/.test(normalizedBand);
+  const frequencyIs11m = Number.isFinite(frequencyNumber) && frequencyNumber >= 26.965 && frequencyNumber <= 27.999;
+  // Las identidades 11m no pueden publicar contactos en bandas de radioaficionado,
+  // y las identidades ham no pueden publicar contactos de 11 metros.
+  if (is11MeterStationIdentifier(ownCall) ? !frequencyIs11m : (bandIs11m || frequencyIs11m)) return null;
   const mode = String(qso.mode || '').trim().toUpperCase();
   const [firstCall, secondCall] = [ownCall, remoteCall].sort((a, b) => a.localeCompare(b));
   const spotKey = [firstCall, secondCall, qso.date, qsoTime, band.toLowerCase(), normalizedFrequency, mode].join('|');
   return {
     spot_key: spotKey,
+    ...(qso.id ? { source_qso_id: String(qso.id) } : {}),
     callsign: remoteCall,
     station_callsign: ownCall,
     qso_date: qso.date,
@@ -139,7 +146,7 @@ export async function syncEditedQsoSpot(previous: QSO, updated: QSO, source = 'L
   const response = await fetch('/api/live-spot-sync', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-active-callsign': callsign },
-    body: JSON.stringify({ oldSpotKey: oldSpot?.spot_key || '', spot: newSpot }),
+    body: JSON.stringify({ qsoId: String(updated.id || previous.id || ''), oldSpotKey: oldSpot?.spot_key || '', spot: newSpot }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
