@@ -829,10 +829,13 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       }
       requestChatInvitation('send');
       window.location.href = `mailto:${encodeURIComponent(targetEmail)}?subject=${subject}&body=${body}`;
+      // Registrar el envío iniciado desde el Libro de Guardia en el mismo QSO.
+      onMarkSent?.({ ...qso, email: targetEmail, qslSent: true });
+      returnToHome();
       return;
     }
 
-    // Mantener sin cambios el recorrido de correo desde Archivo de log.
+    // Mantener el mismo registro de estado para el envío iniciado desde Archivo de log.
     const mailWindow = window.open('about:blank', '_blank');
     trackEQSLActivity();
     let receivedCardLink = '';
@@ -854,8 +857,8 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
     requestChatInvitation('send');
     if (mailWindow && !mailWindow.closed) mailWindow.location.href = mailto;
     else window.location.href = mailto;
-    // Abrir el borrador no demuestra que el usuario haya pulsado Enviar:
-    // el QSO permanece pendiente hasta que se confirme manualmente.
+    // Mantener sincronizado el estado del QSO al iniciar el envío por correo.
+    onMarkSent?.({ ...qso, email: targetEmail, qslSent: true });
     returnToHome();
   };
 
