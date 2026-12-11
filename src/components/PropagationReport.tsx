@@ -216,6 +216,8 @@ export const PropagationReport: React.FC = () => {
   const mapElementRef = useRef<HTMLDivElement|null>(null);
   const mapInstanceRef = useRef<any>(null);
   const mapLayersRef = useRef<any>(null);
+  const mapViewportRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
+  const selectedMapStationRef = useRef<string | null>(null);
   const [identityRefresh, setIdentityRefresh] = useState(0);
   const [selectedIdentity, setSelectedIdentity] = useState<'11m' | 'ham'>(() => {
     const saved = localStorage.getItem('logbook_propagation_identity');
@@ -696,13 +698,18 @@ export const PropagationReport: React.FC = () => {
       if(cancelled||!mapElementRef.current)return;
       const L=(window as any).L;
       if(!document.querySelector('link[data-logbook-leaflet-css]')){const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';css.dataset.logbookLeafletCss='true';document.head.appendChild(css);}
-      if(!mapInstanceRef.current){mapInstanceRef.current=L.map(mapElementRef.current,{worldCopyJump:true,scrollWheelZoom:true}).setView([15,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'}).addTo(mapInstanceRef.current);mapLayersRef.current=L.layerGroup().addTo(mapInstanceRef.current);}
+      if(!mapInstanceRef.current){const initialView=mapViewportRef.current;mapInstanceRef.current=L.map(mapElementRef.current,{worldCopyJump:true,scrollWheelZoom:true}).setView(initialView?.center||[15,0],initialView?.zoom??2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>'}).addTo(mapInstanceRef.current);mapLayersRef.current=L.layerGroup().addTo(mapInstanceRef.current);}
       const map=mapInstanceRef.current,layers=mapLayersRef.current;layers.clearLayers();
       map.off('popupopen');
+      map.off('popupclose');
+      map.on('popupclose',()=>{selectedMapStationRef.current=null;});
+      map.on('moveend',()=>{const center=map.getCenter();mapViewportRef.current={center:[center.lat,center.lng],zoom:map.getZoom()};});
       map.on('popupopen', (event:any) => {
         const popupElement = event.popup?.getElement?.();
         const shareButton = popupElement?.querySelector('[data-map-share-station]') as HTMLButtonElement | null;
         const emailButton = popupElement?.querySelector('[data-map-email-station]') as HTMLButtonElement | null;
+        const selectedCallsign = String(shareButton?.dataset.mapShareStation || emailButton?.dataset.mapEmailStation || '').trim().toUpperCase();
+        selectedMapStationRef.current = selectedCallsign || null;
         if (shareButton) shareButton.addEventListener('click', async () => {
           const callsign = String(shareButton.dataset.mapShareStation || '').trim().toUpperCase();
           if (!callsign) return;
@@ -793,11 +800,14 @@ export const PropagationReport: React.FC = () => {
         if(showDxPaths&&ownGeo)L.polyline(greatCirclePath(ownGeo,p),{color:'#38bdf8',weight:2,opacity:.72,dashArray:'5 5'}).bindTooltip('Ruta de recepción · círculo máximo').addTo(layers);
         L.circleMarker([p.lat,p.lon],{radius:7,color:'#fff',weight:2,fillColor:'#06b6d4',fillOpacity:1}).bindPopup('<b>DX reportado · PSK Reporter</b><br>TX: '+esc(report.senderCallsign)+'<br>Receptor: '+esc(report.receiverCallsign)+'<br>Locator: '+esc(report.receiverLocator||'')+'<br>Frecuencia: '+(report.frequency?(report.frequency/1e6).toFixed(3)+' MHz':'—')+'<br>UTC: '+(report.flowStartSeconds?new Date(report.flowStartSeconds*1000).toISOString().slice(11,16):'—')+mapStationShareButton(report.receiverCallsign)).addTo(layers);});
       const reg=mapRegions.find(x=>x.name===ownContinent);
-      if(mapZone==='world')map.setView([15,0],2);else if(ownGeo&&mapZone==='zone')map.setView([ownGeo.lat,ownGeo.lon],5);else if(ownGeo&&mapZone==='continent'&&reg)map.fitBounds([[reg.bounds.south,reg.bounds.west],[reg.bounds.north,reg.bounds.east]]);else if(ownGeo)map.setView([ownGeo.lat,ownGeo.lon],4);
+      if(mapViewportRef.current){map.setView(mapViewportRef.current.center,mapViewportRef.current.zoom,{animate:false});}
+      else if(mapZone==='world')map.setView([15,0],2);else if(ownGeo&&mapZone==='zone')map.setView([ownGeo.lat,ownGeo.lon],5);else if(ownGeo&&mapZone==='continent'&&reg)map.fitBounds([[reg.bounds.south,reg.bounds.west],[reg.bounds.north,reg.bounds.east]]);else if(ownGeo)map.setView([ownGeo.lat,ownGeo.lon],4);
+      const stationToRestore=selectedMapStationRef.current;
+      if(stationToRestore){let stationLayer:any=null;layers.eachLayer((layer:any)=>{const popupContent=String(layer.getPopup?.()?.getContent?.()||'');if(popupContent.includes('data-map-share-station="'+stationToRestore+'"')||popupContent.includes('data-map-email-station="'+stationToRestore+'"'))stationLayer=layer;});if(stationLayer)stationLayer.openPopup();}
       window.setTimeout(()=>map.invalidateSize(),100);
     };
     load().catch(e=>setMapStatus(e instanceof Error?e.message:'Mapa no disponible.'));
-    return()=>{cancelled=true;if(mapInstanceRef.current){mapInstanceRef.current.remove();mapInstanceRef.current=null;mapLayersRef.current=null;}};
+    return()=>{cancelled=true;if(mapInstanceRef.current){const map=mapInstanceRef.current;const center=map.getCenter();mapViewportRef.current={center:[center.lat,center.lng],zoom:map.getZoom()};map.remove();mapInstanceRef.current=null;mapLayersRef.current=null;}};
   },[open,mapZone,dxReports,visibleDxReports.length,externalSpots,visibleExternalSpots.length,liveQsoContacts,liveGridLocators,visibleLiveContacts.length,liveMapClock,stationIdentity.grid,ownContinent,sfi,kp,showGreyLine,showMaidenheadGrid,showDxPaths,selectedMapBand,selectedMapMode]);
 
   const summary = kp === null || sfi === null
