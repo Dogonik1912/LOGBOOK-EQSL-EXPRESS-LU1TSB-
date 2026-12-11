@@ -380,7 +380,7 @@ export const LiveSpots: React.FC = () => {
 
   const loadSpots = async () => {
     if (!supabase) { setErrorMessage('La conexión compartida no está configurada.'); setLoading(false); return; }
-    const { data, error } = await supabase.from('live_qso_spots').select('*').order('created_at', { ascending: false }).limit(1000);
+    const { data, error } = await supabase.from('live_qso_spots').select('*').order('qso_date', { ascending: false }).order('qso_time', { ascending: false }).order('created_at', { ascending: false }).limit(1000);
     if (error) { setErrorMessage('Falta configurar la tabla compartida de spots en Supabase.'); setLoading(false); return; }
     // Ocultar registros históricos inválidos que muestran una estación contactándose a sí misma.
     setSpots(((data || []) as Spot[]).filter((spot) => {
