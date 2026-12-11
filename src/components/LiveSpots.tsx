@@ -467,14 +467,14 @@ export const LiveSpots: React.FC = () => {
   }, [adminCallsign, identityToken]);
 
   useEffect(() => {
+    // El contador se carga una vez y se actualiza únicamente cuando Realtime
+    // anuncia un cambio real en live_qso_spots. No consultar por intervalos.
     void loadRecentSpotsCount();
-    const refreshInterval = window.setInterval(() => { void loadRecentSpotsCount(); }, 60_000);
     const client = supabase;
     const channel = client?.channel('live-qso-spots-count')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'live_qso_spots' }, () => { void loadRecentSpotsCount(); })
       .subscribe();
     return () => {
-      window.clearInterval(refreshInterval);
       if (client && channel) void client.removeChannel(channel);
     };
   }, []);
