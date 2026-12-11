@@ -601,7 +601,8 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
       return '';
     }
     const response = await fetch('/api/eqsl-share', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cardData),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...cardData, clientDeliveryId: qso.id }),
     });
     const result = await response.json();
     if (!response.ok || !result.id) throw new Error(result.error || 'No se pudo crear el enlace corto de la eQSL.');
