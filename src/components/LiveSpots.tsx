@@ -121,7 +121,7 @@ export async function publishQsoSpots(items: Array<{ qso: QSO; source?: string }
   }
   for (let offset = 0; offset < spots.length; offset += 50) {
     const batch = spots.slice(offset, offset + 50);
-    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key', ignoreDuplicates: true });
+    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key' });
     if (error) {
       queuePendingLiveSpots(spots.slice(offset));
       console.warn('[LogBook spots] No se pudieron publicar todos los spots; quedan en cola para reintento:', error.message);
