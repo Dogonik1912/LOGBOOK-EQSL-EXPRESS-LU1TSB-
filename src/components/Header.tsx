@@ -1440,7 +1440,7 @@ export const Header: React.FC<HeaderProps> = ({
             ) : /iphone|ipad|ipod/i.test(navigator.userAgent) ? (
               <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí LogBook en Safari (no desde el navegador interno de otra aplicación).</li><li>Tocá Compartir.</li><li>Elegí «Añadir a pantalla de inicio» y confirmá.</li></ol>
             ) : /android/i.test(navigator.userAgent) ? (
-              /;\\s*wv\\)|\\bwv\\b|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent) ? (
+              /;\s*wv\)|\bwv\b|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent) ? (
                 <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Este parece ser un navegador integrado dentro de otra aplicación.</li><li>Abrí el menú de esa aplicación y elegí «Abrir en Chrome» o «Abrir en navegador».</li><li>Ya en Chrome, abrí el menú ⋮ y elegí «Instalar aplicación» o «Añadir a pantalla de inicio».</li></ol>
               ) : /SamsungBrowser/i.test(navigator.userAgent) ? (
                 <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí el menú ☰ de Samsung Internet.</li><li>Buscá «Añadir página a» y elegí «Pantalla Inicio» (el texto puede variar según la versión).</li><li>Confirmá para crear el icono de LogBook.</li></ol>
