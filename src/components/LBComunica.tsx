@@ -1331,7 +1331,7 @@ export const LBComunica: React.FC = () => {
           }
         }
       };
-      await Promise.all(Array.from({length:Math.min(4,peerTargets.length)},()=>setupWorker()));
+      await Promise.all(Array.from({length:Math.min(6,peerTargets.length)},()=>setupWorker()));
       if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
       if(failedPeers.length)setPttError('No se pudo establecer audio con: '+Array.from(new Set(failedPeers)).join(', ')+'. La transmisión continúa con las demás estaciones.');
       if(!pttIntentRef.current || !activeLeaseRef.current){endLocalAudio();return;}
