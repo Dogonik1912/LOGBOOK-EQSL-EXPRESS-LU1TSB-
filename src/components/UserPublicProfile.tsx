@@ -596,7 +596,7 @@ export const UserPublicProfile: React.FC = () => {
       <div className='mt-5 space-y-3 rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm'>
         <p className='flex items-center gap-2'><MapPin className='h-4 w-4 shrink-0 text-sky-300' /><span><strong>Ciudad / pueblo:</strong> {profile.loading ? 'Buscando…' : profile.location || 'No disponible para este Grid Locator'}</span></p>
         <p className='pl-6 text-slate-300'><strong>Grid Locator:</strong> {profile.grid || (profile.loading ? 'Consultando…' : 'No informado')}</p>
-        {profile.qraOperator && <p className='pl-6 break-words text-slate-300'><strong>Nombre de operador:</strong> {profile.qraOperator}</p>}
+        {profile.qraOperator && <p className='pl-6 break-words text-slate-300'><strong>NOMBRE DE OPERADOR:</strong> {profile.qraOperator}</p>}
         <p className='pl-6 text-slate-300'><strong>Altitud sobre el nivel del mar:</strong> {profile.loading ? 'Calculando…' : profile.elevation === null ? 'No disponible' : '≈ '+profile.elevation+' m s. n. m.'}</p>
         <p className='pl-6 text-[11px] leading-relaxed text-slate-400'>Ciudad, pueblo y altitud estimados a partir del centro de la cuadrícula Maidenhead. No representan una dirección exacta ni la altura de la antena.</p>
       </div>

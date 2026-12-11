@@ -1106,10 +1106,10 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = ({
 
           {isVerifiedCallsign && (
             <section className="rounded-xl border border-emerald-500/35 bg-slate-950/70 p-3.5 space-y-2" aria-labelledby="operator-name-title">
-              <h3 id="operator-name-title" className="text-xs font-bold uppercase tracking-wider text-emerald-300">NOMBRE/OPERADOR</h3>
+              <h3 id="operator-name-title" className="text-xs font-bold uppercase tracking-wider text-emerald-300">NOMBRE DE OPERADOR</h3>
               <label htmlFor="operator-name" className="block text-xs text-slate-300">Este nombre aparecerá debajo de tu SD o indicativo en Usuarios en sala y en tu perfil público. Es opcional y podés modificarlo cuando quieras.</label>
               <input id="operator-name" type="text" maxLength={80} value={qraOperator} onChange={(event) => { setQraOperator(event.target.value); setQraOperatorSaved(false); setQraOperatorStatus(''); }} placeholder="Nombre y apellido" autoComplete="name" className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
-              <button type="button" onClick={() => void handleAcceptQraOperator()} disabled={qraOperatorBusy} className={`flex min-h-[42px] w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-bold text-white transition-colors disabled:opacity-50 ${qraOperatorBusy ? 'bg-amber-700' : qraOperatorSaved ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-emerald-800 hover:bg-emerald-700'}`}>{qraOperatorBusy ? 'GUARDANDO…' : qraOperatorSaved ? 'NOMBRE GUARDADO' : 'GUARDAR NOMBRE/OPERADOR'}</button>
+              <button type="button" onClick={() => void handleAcceptQraOperator()} disabled={qraOperatorBusy} className={`flex min-h-[42px] w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-bold text-white transition-colors disabled:opacity-50 ${qraOperatorBusy ? 'bg-amber-700' : qraOperatorSaved ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-emerald-800 hover:bg-emerald-700'}`}>{qraOperatorBusy ? 'GUARDANDO…' : qraOperatorSaved ? 'NOMBRE GUARDADO' : 'GUARDAR NOMBRE DE OPERADOR'}</button>
               {qraOperatorStatus && <p role="status" className={`text-xs ${qraOperatorSaved ? 'text-emerald-300' : qraOperatorBusy ? 'text-amber-300' : 'text-rose-300'}`}>{qraOperatorStatus}</p>}
             </section>
           )}

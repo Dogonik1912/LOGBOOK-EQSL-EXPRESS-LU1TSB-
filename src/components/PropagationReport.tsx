@@ -700,10 +700,11 @@ export const PropagationReport: React.FC = () => {
       const map=mapInstanceRef.current,layers=mapLayersRef.current;layers.clearLayers();
       map.off('popupopen');
       map.on('popupopen', (event:any) => {
-        const button = event.popup?.getElement?.()?.querySelector('[data-map-share-station]') as HTMLButtonElement | null;
-        if (!button) return;
-        button.addEventListener('click', async () => {
-          const callsign = String(button.dataset.mapShareStation || '').trim().toUpperCase();
+        const popupElement = event.popup?.getElement?.();
+        const shareButton = popupElement?.querySelector('[data-map-share-station]') as HTMLButtonElement | null;
+        const emailButton = popupElement?.querySelector('[data-map-email-station]') as HTMLButtonElement | null;
+        if (shareButton) shareButton.addEventListener('click', async () => {
+          const callsign = String(shareButton.dataset.mapShareStation || '').trim().toUpperCase();
           if (!callsign) return;
           const shareUrl = window.location.origin + '/?shared=propagation';
           const shareData = { title: 'LogBook eQSL EXPRESS', text: 'Conocé LogBook eQSL EXPRESS. Estación DX: ' + callsign + '.', url: shareUrl };
@@ -716,8 +717,35 @@ export const PropagationReport: React.FC = () => {
             window.alert('Enlace de LogBook copiado. Ya podés compartirlo con ' + callsign + '.');
           } catch { window.prompt('Copiá el enlace para compartir LogBook:', shareUrl); }
         }, { once: true });
+        if (emailButton) emailButton.addEventListener('click', () => {
+          const callsign = String(emailButton.dataset.mapEmailStation || '').trim().toUpperCase().replace(/[^A-Z0-9/]/g, '');
+          const formHost = popupElement?.querySelector('[data-map-email-form]') as HTMLDivElement | null;
+          if (!callsign || !formHost) return;
+          formHost.innerHTML = '<div style="margin-top:9px;padding:10px;border:1px solid #0891b2;border-radius:9px;background:#0f172a;color:#e2e8f0">' +
+            '<label style="display:block;font-size:12px;font-weight:700">¿A qué señal distintiva desea enviar la propagación?<input data-map-email-callsign type="text" value="' + callsign + '" style="display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:8px;border-radius:6px;background:#020617;color:#fff;border:1px solid #475569;font-family:monospace"></label>' +
+            '<button type="button" data-map-email-qrz style="display:block;width:100%;margin-top:8px;padding:8px;border-radius:7px;background:#1d4ed8;color:#fff;font-weight:700;border:0">Consultar correo en QRZ</button>' +
+            '<p style="font-size:11px;line-height:1.4;color:#94a3b8;margin:6px 0">Copiá el correo que esté publicado en QRZ y pegalo aquí. Si es privado, QRZ no lo mostrará.</p>' +
+            '<label style="display:block;font-size:12px;font-weight:700">Correo electrónico del destinatario<input data-map-email-address type="email" placeholder="correo@ejemplo.com" style="display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:8px;border-radius:6px;background:#020617;color:#fff;border:1px solid #475569"></label>' +
+            '<button type="button" data-map-email-send style="display:block;width:100%;margin-top:9px;padding:9px;border-radius:7px;background:#059669;color:#fff;font-weight:700;border:0">Continuar al correo electrónico</button></div>';
+          formHost.style.display = 'block';
+          const qrzButton = formHost.querySelector('[data-map-email-qrz]') as HTMLButtonElement | null;
+          const sendButton = formHost.querySelector('[data-map-email-send]') as HTMLButtonElement | null;
+          qrzButton?.addEventListener('click', () => {
+            const target = (formHost.querySelector('[data-map-email-callsign]') as HTMLInputElement | null)?.value.trim().toUpperCase().replace(/[^A-Z0-9/]/g, '') || '';
+            if (target) window.open('https://www.qrz.com/db/' + encodeURIComponent(target), '_blank', 'noopener,noreferrer');
+          });
+          sendButton?.addEventListener('click', () => {
+            const target = (formHost.querySelector('[data-map-email-callsign]') as HTMLInputElement | null)?.value.trim().toUpperCase().replace(/[^A-Z0-9/]/g, '') || '';
+            const email = (formHost.querySelector('[data-map-email-address]') as HTMLInputElement | null)?.value.trim() || '';
+            if (!target || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { window.alert('Ingresá una señal distintiva y un correo electrónico válido.'); return; }
+            const language = shareLanguage === 'auto' ? (uiLanguage || getInitialAppLanguage()) : shareLanguage as AppLanguage;
+            const shareUrl = window.location.origin + '/?shared=propagation&lang=' + encodeURIComponent(language);
+            const body = ['LogBook eQSL EXPRESS · Centro Mundial de Propagación DX','Estación: ' + (stationIdentity.selectedCallsign || '—'),'Destinatario: ' + target,'Modalidad: ' + (stationIdentity.selectedType === '11m' ? '11 m' : 'Radioafición'),'Grid Locator: ' + (stationIdentity.grid || '—'),'Flujo solar (SFI): ' + (sfi === null ? '—' : Math.round(sfi)),'Índice geomagnético (Kp): ' + (kp === null ? '—' : kp.toFixed(1)),'Informes DX: ' + dxReports.length,shareUrl].join('\\n');
+            window.location.href = 'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent('LogBook eQSL EXPRESS · Propagación DX · Para ' + target) + '&body=' + encodeURIComponent(body);
+          });
+        }, { once: true });
       });
-      const mapStationShareButton = (callsign:string) => '<br><button type="button" data-map-share-station="' + esc(callsign) + '" style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#059669;color:#fff;font-weight:700;border:0;cursor:pointer">Compartir LogBook eQSL EXPRESS</button><br><a href="https://www.qrz.com/db/' + encodeURIComponent(callsign.trim().toUpperCase()) + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:7px;padding:7px 10px;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none">Consultar correo en QRZ</a>';
+      const mapStationShareButton = (callsign:string) => '<br><button type="button" data-map-share-station="' + esc(callsign) + '" style="margin-top:8px;padding:7px 10px;border-radius:8px;background:#059669;color:#fff;font-weight:700;border:0;cursor:pointer">Compartir LogBook eQSL EXPRESS</button><br><button type="button" data-map-email-station="' + esc(callsign) + '" style="display:inline-block;margin-top:7px;padding:7px 10px;border-radius:8px;background:#475569;color:#fff;font-weight:700;border:0;cursor:pointer">Compartir por correo electrónico</button><div data-map-email-form style="display:none"></div>';
       const state=(r:typeof mapRegions[number])=>{const h=(new Date().getUTCHours()+Math.round(r.lon/15)+24)%24,day=h>=7&&h<19;if(kp!==null&&kp>=5)return{label:'Mala',color:'#ef4444'};if(sfi!==null&&sfi>=120&&day&&(kp===null||kp<4))return{label:'Buena',color:'#22c55e'};return{label:'Media',color:'#f59e0b'};};
       mapRegions.forEach(r=>{const st=state(r);L.circle([r.lat,r.lon],{radius:r.radius,color:st.color,weight:1.5,fillColor:st.color,fillOpacity:.19,opacity:.75}).bindTooltip(r.name+' · Propagación orientativa: '+st.label).addTo(layers);});
       if(showGreyLine){

@@ -934,8 +934,8 @@ export const InitialSdValidation: React.FC<{ children: React.ReactNode }> = ({ c
         <p className="mt-3 text-sm leading-relaxed text-slate-200">El Grid Locator es obligatorio para que las distancias y tu ubicación de estación sean precisas. La forma más sencilla es detectarlo con el GPS de tu dispositivo.</p>
         <button type="button" onClick={detectProfileGrid} disabled={profileGpsBusy} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-black text-white disabled:opacity-60"><LocateFixed size={19}/>{profileGpsBusy ? 'Obteniendo ubicación GPS…' : 'DETECTAR GRID LOCATOR CON GPS'}</button>
         <div className="mt-4 rounded-xl border border-sky-500/30 bg-slate-800 p-3">
-          <label htmlFor="assistant-qra" className="block text-sm font-bold text-sky-200">Nombre de operador (QRA) · opcional</label>
-          <input id="assistant-qra" value={profileQra} onChange={(event) => setProfileQra(event.target.value)} maxLength={80} placeholder="Tu nombre de operador" autoComplete="name" className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white" />
+          <label htmlFor="assistant-qra" className="block text-sm font-bold text-sky-200">NOMBRE DE OPERADOR (QRA) · opcional</label>
+          <input id="assistant-qra" value={profileQra} onChange={(event) => setProfileQra(event.target.value)} maxLength={80} placeholder="NOMBRE DE OPERADOR" autoComplete="name" className="mt-2 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white" />
           <p className="mt-1 text-xs text-slate-400">La foto de perfil también podés añadirla más adelante desde Perfil del usuario.</p>
         </div>
         <label htmlFor="assistant-grid" className="mt-4 block text-sm font-bold text-amber-200">Grid Locator calculado</label>
