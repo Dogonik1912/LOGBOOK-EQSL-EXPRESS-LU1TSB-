@@ -19,7 +19,7 @@ const isElevenMeterSpot = (band: string, frequency: string): boolean => {
   const normalizedBand = String(band || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const mhz = Number(String(frequency || '').replace(',', '.'));
   return /11\s*metros|11\s*m|27\s*mhz|banda ciudadana|\bcb\b/.test(normalizedBand)
-    || (Number.isFinite(mhz) && mhz >= 26 && mhz <= 28);
+    || (Number.isFinite(mhz) && mhz >= 26.965 && mhz <= 27.999);
 };
 
 type Spot = {
@@ -87,8 +87,8 @@ const makeLiveSpotPayload = (qso: QSO, source = 'LOGBOOK'): LiveSpotPayload | nu
   const normalizedFrequency = Number.isFinite(frequencyNumber) && frequencyNumber > 0
     ? frequencyNumber.toFixed(3)
     : '—';
-  const normalizedBand = band.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-  const bandIs11m = /11\\s*metros|11\\s*m|27\\s*mhz|banda ciudadana|\\bcb\\b/.test(normalizedBand);
+  const normalizedBand = band.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const bandIs11m = /11\s*metros|11\s*m|27\s*mhz|banda ciudadana|\bcb\\b/.test(normalizedBand);
   const frequencyIs11m = Number.isFinite(frequencyNumber) && frequencyNumber >= 26.965 && frequencyNumber <= 27.999;
   // Las identidades 11m no pueden publicar contactos en bandas de radioaficionado,
   // y las identidades ham no pueden publicar contactos de 11 metros.
