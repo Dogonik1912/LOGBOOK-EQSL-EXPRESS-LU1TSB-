@@ -907,9 +907,51 @@ function MainApp() {
   };
 
   const handleUpdateQSO = (updatedQSO: QSO) => {
+    const previousQSO = qsos.find((q) => q.id === updatedQSO.id);
     const updated = qsos.map((q) => (q.id === updatedQSO.id ? updatedQSO : q));
     handleSaveQsos(updated);
     syncArchivedContestQsoUpdate(updatedQSO);
+    if (previousQSO) {
+      const notes = `${updatedQSO.notes || ''} ${updatedQSO.adifComment || ''} ${updatedQSO.adifNotes || ''}`;
+      const source = /Importado desde LogBook FT8 Bridge|FT8-JTDX-Logbook/i.test(notes)
+        ? 'FT8-JTDX-Logbook'
+        : updatedQSO.satelliteName || /QSO vía satélite/i.test(notes)
+          ? 'SATELITAL'
+          : /LB MODULACION/i.test(notes)
+            ? 'LB-COMUNICACION'
+            : 'LOGBOOK';
+      void import('./components/LiveSpots').then(({ syncEditedQsoSpot }) =>
+        syncEditedQsoSpot(previousQSO, updatedQSO, source)
+      ).catch((error) => console.warn('[LogBook] No se pudo sincronizar el QSO editado en Live Spot:', error));
+      const token = localStorage.getItem('community_chat_identity_token') || '';
+      if (token && updatedQSO.id) {
+        const card = {
+          from: String(updatedQSO.stationCallsign || '').trim().toUpperCase(),
+          to: String(updatedQSO.callsign || '').trim().toUpperCase(),
+          date: updatedQSO.date,
+          time: updatedQSO.time,
+          band: updatedQSO.band,
+          frequency: updatedQSO.frequency,
+          mode: updatedQSO.mode?.trim().toUpperCase() === 'VOI' ? 'DIGITALVOICE' : updatedQSO.mode,
+          rstSent: updatedQSO.rstSent || '59',
+          rstRcvd: updatedQSO.rstRcvd || '59',
+          qth: localStorage.getItem('user_qth') || 'Argentina',
+          grid: localStorage.getItem('user_grid') || 'GF05te',
+          imageDataUrl: '',
+          ...(updatedQSO.llotaReference ? { llotaReference: updatedQSO.llotaReference, llotaReferenceName: updatedQSO.llotaReferenceName || '' } : {}),
+          ...(updatedQSO.sotaReference ? { sotaReference: updatedQSO.sotaReference, sotaReferenceName: updatedQSO.sotaReferenceName || '' } : {}),
+          ...(updatedQSO.iotaReference ? { iotaReference: updatedQSO.iotaReference, iotaReferenceName: updatedQSO.iotaReferenceName || '' } : {}),
+        };
+        void fetch('/api/eqsl-share', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-active-callsign': String(updatedQSO.stationCallsign || '').trim().toUpperCase() },
+          body: JSON.stringify({ clientDeliveryId: updatedQSO.id, card }),
+        }).then(async (response) => {
+          if (response.status === 404 || response.status === 409) return;
+          if (!response.ok) throw new Error((await response.json()).error || 'No se pudo actualizar la tarjeta eQSL.');
+        }).catch((error) => console.warn('[LogBook] No se pudo actualizar la tarjeta eQSL compartida:', error));
+      }
+    }
   };
 
   const syncArchivedSnapshotsAfterQsoDeletion = (ids: string[]) => {
