@@ -317,7 +317,7 @@ export const LiveSpots: React.FC = () => {
   const modeOptions=HAM_MODES;
   const continentOptions=['África','América','Asia','Europa','Oceanía','Antártida','Otros'];
   const normalizeFilterValue=(value:string)=>String(value||'').trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/\\s+/g,' ');
-  const allSpots = [...spots].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime());
+  const allSpots = [...spots].sort((a,b) => `${String(b.qso_date || '')} ${String(b.qso_time || '')}`.localeCompare(`${String(a.qso_date || '')} ${String(a.qso_time || '')}`) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const filteredSpots=showAllActivity ? allSpots : allSpots.filter(spot=>
     (!selectedBands.length||selectedBands.some(value=>normalizeFilterValue(value)===normalizeFilterValue('11 metros') ? isElevenMeterSpot(spot.band,spot.frequency) : !isElevenMeterSpot(spot.band,spot.frequency) && normalizeFilterValue(value)===normalizeFilterValue(spot.band))) &&
     (!selectedModes.length||selectedModes.some(value=>normalizeFilterValue(value)===normalizeFilterValue(spot.mode))) &&

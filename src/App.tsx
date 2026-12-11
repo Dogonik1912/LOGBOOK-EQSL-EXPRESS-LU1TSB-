@@ -691,7 +691,7 @@ function MainApp() {
     // Publicar todos los contactos recibidos por FT8 Bridge, incluso si ya estaban en el log.
     // Así también se recuperan en Live Spot los contactos importados antes de esta integración.
     void import('./components/LiveSpots').then(({ publishQsoSpot }) => {
-      normalizedIncoming.forEach((qso) => { void publishQsoSpot(qso, 'FT8-JTDX-Logbook'); });
+      normalizedIncoming.forEach((qso) => { void publishQsoSpot(qso, 'FT8-BRIDGE'); });
     }).catch((error) => console.warn('No se pudieron publicar los QSOs FT8 en Live Spot:', error));
     return added.length;
   }, [qsos, handleSaveQsos]);
@@ -1070,6 +1070,9 @@ function MainApp() {
       return;
     }
     handleSaveQsos([...accepted, ...qsos]);
+    void import('./components/LiveSpots').then(({ publishQsoSpots }) => {
+      void publishQsoSpots(importedQsos.map((qso) => ({ qso, source: 'ADIF-IMPORT' })));
+    }).catch((error) => console.warn('No se pudieron publicar los QSOs importados desde ADIF en Live Spot:', error));
     window.alert(`Importación completada: ${accepted.length} QSO(s) nuevos; se omitieron ${duplicateCount} duplicado(s).`);
   };
 
