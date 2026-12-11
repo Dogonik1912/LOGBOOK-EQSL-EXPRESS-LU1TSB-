@@ -128,6 +128,31 @@ export async function publishQsoSpot(qso: QSO, source = 'LOGBOOK') {
   await publishQsoSpots([{ qso, source }]);
 }
 
+// Al editar un contacto se reemplaza su clave anterior por la nueva.
+// El servidor verifica la identidad antes de retirar o insertar el spot.
+export async function syncEditedQsoSpot(previous: QSO, updated: QSO, source = 'LOGBOOK') {
+  const oldSpot = makeLiveSpotPayload(previous, source);
+  const newSpot = makeLiveSpotPayload(updated, source);
+  const token = localStorage.getItem('community_chat_identity_token') || '';
+  const callsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
+  if (!token || !callsign || callsign !== String(updated.stationCallsign || previous.stationCallsign || '').trim().toUpperCase()) {
+    if (newSpot) queuePendingLiveSpots([newSpot]);
+    return;
+  }
+  const response = await fetch('/api/live-spot-sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-active-callsign': callsign },
+    body: JSON.stringify({ oldSpotKey: oldSpot?.spot_key || '', spot: newSpot }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (newSpot) queuePendingLiveSpots([newSpot]);
+    throw new Error(result.error || 'No se pudo sincronizar el QSO editado con Live Spot.');
+  }
+  if (oldSpot) removePendingLiveSpots([oldSpot.spot_key]);
+  if (newSpot) removePendingLiveSpots([newSpot.spot_key]);
+}
+
 export async function flushPendingQsoSpots() {
   if (!supabase) return;
   const pending = readPendingLiveSpots();
