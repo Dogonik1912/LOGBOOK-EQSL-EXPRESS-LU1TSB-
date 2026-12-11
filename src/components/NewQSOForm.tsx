@@ -939,6 +939,15 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const validCall = band === '11 metros'
       ? /^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/.test(cleanCall)
       : isAmateurRadioCallsign(cleanCall);
+    // Nunca se permite registrar un corresponsal de la otra identidad:
+    // 11m solo puede contactar otra SD de 11m; HAM solo otro indicativo HAM.
+    const qsoIs11m = band === '11 metros';
+    const counterpartIs11m = is11MeterStationIdentifier(cleanCall);
+    const selectedStationCallsign = qsoIs11m
+      ? (cleanCBStationCallsign || getSavedCbStationCallsign())
+      : (cleanHamStationCallsign || hamStationCallsign || (isAmateurRadioCallsign(getRegisteredStationIdentity()) ? getRegisteredStationIdentity() : ''));
+    const ownStationIdentityMismatch = !selectedStationCallsign || is11MeterStationIdentifier(selectedStationCallsign) !== qsoIs11m;
+    const counterpartIdentityMismatch = counterpartIs11m !== qsoIs11m;
     const validStation11m = band !== '11 metros' || /^\d{1,3}[A-Z]{1,4}\d{1,4}$/.test(cleanCBStationCallsign || getSavedCbStationCallsign());
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
     const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
@@ -952,6 +961,19 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
     const normalizedMode = modeInfo.mode;
     const normalizedSubmode = modeInfo.submode;
     const validMode = band === '11 metros' ? CB_LOG_MODES.includes(String(mode).trim().toUpperCase()) : modeInfo.valid;
+    if (counterpartIdentityMismatch) {
+      setValidationError(qsoIs11m
+        ? 'ERROR: el corresponsal ingresado es un indicativo de radioaficionado, no una SD de 11 metros. Verificá la SD o cambiá a la identidad de radioaficionado.'
+        : 'ERROR: el corresponsal ingresado es una SD de 11 metros, no un indicativo de radioaficionado. Verificá el indicativo o cambiá a la identidad de 11 metros.');
+      callsignInputRef.current?.focus();
+      return;
+    }
+    if (ownStationIdentityMismatch) {
+      setValidationError(qsoIs11m
+        ? 'ERROR: la SD de 11 metros de tu estación no es válida o no corresponde a la identidad activa. Verificá la SD o cambiá de identidad.'
+        : 'ERROR: el indicativo de tu estación no corresponde a la identidad de radioaficionado activa. Verificá el indicativo o cambiá de identidad.');
+      return;
+    }
     const missing = [
       !validCall ? (band === '11 metros' ? 'identificador de estación de 11 metros' : 'indicativo válido') : '',
       band === '11 metros' && !cleanCBStationCallsign && !getSavedCbStationCallsign() ? 'tu señal distintiva de 11 metros' : '',
