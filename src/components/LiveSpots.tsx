@@ -114,7 +114,7 @@ export async function publishQsoSpots(items: Array<{ qso: QSO; source?: string }
   }
   for (let offset = 0; offset < spots.length; offset += 50) {
     const batch = spots.slice(offset, offset + 50);
-    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key' });
+    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key', ignoreDuplicates: true });
     if (error) {
       queuePendingLiveSpots(spots.slice(offset));
       console.warn('[LogBook spots] No se pudieron publicar todos los spots; quedan en cola para reintento:', error.message);
@@ -134,7 +134,7 @@ export async function flushPendingQsoSpots() {
   if (!pending.length) return;
   for (let offset = 0; offset < pending.length; offset += 50) {
     const batch = pending.slice(offset, offset + 50);
-    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key' });
+    const { error } = await supabase.from('live_qso_spots').upsert(batch, { onConflict: 'spot_key', ignoreDuplicates: true });
     if (error) {
       console.warn('[LogBook spots] Sigue pendiente la publicación de spots:', error.message);
       return;
