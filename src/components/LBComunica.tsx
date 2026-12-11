@@ -101,7 +101,7 @@ type Signal = {
   kind: 'offer' | 'answer' | 'ice' | 'stop' | 'request';
   description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit;
 };
-type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
+type PeerEntry = { pc: RTCPeerConnection; audio: HTMLAudioElement; remoteTrackIds?: Set<string>; iceExpiresAt?: number | null; context?: AudioContext; rf?: GainNode; tone?: BiquadFilterNode; high?: BiquadFilterNode; low?: BiquadFilterNode; gate?: GainNode; analyser?: AnalyserNode; noiseGain?: GainNode; noiseSource?: AudioBufferSourceNode; qrmGain?: GainNode; qrmSource?: AudioBufferSourceNode; gateFrame?: number; disconnectTimer?: ReturnType<typeof setTimeout>; statsTimer?: number; receiverStatsTimer?: number; iceRestartAttempted?: boolean };
 type QueueState = { ok: boolean; status?: 'transmitting' | 'occupied' | 'listening'; active_callsign?: string | null; active_until?: string | null; lease_id?: string | null; queue_position?: number; queue?: { callsign: string }[]; reason?: string };
 
 const createRadioNoise = (ctx: AudioContext, destination: AudioNode) => {
@@ -869,6 +869,15 @@ export const LBComunica: React.FC = () => {
     audio.style.pointerEvents = 'none';
     document.body.appendChild(audio);
     pc.ontrack = (event) => {
+      const peerEntryForTrack=peerMapRef.current.get(key);
+      if(peerEntryForTrack){
+        peerEntryForTrack.remoteTrackIds ||= new Set<string>();
+        if(peerEntryForTrack.remoteTrackIds.has(event.track.id)){
+          lbAudioDiag('remote-track-duplicate-ignored',{room,callsign,kind:event.track.kind,trackId:event.track.id,peer:peerId.slice(0,8),session:sessionId.slice(0,8)});
+          return;
+        }
+        peerEntryForTrack.remoteTrackIds.add(event.track.id);
+      }
       const remote=event.streams[0]||new MediaStream([event.track]);
       const remoteStreamTrackIds=remote.getAudioTracks().map(track=>track.id);
       lbAudioDiag('remote-track-stream-map', { room, callsign, kind:event.track.kind, trackId:event.track.id, receiverTrackId:event.receiver.track?.id||null, readyState:event.track.readyState, muted:event.track.muted, streamCount:event.streams.length, streamId:remote.id, streamTrackIds:remoteStreamTrackIds, streamContainsEventTrack:remoteStreamTrackIds.includes(event.track.id), peer:peerId.slice(0,8), session:sessionId.slice(0,8) });
@@ -1094,7 +1103,7 @@ export const LBComunica: React.FC = () => {
         }
       }).catch(() => {});
     }, 3000);
-    peerMapRef.current.set(key,{pc,audio,iceExpiresAt,statsTimer});
+    peerMapRef.current.set(key,{pc,audio,remoteTrackIds:new Set<string>(),iceExpiresAt,statsTimer});
     return pc;
   };
 
