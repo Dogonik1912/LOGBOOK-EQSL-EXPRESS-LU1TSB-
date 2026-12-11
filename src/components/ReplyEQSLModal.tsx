@@ -23,7 +23,8 @@ import {
   Sparkles,
   ArrowRightLeft,
   Trash2,
-  Palette
+  Palette,
+  ExternalLink
 } from 'lucide-react';
 
 const isCBStationBand = (value?: string) => /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(value || ''));
@@ -109,8 +110,26 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
   const [rstSent, setRstSent] = useState('59');
   const [rstRcvd, setRstRcvd] = useState('59');
   const [emailTo, setEmailTo] = useState('');
+  const [qrzEmailStatus, setQrzEmailStatus] = useState('');
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
   useEffect(() => { if (isOpen) setShareLanguage('auto'); }, [isOpen, initialData?.replyToCall]);
+
+  const pasteEmailFromQRZ = async () => {
+    setQrzEmailStatus('');
+    try {
+      if (!navigator.clipboard?.readText) throw new Error('clipboard-unavailable');
+      const copiedText = (await navigator.clipboard.readText()).trim();
+      const emailMatch = copiedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);
+      if (!emailMatch) {
+        setQrzEmailStatus('No se encontró un correo en el portapapeles. Copiá el email visible en QRZ y volvé a pulsar aquí.');
+        return;
+      }
+      setEmailTo(emailMatch[0]);
+      setQrzEmailStatus('Correo copiado desde QRZ. Verificá la dirección antes de enviar.');
+    } catch {
+      setQrzEmailStatus('El navegador no permitió leer el portapapeles. Copiá el correo en QRZ y pegalo en el campo de arriba.');
+    }
+  };
   const [customBgImage, setCustomBgImage] = useState<string | null>(null);
   const [galleryImages, setGalleryImages] = useState<Array<{ id: string; name: string; dataUrl: string }>>(() => { try { return JSON.parse(localStorage.getItem('eqsl_gallery_images') || '[]'); } catch { return []; } });
   const [theme, setTheme] = useState<string>(() => localStorage.getItem('eqsl_theme') || 'navy');
@@ -646,6 +665,11 @@ export const ReplyEQSLModal: React.FC<ReplyEQSLModalProps> = ({
           <div>
             <label className="block text-[11px] text-slate-300 mb-1">{purpose === 'send' ? 'Enviar eQSL a este correo' : 'Enviar la eQSL a este correo (editable)'}</label>
             <input type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="correo@ejemplo.com" className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white" />
+            {purpose === 'send' && !isCBStationBand(band) && replyToCall.trim() && <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <a href={`https://www.qrz.com/db/${encodeURIComponent(replyToCall.trim().toUpperCase())}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-500/50 bg-amber-950/40 px-3 py-2 text-[11px] font-extrabold text-amber-200 hover:bg-amber-900/60"><ExternalLink className="h-3.5 w-3.5" /> BUSCAR CORREO EN QRZ</a>
+              <button type="button" onClick={pasteEmailFromQRZ} className="inline-flex items-center justify-center gap-2 rounded-lg border border-sky-500/50 bg-sky-950/40 px-3 py-2 text-[11px] font-extrabold text-sky-200 hover:bg-sky-900/60">PEGAR EMAIL DE QRZ</button>
+            </div>}
+            {qrzEmailStatus && <p role="status" className="mt-2 text-[10px] leading-snug text-amber-200">{qrzEmailStatus}</p>}
             <p className="mt-1 text-[10px] leading-snug text-slate-400">{purpose === 'send' ? 'Correo recuperado del Libro de Guardia. El modelo seleccionado se enviará como enlace para abrir y descargar la tarjeta.' : 'Se completa con el correo guardado en Archivo de log. El diseño que elijas se incluirá en el mensaje como enlace para abrir y descargar tu tarjeta eQSL.'}</p>
           </div>
           <div>
