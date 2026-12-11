@@ -807,7 +807,7 @@ export const PropagationReport: React.FC = () => {
       window.setTimeout(()=>map.invalidateSize(),100);
     };
     load().catch(e=>setMapStatus(e instanceof Error?e.message:'Mapa no disponible.'));
-    return()=>{cancelled=true;if(mapInstanceRef.current){const map=mapInstanceRef.current;const center=map.getCenter();mapViewportRef.current={center:[center.lat,center.lng],zoom:map.getZoom()};map.remove();mapInstanceRef.current=null;mapLayersRef.current=null;}};
+    return()=>{cancelled=true;if(mapInstanceRef.current){const map=mapInstanceRef.current;const center=map.getCenter();const selectedStation=selectedMapStationRef.current;mapViewportRef.current={center:[center.lat,center.lng],zoom:map.getZoom()};map.remove();selectedMapStationRef.current=selectedStation;mapInstanceRef.current=null;mapLayersRef.current=null;}};
   },[open,mapZone,dxReports,visibleDxReports.length,externalSpots,visibleExternalSpots.length,liveQsoContacts,liveGridLocators,visibleLiveContacts.length,liveMapClock,stationIdentity.grid,ownContinent,sfi,kp,showGreyLine,showMaidenheadGrid,showDxPaths,selectedMapBand,selectedMapMode]);
 
   const summary = kp === null || sfi === null
