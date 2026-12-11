@@ -135,10 +135,7 @@ export async function syncEditedQsoSpot(previous: QSO, updated: QSO, source = 'L
   const newSpot = makeLiveSpotPayload(updated, source);
   const token = localStorage.getItem('community_chat_identity_token') || '';
   const callsign = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
-  if (!token || !callsign || callsign !== String(updated.stationCallsign || previous.stationCallsign || '').trim().toUpperCase()) {
-    if (newSpot) queuePendingLiveSpots([newSpot]);
-    return;
-  }
+  if (!token || !callsign || callsign !== String(updated.stationCallsign || previous.stationCallsign || '').trim().toUpperCase()) return;
   const response = await fetch('/api/live-spot-sync', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-identity-token': token, 'x-active-callsign': callsign },
