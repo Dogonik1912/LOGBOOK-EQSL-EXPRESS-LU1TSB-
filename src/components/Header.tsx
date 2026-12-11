@@ -741,9 +741,13 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     const checkInstalled = () => {
-      const runningStandalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
-      const previouslyInstalled = localStorage.getItem('logbook_pwa_installed') === '1';
-      if (runningStandalone || previouslyInstalled) setIsInstalled(true);
+      // Detectar únicamente el modo de ejecución independiente. La marca histórica
+      // de localStorage podía ocultar "Instalar app" incluso después de desinstalarla.
+      const runningStandalone = window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        (navigator as any).standalone === true;
+      setIsInstalled(runningStandalone);
+      if (!runningStandalone) localStorage.removeItem('logbook_pwa_installed');
     };
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
@@ -755,7 +759,6 @@ export const Header: React.FC<HeaderProps> = ({
       setShowInstallHint(false);
     };
     const onAppInstalled = () => {
-      localStorage.setItem('logbook_pwa_installed', '1');
       clearInstallHint();
       setIsInstalled(true);
       setInstallPrompt(null);
@@ -1434,12 +1437,22 @@ export const Header: React.FC<HeaderProps> = ({
               <p className="mt-3 rounded-xl bg-emerald-950 p-3 text-sm text-emerald-100">LogBook ya está instalada en este dispositivo. Abrila desde el icono de la pantalla de inicio.</p>
             ) : /iphone|ipad|ipod/i.test(navigator.userAgent) ? (
               <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí esta página en Safari.</li><li>Tocá el botón Compartir.</li><li>Elegí «Añadir a pantalla de inicio» y confirmá.</li></ol>
+            ) : /iphone|ipad|ipod/i.test(navigator.userAgent) ? (
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí LogBook en Safari (no desde el navegador interno de otra aplicación).</li><li>Tocá Compartir.</li><li>Elegí «Añadir a pantalla de inicio» y confirmá.</li></ol>
             ) : /android/i.test(navigator.userAgent) ? (
-              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>En Chrome, tocá el menú de los tres puntos (⋮), arriba a la derecha.</li><li>Elegí «Instalar aplicación». Si esa opción no aparece, tocá «Añadir a pantalla de inicio» y luego «Crear acceso directo» o «Añadir».</li><li>Confirmá. El icono de LogBook quedará en la pantalla de inicio.</li></ol>
+              /;\\s*wv\\)|\\bwv\\b|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent) ? (
+                <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Este parece ser un navegador integrado dentro de otra aplicación.</li><li>Abrí el menú de esa aplicación y elegí «Abrir en Chrome» o «Abrir en navegador».</li><li>Ya en Chrome, abrí el menú ⋮ y elegí «Instalar aplicación» o «Añadir a pantalla de inicio».</li></ol>
+              ) : /SamsungBrowser/i.test(navigator.userAgent) ? (
+                <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí el menú ☰ de Samsung Internet.</li><li>Buscá «Añadir página a» y elegí «Pantalla Inicio» (el texto puede variar según la versión).</li><li>Confirmá para crear el icono de LogBook.</li></ol>
+              ) : /Firefox/i.test(navigator.userAgent) ? (
+                <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí el menú ⋮ de Firefox.</li><li>Elegí «Instalar» o «Añadir a pantalla de inicio», si aparece.</li><li>Si no aparece esa opción, abrí LogBook en Chrome y repetí el proceso desde su menú.</li></ol>
+              ) : (
+                <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>En Chrome, tocá el menú ⋮ de arriba a la derecha.</li><li>Elegí «Instalar aplicación» o «Añadir a pantalla de inicio».</li><li>Confirmá la operación. El icono quedará en la pantalla de inicio.</li></ol>
+              )
             ) : (
-              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>Abrí el menú de Chrome o Edge.</li><li>Elegí «Instalar LogBook» o «Crear acceso directo».</li><li>Confirmá la operación.</li></ol>
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm"><li>En Chrome o Edge, buscá el icono de instalar en la barra de direcciones o abrí el menú del navegador.</li><li>Elegí «Instalar LogBook»; si no aparece, en Chrome usá «Guardar y compartir» → «Crear acceso directo», y en Edge buscá «Aplicaciones» → «Instalar este sitio como una aplicación».</li><li>Confirmá la operación.</li></ol>
             )}
-            <p className="mt-3 text-xs text-slate-400">Si el navegador no muestra «Instalar aplicación», usá «Añadir a pantalla de inicio». No necesitás correo ni teléfono.</p>
+            <p className="mt-3 text-xs text-slate-400">Los nombres pueden variar según la versión. Si no aparece la instalación, siempre podés crear un acceso directo desde el menú del navegador. No necesitás correo ni teléfono.</p>
             <button type="button" onClick={() => setInstallHelpOpen(false)} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-4 py-3 font-black text-slate-950">Entendido</button>
           </section>
         </div>
