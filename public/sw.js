@@ -1,5 +1,5 @@
-const CACHE_NAME = 'lb-eqsl-express-shell-v18';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/logbook-header.svg'];
+const CACHE_NAME = 'lb-eqsl-express-shell-v19';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/logbook-header.svg'];
 
 self.addEventListener('message', (event) => {
   // La activación anticipada solo se permite tras pulsar el botón Actualizar.
