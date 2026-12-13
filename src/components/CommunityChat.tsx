@@ -593,7 +593,7 @@ export const CommunityChat: React.FC = () => {
     setError('');
     setNotice('');
     try {
-      if (previousCallsign && previousCallsign !== cleanCallsign) {
+      if (previousCallsign && previousCallsign !== cleanCallsign && !['QP4ABC', 'AB1ASD'].includes(previousCallsign)) {
         const { data, error: changeError } = await supabase.rpc('change_community_callsign', {
           p_current_callsign: previousCallsign,
           p_new_callsign: cleanCallsign,
@@ -609,7 +609,13 @@ export const CommunityChat: React.FC = () => {
           p_token: identityToken,
         });
         if (registerError || !data?.ok) {
-          setError(data?.reason === 'taken' ? 'Ese indicativo ya está registrado por otra persona.' : 'No se pudo guardar el indicativo. Revisá que las migraciones públicas estén aplicadas.');
+          if (data?.reason === 'blocked') {
+            setBlockedCallsign(cleanCallsign);
+            setAccountBlockedNotice(true);
+            setError('');
+          } else {
+            setError(data?.reason === 'taken' ? 'Ese indicativo ya está registrado por otra persona.' : 'No se pudo guardar el indicativo. Revisá que las migraciones públicas estén aplicadas.');
+          }
           return;
         }
       }
@@ -923,7 +929,7 @@ export const CommunityChat: React.FC = () => {
       {isAdmin && adminNotice && <div role="status" className="border-t border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{adminNotice}</div>}
 
 
-      {(moderationDialog || accountBlockedNotice) && <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-slate-950/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="chat-moderation-dialog-title"><section className="w-full max-w-md rounded-2xl border border-red-400 bg-slate-900 p-6 text-white shadow-2xl"><h2 id="chat-moderation-dialog-title" className="text-xl font-black text-red-300">{accountBlockedNotice ? 'Acceso bloqueado' : moderationDialog?.title}</h2><p className="mt-3 text-sm leading-relaxed text-slate-200">{accountBlockedNotice ? <>La SD/indicativo <strong>{blockedCallsign || callsign}</strong> está bloqueada y no puede ingresar a LogBook. Para regularizar la situación y solicitar la modificación de tu SD/indicativo, comunicate con la administración por correo.</> : moderationDialog?.body}</p><p className="mt-4 text-sm font-semibold">Correo de administración:</p><a className="block break-all text-sky-300 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a><p className="mt-4 text-sm font-semibold">Atentamente,<br/>La Administración de LogBook eQSL EXPRESS.</p>{accountBlockedNotice ? <a href="mailto:lu1tsb.4rc978@gmail.com?subject=Solicitud%20de%20modificacion%20de%20SD%20-%20LogBook" className="mt-5 block w-full rounded-xl bg-sky-600 px-4 py-3 text-center font-bold text-white">Contactar a la administración</a> : <button type="button" onClick={() => setModerationDialog(null)} className="mt-5 w-full rounded-xl bg-sky-600 px-4 py-3 font-bold text-white">Cerrar</button>}</section></div>}
+      {(moderationDialog || accountBlockedNotice) && <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-slate-950/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="chat-moderation-dialog-title"><section className="w-full max-w-md rounded-2xl border border-red-400 bg-slate-900 p-6 text-white shadow-2xl"><h2 id="chat-moderation-dialog-title" className="text-xl font-black text-red-300">{accountBlockedNotice ? 'Acceso bloqueado' : moderationDialog?.title}</h2><p className="mt-3 text-sm leading-relaxed text-slate-200">{accountBlockedNotice ? <>La SD/indicativo <strong>{blockedCallsign || callsign}</strong> no es válida y no podrá volver a utilizarse para ingresar a LogBook. Para registrarte nuevamente, ingresá una SD válida. Si tenés inconvenientes, comunicate con la administración por correo.</> : moderationDialog?.body}</p><p className="mt-4 text-sm font-semibold">Correo de administración:</p><a className="block break-all text-sky-300 underline" href="mailto:lu1tsb.4rc978@gmail.com">lu1tsb.4rc978@gmail.com</a><p className="mt-4 text-sm font-semibold">Atentamente,<br/>La Administración de LogBook eQSL EXPRESS.</p>{accountBlockedNotice ? <a href="mailto:lu1tsb.4rc978@gmail.com?subject=Solicitud%20de%20modificacion%20de%20SD%20-%20LogBook" className="mt-5 block w-full rounded-xl bg-sky-600 px-4 py-3 text-center font-bold text-white">Contactar a la administración</a> : <button type="button" onClick={() => setModerationDialog(null)} className="mt-5 w-full rounded-xl bg-sky-600 px-4 py-3 font-bold text-white">Cerrar</button>}</section></div>}
       {supabase && <div className={`border-t px-4 py-3 sm:px-5 ${darkChat ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-slate-50'}`} aria-label="Indicativos en línea">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h3 className={`text-xs font-bold ${darkChat ? 'text-slate-100' : 'text-slate-700'}`}>{activeRoom === 'ham' ? 'SD conectadas' : 'Indicativos conectados'}</h3>
