@@ -303,6 +303,13 @@ const HAM_PREFIX_COUNTRY: Record<string, string> = {
   '3X':'Guinea',
   '3Y':'Noruega',
   '3DN':'Fiyi',
+  // Filipinas: series DU-DZ y 4D-4I según asignaciones de radioafición.
+  'DU':'Filipinas',
+  'DV':'Filipinas',
+  'DW':'Filipinas',
+  'DX':'Filipinas',
+  'DY':'Filipinas',
+  'DZ':'Filipinas',
   '4D':'Filipinas',
   '4E':'Filipinas',
   '4F':'Filipinas',
@@ -600,6 +607,8 @@ const HAM_PREFIX_COUNTRY: Record<string, string> = {
   GM:'Escocia',GI:'Irlanda del Norte',GW:'Gales',GD:'Isla de Man',GJ:'Jersey',GU:'Guernsey',
   CE0Y:'Isla de Pascua',CE0Z:'Islas Juan Fernández',CE0X:'Islas San Félix y San Ambrosio',
   FY:'Guayana Francesa',FK:'Nueva Caledonia',FO:'Polinesia Francesa',FP:'San Pedro y Miquelón',
+  // Indicativos históricos/especiales usados desde Clipperton; FO general sigue siendo Polinesia Francesa.
+  FO0:'Isla Clipperton',TX5:'Isla Clipperton',
   FM:'Martinica',FG:'Guadalupe',FR:'Reunión',FS:'San Martín',FW:'Wallis y Futuna',
   '3A':'Mónaco','3B':'Mauricio','3B8':'Mauricio','3B9':'Rodrigues','3C':'Guinea Ecuatorial','3D2':'Fiyi','3DA':'Esuatini',
   '5B':'Chipre','5H':'Tanzania','5N':'Nigeria','5R':'Madagascar','5T':'Mauritania','5U':'Níger','5W':'Samoa',
