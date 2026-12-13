@@ -164,6 +164,8 @@ export const CommunityChat: React.FC = () => {
       localStorage.setItem('community_chat_sd', recovered);
       setCallsign(recovered);
       setSdLocked(true);
+      setAccountBlockedNotice(false);
+      setBlockedCallsign('');
       window.dispatchEvent(new Event('user-profile-updated'));
       setNotice('Recuperamos tu señal distintiva registrada: ' + recovered + '.');
     };
