@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Activity, AudioLines, Check, Copy, Gauge, Mic, MicOff, Radio, Trash2, X } from 'lucide-react';
 import { getInitialAppLanguage } from '../services/appLanguage';
-import { CWAudioDecoder, type CWStats } from '../services/cwAudioDecoder';
+import { CWAudioDecoder, decodeMorseSequence, type CWStats } from '../services/cwAudioDecoder';
 import { MorseTextTrainer } from './MorseTextTrainer';
 import { InfoHelpButton } from './InfoHelpButton';
 
@@ -12,8 +12,8 @@ const label: Record<string,string> = {
   ru:'Декодер Морзе',uk:'Декодер Морзе',zh:'摩斯電碼解碼器',ja:'モールス信号デコーダー',ko:'모스 부호 디코더',ar:'فك شفرة مورس',hi:'मोर्स डिकोडर',tr:'Mors kodu çözücü',sv:'Morseavkodare',no:'Morse-dekoder',da:'Morse-dekoder',fi:'Morsedekooderi',cs:'Morseov dekodér',el:'Αποκωδικοποιητής Μορς',ro:'Decodor Morse',hu:'Morse-dekóder',id:'Dekoder Morse'
 };
 const words = {
-  es:{start:'Activar micrófono',stop:'Detener recepción',clear:'Borrar',copy:'Copiar texto',copied:'Copiado',decoded:'Texto recibido',morse:'Señal Morse',listening:'Escuchando CW en tiempo real',idle:'Pulsa Activar micrófono y acerca el teléfono al altavoz de la radio.',permission:'No se pudo acceder al micrófono. Comprueba los permisos del navegador y vuelve a intentarlo.',noDevice:'No se detectó un micrófono disponible.',insecure:'El micrófono requiere HTTPS o la aplicación instalada.',unsupported:'Este navegador no permite capturar audio.',frequency:'Tono objetivo',bandwidth:'Ancho de filtro',sensitivity:'Umbral de ruido',auto:'Velocidad automática',manual:'Velocidad manual',speed:'Velocidad estimada',signal:'Nivel de señal',snr:'Relación señal/ruido',receiving:'RECIBIENDO',monitoring:'En espera',privacy:'El audio se procesa localmente en este dispositivo. No se envía ni se guarda en ningún servidor.',tip:'Para mejores resultados, usa el altavoz de la radio a volumen moderado, centra el tono CW y evita que el micrófono roce el teléfono.'},
-  en:{start:'Enable microphone',stop:'Stop reception',clear:'Clear',copy:'Copy text',copied:'Copied',decoded:'Received text',morse:'Morse signal',listening:'Listening to CW in real time',idle:'Tap Enable microphone and place the phone near the radio speaker.',permission:'Microphone access failed. Check browser permissions and try again.',noDevice:'No microphone was detected.',insecure:'Microphone access requires HTTPS or the installed app.',unsupported:'This browser does not support audio capture.',frequency:'Target tone',bandwidth:'Filter bandwidth',sensitivity:'Noise threshold',auto:'Automatic speed',manual:'Manual speed',speed:'Estimated speed',signal:'Signal level',snr:'Signal/noise ratio',receiving:'RECEIVING',monitoring:'Standby',privacy:'Audio is processed locally on this device. It is not uploaded or stored on a server.',tip:'For best results, use moderate radio speaker volume, center the CW tone, and keep the microphone unobstructed.'}
+  es:{start:'Activar micrófono',stop:'Detener recepción',clear:'Borrar',copy:'Copiar texto',copied:'Copiado',decoded:'Texto recibido',morse:'Señal Morse',decode:'DECODIFICAR',listening:'Escuchando CW en tiempo real',idle:'Pulsa Activar micrófono y acerca el teléfono al altavoz de la radio.',permission:'No se pudo acceder al micrófono. Comprueba los permisos del navegador y vuelve a intentarlo.',noDevice:'No se detectó un micrófono disponible.',insecure:'El micrófono requiere HTTPS o la aplicación instalada.',unsupported:'Este navegador no permite capturar audio.',frequency:'Tono objetivo',bandwidth:'Ancho de filtro',sensitivity:'Umbral de ruido',auto:'Velocidad automática',manual:'Velocidad manual',speed:'Velocidad estimada',signal:'Nivel de señal',snr:'Relación señal/ruido',receiving:'RECIBIENDO',monitoring:'En espera',privacy:'El audio se procesa localmente en este dispositivo. No se envía ni se guarda en ningún servidor.',tip:'Para mejores resultados, usa el altavoz de la radio a volumen moderado, centra el tono CW y evita que el micrófono roce el teléfono.'},
+  en:{start:'Enable microphone',stop:'Stop reception',clear:'Clear',copy:'Copy text',copied:'Copied',decoded:'Received text',morse:'Morse signal',decode:'DECODE',listening:'Listening to CW in real time',idle:'Tap Enable microphone and place the phone near the radio speaker.',permission:'Microphone access failed. Check browser permissions and try again.',noDevice:'No microphone was detected.',insecure:'Microphone access requires HTTPS or the installed app.',unsupported:'This browser does not support audio capture.',frequency:'Target tone',bandwidth:'Filter bandwidth',sensitivity:'Noise threshold',auto:'Automatic speed',manual:'Manual speed',speed:'Estimated speed',signal:'Signal level',snr:'Signal/noise ratio',receiving:'RECEIVING',monitoring:'Standby',privacy:'Audio is processed locally on this device. It is not uploaded or stored on a server.',tip:'For best results, use moderate radio speaker volume, center the CW tone, and keep the microphone unobstructed.'}
 };
 
 export function MorseDecoder() {
@@ -97,6 +97,12 @@ export function MorseDecoder() {
     const decoder=sessionRef.current?.decoder;
     if(decoder){decoder.setToneFreq(frequency);decoder.setFilterBandwidth(bandwidth);decoder.setSquelch(squelch===0?0:0.05*Math.pow(squelch/100,2));decoder.setAdaptive(adaptive);if(!adaptive)decoder.setWpm(manualWpm);}
     setStats(decoder?.getStats()||null);};
+  const decodeCaptured=()=>{
+    if(active||!codeRef.current.trim())return;
+    const result=decodeMorseSequence(codeRef.current);
+    decodedRef.current=result;setDecoded(result);
+    setStatus(lang==='es'?'Señal capturada decodificada.':'Captured signal decoded.');
+  };
   const copyText=async()=>{
     if(!decodedRef.current)return;
     try{await navigator.clipboard.writeText(decodedRef.current);setCopied(true);window.setTimeout(()=>setCopied(false),1600);}
@@ -134,6 +140,7 @@ export function MorseDecoder() {
       <div className="mb-4 flex flex-wrap gap-2">
         {!active?<button type="button" onClick={start} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700"><Mic className="h-4 w-4"/>{t.start}</button>
           :<button type="button" onClick={stop} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700"><MicOff className="h-4 w-4"/>{t.stop}</button>}
+        {!active&&!!code.trim()&&<button type="button" onClick={decodeCaptured} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-cyan-700 px-3 py-2 font-semibold text-white hover:bg-cyan-600">{t.decode}</button>}
         <button type="button" onClick={clear} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-50"><Trash2 className="h-4 w-4"/>{t.clear}</button>
         <button type="button" onClick={copyText} disabled={!decoded} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-slate-700 disabled:opacity-40"><Copy className="h-4 w-4"/>{copied?t.copied:t.copy}</button>
       </div>
