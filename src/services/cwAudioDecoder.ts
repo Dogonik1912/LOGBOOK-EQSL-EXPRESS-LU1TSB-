@@ -16,8 +16,8 @@ const MORSE_TABLE: Record<string, string> = {
 
 export function decodeMorseSequence(sequence: string): string {
   return sequence
-    .split(/\\s*\\/\\s*/)
-    .map(word => word.trim().split(/\\s+/).filter(Boolean).map(symbol => MORSE_TABLE[symbol] ?? '?').join(''))
+    .split(/\s*\/\s*/)
+    .map(word => word.trim().split(/\s+/).filter(Boolean).map(symbol => MORSE_TABLE[symbol] ?? '?').join(''))
     .filter(Boolean)
     .join(' ');
 }
