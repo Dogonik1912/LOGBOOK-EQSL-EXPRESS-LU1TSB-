@@ -14,6 +14,14 @@ const MORSE_TABLE: Record<string, string> = {
   '.-..-.':'"','...-..-':'$','.--.-.':'@','.-.-':'<AA>','...-.-':'<SK>','........':'<HH>'
 };
 
+export function decodeMorseSequence(sequence: string): string {
+  return sequence
+    .split(/\\s*\\/\\s*/)
+    .map(word => word.trim().split(/\\s+/).filter(Boolean).map(symbol => MORSE_TABLE[symbol] ?? '?').join(''))
+    .filter(Boolean)
+    .join(' ');
+}
+
 export interface CWStats {
   wpm: number;
   adaptiveWpm: number;
