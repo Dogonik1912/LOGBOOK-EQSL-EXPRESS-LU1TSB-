@@ -27,14 +27,15 @@ async function handleProfileContacts(req, res) {
     const { data: identities, error: identityError } = await admin.rpc('community_account_identities', { p_token: token });
     if (identityError) return json(res, 401, { error: 'No se pudieron verificar las identidades vinculadas.' });
     const allowed = new Set((Array.isArray(identities) ? identities : []).map(item => String(item?.callsign || '').trim().toUpperCase()).filter(Boolean));
-    allowed.add(rootCall);
+    const activeCall = clean(req.body?.callsign, 40).toUpperCase();
+    if (!activeCall || !allowed.has(activeCall)) return json(res, 403, { error: 'El indicativo activo no pertenece a esta cuenta.' });
     const input = Array.isArray(req.body?.records) ? req.body.records.slice(0, 100) : [];
     const rows = [];
     for (const item of input) {
       const owner = clean(item?.stationCallsign, 40).toUpperCase();
       const remote = clean(item?.remoteCallsign, 40).toUpperCase();
       const type = stationType(owner);
-      if (!allowed.has(owner) || !type || stationType(remote) !== type) continue;
+      if (owner !== activeCall || !type || stationType(remote) !== type) continue;
       const date = clean(item?.date, 10), time = clean(item?.time, 5), band = clean(item?.band, 24);
       const frequency = Number(String(item?.frequency || '').replace(',', '.'));
       const mode = clean(item?.mode, 16).toUpperCase();
@@ -48,7 +49,7 @@ async function handleProfileContacts(req, res) {
     }
     if (!rows.length) return json(res, 200, { ok: true, saved: 0 });
     const { error } = await admin.from('community_profile_contacts').upsert(rows, {
-      onConflict: 'owner_callsign,qso_key', ignoreDuplicates: true,
+      onConflict: 'owner_callsign,qso_key',
     });
     if (error) throw error;
     return json(res, 200, { ok: true, saved: rows.length });
