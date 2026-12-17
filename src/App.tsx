@@ -22,6 +22,7 @@ import { UserPublicProfile, openUserProfile } from './components/UserPublicProfi
 import { GridLocatorReminder } from './components/GridLocatorReminder';
 import { RadioPrefixLookup, openRadioPrefixLookup } from './components/RadioPrefixLookup';
 import { fetchContestArchives, saveContestArchives, deleteContestArchive, type ContestArchiveRecord } from './services/contestArchiveSync';
+import { syncLogbookQsos, addDeletedQsoIds } from './services/logbookCloudSync';
 
 
 
@@ -359,6 +360,54 @@ function MainApp() {
 
   useEffect(() => { void persistProfileContacts(qsos); }, [qsos]);
 
+  // Espejo central del Archivo de log: cada identidad sincroniza solo sus propios QSO.
+  const cloudQsoSyncInFlight = useRef(false);
+  const cloudQsoSyncSignature = useRef('');
+  useEffect(() => {
+    let active = true;
+    const runCloudQsoSync = async () => {
+      const token = localStorage.getItem('community_chat_identity_token') || '';
+      const callsign = String(
+        localStorage.getItem('community_chat_active_callsign') ||
+        localStorage.getItem('community_chat_sd') ||
+        localStorage.getItem('user_callsign') ||
+        getUserCallsign() || ''
+      ).trim().toUpperCase();
+      if (!token || !callsign || cloudQsoSyncInFlight.current) return;
+      const identityRecords = qsos.filter((qso) => String(qso.stationCallsign || callsign).trim().toUpperCase() === callsign);
+      const signature = callsign + '|' + identityRecords.map((q) => q.id + ':' + ((q as any).syncUpdatedAt || '')).join(',');
+      if (signature === cloudQsoSyncSignature.current && !navigator.onLine) return;
+      cloudQsoSyncInFlight.current = true;
+      try {
+        const result = await syncLogbookQsos(identityRecords, callsign, token);
+        if (!active) return;
+        const otherIdentities = qsos.filter((qso) => String(qso.stationCallsign || callsign).trim().toUpperCase() !== callsign);
+        const merged = [...otherIdentities, ...result.records];
+        const serialized = JSON.stringify(merged);
+        localStorage.setItem('logbook_qsos', serialized);
+        setQsos(merged);
+        void saveQsoBackup(merged).catch((error) => console.warn('No se pudo guardar el espejo local del archivo:', error));
+        cloudQsoSyncSignature.current = callsign + '|' + result.records.map((q) => q.id + ':' + ((q as any).syncUpdatedAt || '')).join(',');
+      } catch (error) {
+        console.warn('[LogBook] La sincronización central se reintentará:', error);
+      } finally {
+        cloudQsoSyncInFlight.current = false;
+      }
+    };
+    void runCloudQsoSync();
+    const retry = window.setInterval(() => { void runCloudQsoSync(); }, 30000);
+    const onOnline = () => { cloudQsoSyncSignature.current = ''; void runCloudQsoSync(); };
+    const onIdentity = () => { cloudQsoSyncSignature.current = ''; void runCloudQsoSync(); };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('community-active-identity-changed', onIdentity);
+    return () => {
+      active = false;
+      window.clearInterval(retry);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('community-active-identity-changed', onIdentity);
+    };
+  }, [qsos]);
+
   const [contestLogs, setContestLogs] = useState<ContestLogRecord[]>(() => {
     try { return JSON.parse(localStorage.getItem('logbook_contest_logs') || '[]') as ContestLogRecord[]; }
     catch { return []; }
@@ -641,15 +690,29 @@ function MainApp() {
 
   // Guardar QSOs en localStorage cada vez que cambien
   const handleSaveQsos = useCallback((newQsos: QSO[]) => {
-    setQsos(newQsos);
-    const serialized = JSON.stringify(newQsos);
+    const activeCallsign = String(localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || localStorage.getItem('user_callsign') || getUserCallsign() || '').trim().toUpperCase();
+    const previousById = new Map(qsos.map((qso) => [qso.id, qso]));
+    const normalizedQsos = newQsos.map((qso) => {
+      const previous = previousById.get(qso.id);
+      const changed = !previous || JSON.stringify(previous) !== JSON.stringify(qso);
+      return {
+        ...qso,
+        stationCallsign: String(qso.stationCallsign || activeCallsign).trim().toUpperCase(),
+        ...((changed || !(qso as any).syncUpdatedAt) ? { syncUpdatedAt: new Date().toISOString() } : {}),
+      };
+    });
+    const nextIds = new Set(normalizedQsos.map((qso) => qso.id));
+    const removed = qsos.filter((qso) => !nextIds.has(qso.id) && String(qso.stationCallsign || activeCallsign).trim().toUpperCase() === activeCallsign).map((qso) => qso.id);
+    addDeletedQsoIds(activeCallsign, removed);
+    setQsos(normalizedQsos);
+    const serialized = JSON.stringify(normalizedQsos);
     try {
       localStorage.setItem('logbook_qsos', serialized);
     } catch (error) {
       console.warn('No se pudo actualizar localStorage; se conserva el respaldo IndexedDB:', error);
     }
     // Guardar también en IndexedDB antes de depender de cualquier servicio remoto.
-    void saveQsoBackup(newQsos).catch((error) => {
+    void saveQsoBackup(normalizedQsos).catch((error) => {
       console.error('No se pudo guardar la segunda copia local de QSO:', error);
     });
   }, []);
