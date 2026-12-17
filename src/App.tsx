@@ -386,7 +386,11 @@ function MainApp() {
         const serialized = JSON.stringify(merged);
         localStorage.setItem('logbook_qsos', serialized);
         setQsos(merged);
-        void saveQsoBackup(merged).catch((error) => console.warn('No se pudo guardar el espejo local del archivo:', error));
+        if (JSON.stringify(merged) !== JSON.stringify(qsos)) {
+          localStorage.setItem('logbook_qsos', serialized);
+          setQsos(merged);
+          void saveQsoBackup(merged).catch((error) => console.warn('No se pudo guardar el espejo local del archivo:', error));
+        }
         cloudQsoSyncSignature.current = callsign + '|' + result.records.map((q) => q.id + ':' + ((q as any).syncUpdatedAt || '')).join(',');
       } catch (error) {
         console.warn('[LogBook] La sincronización central se reintentará:', error);
@@ -715,7 +719,7 @@ function MainApp() {
     void saveQsoBackup(normalizedQsos).catch((error) => {
       console.error('No se pudo guardar la segunda copia local de QSO:', error);
     });
-  }, []);
+  }, [qsos]);
 
   const handleImportBridgeQsos = useCallback((incoming: QSO[]) => {
     const defaultStation = (
