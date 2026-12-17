@@ -1,59 +1,76 @@
 import type { QSO } from '../types';
-import { countryForCallsign, is11MeterStationIdentifier } from './callsignCountry';
-import { getUserCallsign } from './qrzService';
+import { countryForCallsign } from './callsignCountry';
 
 const stationType = (value: string): 'ham' | '11m' | '' => {
   const call = String(value || '').trim().toUpperCase();
-  if (/^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/.test(call)) return '11m';
+  if (/^(?:DOGON1K|[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4})$/.test(call)) return '11m';
   if (/^[A-Z0-9]{1,3}[0-9][A-Z0-9]{1,7}(?:\/[A-Z0-9]{1,5})?$/.test(call)) return 'ham';
   return '';
 };
 
-export async function persistProfileContacts(qsos: QSO[]) {
+const is11mQso = (qso: QSO) => {
+  const band = String(qso.band || '');
+  if (/11\s*metros?|11\s*m\b|27\s*mhz|banda ciudadana|\bcb\b/i.test(band)) return true;
+  const frequency = Number(String(qso.frequency || '').replace(',', '.'));
+  return Number.isFinite(frequency) && frequency >= 26.965 && frequency <= 27.999;
+};
+
+export async function persistProfileContacts(qsos: QSO[], activeCallsignValue?: string) {
   const token = localStorage.getItem('community_chat_identity_token') || '';
-  const activeCall = (localStorage.getItem('community_chat_active_callsign') || localStorage.getItem('community_chat_sd') || '').trim().toUpperCase();
-  if (!token || !Array.isArray(qsos) || !qsos.length) return;
+  const activeCall = String(
+    activeCallsignValue ||
+    localStorage.getItem('community_chat_active_callsign') ||
+    localStorage.getItem('community_chat_sd') || ''
+  ).trim().toUpperCase();
+  const activeType = stationType(activeCall);
+  if (!token || !activeCall || !activeType || !Array.isArray(qsos)) return;
+
   const records = qsos.flatMap(qso => {
-    const remote = String(qso.callsign || '').trim().toUpperCase();
+    if (!qso || !qso.id) return [];
     const explicitOwner = String(qso.stationCallsign || '').trim().toUpperCase();
-    const activeType = stationType(activeCall);
-    const cbCall = String(localStorage.getItem('cb_station_callsign') || '').trim().toUpperCase();
-    const is11m = is11MeterStationIdentifier(explicitOwner) || /11\s*metros|11m|27\s*mhz|banda ciudadana|\bcb\b/i.test(String(qso.band || ''));
-    const owner = is11m
-      ? (stationType(explicitOwner) === '11m' ? explicitOwner : stationType(cbCall) === '11m' ? cbCall : activeType === '11m' ? activeCall : '')
-      : (stationType(explicitOwner) === 'ham' ? explicitOwner : activeType === 'ham' ? activeCall : getUserCallsign());
-    const type = stationType(owner);
-    const remoteType = stationType(remote);
-    const date = String(qso.date || '').trim();
-    const time = String(qso.time || '').trim();
+    if (explicitOwner && explicitOwner !== activeCall) return [];
+    if (is11mQso(qso) !== (activeType === '11m')) return [];
+    const remote = String(qso.callsign || '').trim().toUpperCase();
+    if (!remote || stationType(remote) !== activeType || remote === activeCall) return [];
+    const date = String(qso.date || '').trim().slice(0, 10);
+    const time = String(qso.time || qso.adifTimeOn || '').trim().replace(/^(\d{2})(\d{2})(\d{2})?$/, '$1:$2').slice(0, 5);
     const band = String(qso.band || '').trim();
     const frequency = Number(String(qso.frequency || '').trim().replace(',', '.'));
-    if (!owner || !remote || !type || type !== remoteType || !date || !time || !band || !Number.isFinite(frequency) || frequency <= 0) return [];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !band || !Number.isFinite(frequency) || frequency <= 0) return [];
     const normalizedFrequency = frequency.toFixed(3);
     const mode = String(qso.mode || '').trim().toUpperCase();
-    const calls = [owner, remote].sort((a, b) => a.localeCompare(b));
+    const calls = [activeCall, remote].sort((a, b) => a.localeCompare(b));
     return [{
-      stationCallsign: owner,
+      stationCallsign: activeCall,
       remoteCallsign: remote,
       date,
       time,
       band,
       frequency: normalizedFrequency,
       mode,
-      country: countryForCallsign(remote, qso.country, is11m),
-      division: is11m ? (remote.match(/^([0-9]{1,3})[A-Z]/)?.[1] || '') : '',
-      stationType: type,
+      country: countryForCallsign(remote, qso.country, activeType === '11m'),
+      division: activeType === '11m' ? (remote.match(/^([0-9]{1,3})[A-Z]/)?.[1] || '') : '',
+      stationType: activeType,
       qsoKey: [calls[0], calls[1], date, time, band.toLowerCase(), normalizedFrequency, mode].join('|'),
     }];
   });
-  if (!records.length) return;
+
+  // No se elimina ni se reemplaza el historial local. La nube recibe únicamente
+  // los contactos de la identidad seleccionada y autorizada.
   for (let offset = 0; offset < records.length; offset += 100) {
-    try {
-      await fetch('/api/directory?action=profile-contacts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'profile-contacts', token, callsign: activeCall, records: records.slice(offset, offset + 100) }),
-      });
-    } catch { /* El libro de guardia sigue funcionando sin conexión; se sincroniza al próximo cambio. */ }
+    const response = await fetch('/api/directory?action=profile-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'profile-contacts',
+        token,
+        callsign: activeCall,
+        records: records.slice(offset, offset + 100),
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result?.ok !== true) {
+      throw new Error(result?.error || 'No se pudo sincronizar el historial de contactos.');
+    }
   }
 }
