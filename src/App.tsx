@@ -358,7 +358,46 @@ function MainApp() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => { void persistProfileContacts(qsos); }, [qsos]);
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    let requested = false;
+    const syncContacts = async () => {
+      if (inFlight) { requested = true; return; }
+      const token = localStorage.getItem('community_chat_identity_token') || '';
+      const callsign = String(
+        localStorage.getItem('community_chat_active_callsign') ||
+        localStorage.getItem('community_chat_sd') || ''
+      ).trim().toUpperCase();
+      if (!token || !callsign) return;
+      inFlight = true;
+      try {
+        await persistProfileContacts(qsos, callsign);
+      } catch (error) {
+        console.warn('[LogBook] La sincronización de contactos se reintentará:', error);
+      } finally {
+        inFlight = false;
+        if (active && requested) {
+          requested = false;
+          window.setTimeout(() => { if (active) void syncContacts(); }, 0);
+        }
+      }
+    };
+    const onIdentity = () => { void syncContacts(); };
+    const onOnline = () => { void syncContacts(); };
+    void syncContacts();
+    const retry = window.setInterval(() => { if (navigator.onLine) void syncContacts(); }, 30000);
+    window.addEventListener('community-active-identity-changed', onIdentity);
+    window.addEventListener('community-identity-token-updated', onIdentity);
+    window.addEventListener('online', onOnline);
+    return () => {
+      active = false;
+      window.clearInterval(retry);
+      window.removeEventListener('community-active-identity-changed', onIdentity);
+      window.removeEventListener('community-identity-token-updated', onIdentity);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [qsos]);
 
   // Espejo central del Archivo de log: el indicativo activo separa cada historial.
   const cloudQsoSyncInFlight = useRef(false);
