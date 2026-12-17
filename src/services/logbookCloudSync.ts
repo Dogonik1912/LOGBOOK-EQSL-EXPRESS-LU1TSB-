@@ -38,7 +38,7 @@ export async function syncLogbookQsos(localRecords: QSO[], callsignValue: string
   const local = localRecords.filter((q) => {
     if (!q || !q.id) return false;
     const owner = String(q.stationCallsign || '').trim().toUpperCase();
-    if (owner) return owner === callsign;
+    if (owner) return owner === callsign && is11mRecord(q) === (identityType === '11m');
     return is11mRecord(q) === (identityType === '11m');
   }).map((q) => ({ ...q, stationCallsign: callsign }));
 
