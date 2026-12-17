@@ -360,9 +360,9 @@ function MainApp() {
 
   useEffect(() => { void persistProfileContacts(qsos); }, [qsos]);
 
-  // Espejo central del Archivo de log: cada identidad sincroniza solo sus propios QSO.
+  // Espejo central del Archivo de log: el indicativo activo separa cada historial.
   const cloudQsoSyncInFlight = useRef(false);
-  const cloudQsoSyncSignature = useRef('');
+  const cloudQsoSyncRequested = useRef(false);
   useEffect(() => {
     let active = true;
     const runCloudQsoSync = async () => {
@@ -373,38 +373,68 @@ function MainApp() {
         localStorage.getItem('user_callsign') ||
         getUserCallsign() || ''
       ).trim().toUpperCase();
-      if (!token || !callsign || cloudQsoSyncInFlight.current) return;
-      const identityRecords = qsos.filter((qso) => String(qso.stationCallsign || callsign).trim().toUpperCase() === callsign);
-      const signature = callsign + '|' + identityRecords.map((q) => q.id + ':' + ((q as any).syncUpdatedAt || '')).join(',');
-      if (signature === cloudQsoSyncSignature.current && !navigator.onLine) return;
+      if (!token || !callsign) return;
+      if (cloudQsoSyncInFlight.current) {
+        cloudQsoSyncRequested.current = true;
+        return;
+      }
+
       cloudQsoSyncInFlight.current = true;
       try {
-        const result = await syncLogbookQsos(identityRecords, callsign, token);
+        // Se envía el archivo local completo; el servicio separa por propietario
+        // explícito y clasifica únicamente los registros antiguos sin propietario.
+        const result = await syncLogbookQsos(qsos, callsign, token);
         if (!active) return;
-        const otherIdentities = qsos.filter((qso) => String(qso.stationCallsign || callsign).trim().toUpperCase() !== callsign);
+
+        const currentCallsign = String(
+          localStorage.getItem('community_chat_active_callsign') ||
+          localStorage.getItem('community_chat_sd') ||
+          localStorage.getItem('user_callsign') ||
+          getUserCallsign() || ''
+        ).trim().toUpperCase();
+        if (currentCallsign !== callsign) {
+          cloudQsoSyncRequested.current = true;
+          return;
+        }
+
+        // Leer la copia más reciente evita pisar QSO guardados mientras la nube respondía.
+        let latestLocal = qsos;
+        try {
+          const stored = JSON.parse(localStorage.getItem('logbook_qsos') || 'null');
+          if (Array.isArray(stored)) latestLocal = stored;
+        } catch { /* Se conserva el estado React como respaldo. */ }
+
+        const synchronizedLocalIds = new Set(result.localRecordIds);
+        const otherIdentities = latestLocal.filter((qso) => !synchronizedLocalIds.has(qso.id));
         const merged = [...otherIdentities, ...result.records];
-        const serialized = JSON.stringify(merged);
-        if (JSON.stringify(merged) !== JSON.stringify(qsos)) {
-          localStorage.setItem('logbook_qsos', serialized);
+        if (JSON.stringify(merged) !== JSON.stringify(latestLocal)) {
+          localStorage.setItem('logbook_qsos', JSON.stringify(merged));
           setQsos(merged);
           void saveQsoBackup(merged).catch((error) => console.warn('No se pudo guardar el espejo local del archivo:', error));
         }
-        cloudQsoSyncSignature.current = callsign + '|' + result.records.map((q) => q.id + ':' + ((q as any).syncUpdatedAt || '')).join(',');
       } catch (error) {
         console.warn('[LogBook] La sincronización central se reintentará:', error);
       } finally {
         cloudQsoSyncInFlight.current = false;
+        if (cloudQsoSyncRequested.current) {
+          cloudQsoSyncRequested.current = false;
+          window.setTimeout(() => window.dispatchEvent(new Event('logbook-cloud-qso-sync-requested')), 0);
+        }
       }
     };
+
+    const onRequested = () => { void runCloudQsoSync(); };
+    const onOnline = () => { void runCloudQsoSync(); };
+    const onIdentity = () => { void runCloudQsoSync(); };
     void runCloudQsoSync();
     const retry = window.setInterval(() => { void runCloudQsoSync(); }, 30000);
-    const onOnline = () => { cloudQsoSyncSignature.current = ''; void runCloudQsoSync(); };
-    const onIdentity = () => { cloudQsoSyncSignature.current = ''; void runCloudQsoSync(); };
+    window.addEventListener('logbook-cloud-qso-sync-requested', onRequested);
     window.addEventListener('online', onOnline);
     window.addEventListener('community-active-identity-changed', onIdentity);
     return () => {
       active = false;
       window.clearInterval(retry);
+      window.removeEventListener('logbook-cloud-qso-sync-requested', onRequested);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('community-active-identity-changed', onIdentity);
     };
