@@ -145,6 +145,24 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   const [signatureEnabled, setSignatureEnabled] = useState(() => localStorage.getItem('eqsl_signature_enabled') !== 'false');
   const [signatureText, setSignatureText] = useState(() => getFirma().slice(0, 30));
   const [shareLanguage, setShareLanguage] = useState<'auto' | AppLanguage>('auto');
+  const [qrzEmailOverride, setQrzEmailOverride] = useState('');
+  const [qrzClipboardStatus, setQrzClipboardStatus] = useState('');
+  const pasteQrzEmail = async () => {
+    setQrzClipboardStatus('');
+    try {
+      if (!navigator.clipboard?.readText) throw new Error('clipboard-unavailable');
+      const copiedText = (await navigator.clipboard.readText()).trim();
+      const emailMatch = copiedText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+      if (!emailMatch) {
+        setQrzClipboardStatus('No se encontró una dirección de correo en el portapapeles. Copiá el email desde QRZ y volvé a pulsar aquí.');
+        return;
+      }
+      setQrzEmailOverride(emailMatch[0]);
+      setQrzClipboardStatus('Correo pegado. Verificá la dirección antes de continuar.');
+    } catch {
+      setQrzClipboardStatus('El navegador no permitió leer el portapapeles. Copiá el correo en QRZ y pegalo manualmente al continuar.');
+    }
+  };
   useEffect(() => {
     if (!isOpen) return;
     setShareLanguage('auto');
@@ -782,7 +800,7 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
 
   const handleSendEmail = async () => {
     if (!isQsoValidForEQSL()) return;
-    let targetEmail = String(qso.email || '').trim();
+    let targetEmail = String(qrzEmailOverride || qso.email || '').trim();
     const senderIdentityToken = localStorage.getItem('community_chat_identity_token') || '';
     const senderCallsign = String(myCallsign || '').trim().toUpperCase();
     const recipientCallsign = String(qso.callsign || '').trim().toUpperCase();
@@ -1044,6 +1062,14 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
               <span className="text-slate-400">Destinatario:</span>
               <strong className="text-amber-300 font-mono text-sm">{qso.callsign}</strong>
             </div>
+            {origin === 'guardia' && <div className="mt-2 space-y-2">
+              <a href={'https://www.qrz.com/db/' + encodeURIComponent(qso.callsign.trim().toUpperCase())} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">
+                <ExternalLink className="h-3.5 w-3.5" /> ABRIR PERFIL EN QRZ
+              </a>
+              <button type="button" onClick={pasteQrzEmail} className="block w-full rounded-lg border border-amber-500/40 bg-amber-950/40 px-3 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-900/60">PEGAR EMAIL COPIADO DE QRZ</button>
+              {qrzEmailOverride && <p className="text-[11px] text-emerald-300">Correo QRZ: {qrzEmailOverride}</p>}
+              {qrzClipboardStatus && <p role="status" className="text-[11px] leading-4 text-slate-300">{qrzClipboardStatus}</p>}
+            </div>}
           </div>
 
           <div className="flex items-center gap-2">
