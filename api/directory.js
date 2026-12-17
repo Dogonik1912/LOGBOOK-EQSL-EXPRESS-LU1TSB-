@@ -13,7 +13,7 @@ function config() {
 
 const clean = (value, max = 80) => String(value ?? '').trim().slice(0, max);
 const HAM_CALL_RE = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{1,7}(?:\/[A-Z0-9]{1,5})?$/;
-const CB_CALL_RE = /^[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4}$/;
+const CB_CALL_RE = /^(?:DOGON1K|[0-9]{1,3}[A-Z]{1,4}[0-9]{1,4})$/;
 const stationType = (value) => CB_CALL_RE.test(String(value || '').trim().toUpperCase()) ? '11m' : HAM_CALL_RE.test(String(value || '').trim().toUpperCase()) ? 'ham' : '';
 
 async function handleProfileContacts(req, res) {
