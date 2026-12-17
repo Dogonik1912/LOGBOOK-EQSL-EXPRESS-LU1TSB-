@@ -31,15 +31,16 @@ async function handleProfileContacts(req, res) {
     if (!activeCall || !allowed.has(activeCall)) return json(res, 403, { error: 'El indicativo activo no pertenece a esta cuenta.' });
     const input = Array.isArray(req.body?.records) ? req.body.records.slice(0, 100) : [];
     const rows = [];
+    let rejected = 0;
     for (const item of input) {
       const owner = clean(item?.stationCallsign, 40).toUpperCase();
       const remote = clean(item?.remoteCallsign, 40).toUpperCase();
       const type = stationType(owner);
-      if (owner !== activeCall || !type || stationType(remote) !== type) continue;
+      if (owner !== activeCall || !type || stationType(remote) !== type) { rejected += 1; continue; }
       const date = clean(item?.date, 10), time = clean(item?.time, 5), band = clean(item?.band, 24);
       const frequency = Number(String(item?.frequency || '').replace(',', '.'));
       const mode = clean(item?.mode, 16).toUpperCase();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !band || !Number.isFinite(frequency) || frequency <= 0) continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) || !band || !Number.isFinite(frequency) || frequency <= 0) { rejected += 1; continue; }
       const normalizedFrequency = frequency.toFixed(3);
       const sorted = [owner, remote].sort((a, b) => a.localeCompare(b));
       const qsoKey = [sorted[0], sorted[1], date, time, band.toLowerCase(), normalizedFrequency, mode].join('|');
@@ -47,12 +48,12 @@ async function handleProfileContacts(req, res) {
       rows.push({ owner_callsign: owner, qso_key: qsoKey, remote_callsign: remote, station_type: type,
         country_name: clean(item?.country, 100) || null, division: division || null, band, qso_date: date, qso_time: time });
     }
-    if (!rows.length) return json(res, 200, { ok: true, saved: 0 });
+    if (!rows.length) return json(res, 200, { ok: true, saved: 0, rejected });
     const { error } = await admin.from('community_profile_contacts').upsert(rows, {
       onConflict: 'owner_callsign,qso_key',
     });
     if (error) throw error;
-    return json(res, 200, { ok: true, saved: rows.length });
+    return json(res, 200, { ok: true, saved: rows.length, rejected });
   } catch (error) {
     console.error('[profile-contacts] sync failed:', error?.message || error);
     return json(res, 503, { error: 'No se pudo sincronizar el historial de contactos.' });
