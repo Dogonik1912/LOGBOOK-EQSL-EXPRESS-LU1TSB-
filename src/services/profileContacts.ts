@@ -69,7 +69,7 @@ export async function persistProfileContacts(qsos: QSO[], activeCallsignValue?: 
       }),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || result?.ok !== true) {
+    if (!response.ok || result?.ok !== true || Number(result?.rejected || 0) > 0 || Number(result?.saved || 0) !== records.slice(offset, offset + 100).length) {
       throw new Error(result?.error || 'No se pudo sincronizar el historial de contactos.');
     }
   }
