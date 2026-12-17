@@ -384,8 +384,6 @@ function MainApp() {
         const otherIdentities = qsos.filter((qso) => String(qso.stationCallsign || callsign).trim().toUpperCase() !== callsign);
         const merged = [...otherIdentities, ...result.records];
         const serialized = JSON.stringify(merged);
-        localStorage.setItem('logbook_qsos', serialized);
-        setQsos(merged);
         if (JSON.stringify(merged) !== JSON.stringify(qsos)) {
           localStorage.setItem('logbook_qsos', serialized);
           setQsos(merged);
