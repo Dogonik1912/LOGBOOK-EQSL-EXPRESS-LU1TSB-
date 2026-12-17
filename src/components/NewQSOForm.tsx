@@ -1520,7 +1520,7 @@ export const NewQSOForm: React.FC<NewQSOFormProps> = ({ onAddQSO, onFinishContes
                 onChange={(event) => { handleBandChange(event.target.value); setValidationError(''); }}
                 className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono font-bold text-white focus:border-amber-400 focus:outline-hidden"
               >
-                {HAM_BANDS.filter((b) => (band === '11 metros') === (b.name === '11 metros') && (!contestMode || contestConfig.selectedBands.includes(b.name))).map((b) => (
+                {HAM_BANDS.filter((b) => !contestMode || contestConfig.selectedBands.includes(b.name)).map((b) => (
                   <option key={b.name} value={b.name} className="bg-slate-900 text-white">
                     {b.name === '11 metros' ? '11m' : b.name}
                   </option>
