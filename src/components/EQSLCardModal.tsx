@@ -166,6 +166,8 @@ export const EQSLCardModal: React.FC<EQSLCardModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setShareLanguage('auto');
+    setQrzEmailOverride('');
+    setQrzClipboardStatus('');
     const automaticSignature = qso?.stationCallsign ? `73 cordiales de ${qso.stationCallsign}` : getFirma();
     setSignatureText((localStorage.getItem('eqsl_signature_text') || automaticSignature).slice(0, 30));
   }, [isOpen, qso?.callsign, qso?.stationCallsign]);
