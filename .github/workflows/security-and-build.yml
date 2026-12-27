@@ -28,7 +28,6 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
 
       - name: Generate a clean dependency lock
         run: npm install --package-lock-only --ignore-scripts --no-audit
